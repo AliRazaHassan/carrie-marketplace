@@ -135,7 +135,7 @@ async function payOrder(orderId: string, type: SandboxEventBody["type"] = "check
 type DemoProduct = { title: string; cat: string; description: string; tags: string[]; variants: { name: string; sku: string; price: number; sale?: number; stock: number; options?: Record<string, string> }[]; publish?: "publish" | "pending" | "draft"; returnInfo?: string };
 
 /** Niche: Health + Wellness + Fitness (client brief). */
-const CATEGORIES = [
+const CATEGORIES: { name: string; slug: string; isFeatured?: boolean; parent?: string }[] = [
   { name: "Fitness Equipment", slug: "fitness-equipment", isFeatured: true },
   { name: "Activewear", slug: "activewear", isFeatured: true },
   { name: "Supplements & Nutrition", slug: "supplements-nutrition", isFeatured: true },
