@@ -40,8 +40,12 @@ export default async function HomePage() {
   ]);
   const hasCatalog = newest.total > 0;
   const heroImage = photoFor("marketplace hero");
-  const heroSource = (featured.items.length >= 4 ? featured.items : newest.items).slice(0, 4);
-  const heroProducts = heroSource.map((p) => ({
+  const heroPool = [...featured.items];
+  for (const p of newest.items) {
+    if (heroPool.length >= 4) break;
+    if (!heroPool.some((x) => x.id === p.id)) heroPool.push(p);
+  }
+  const heroProducts = heroPool.slice(0, 4).map((p) => ({
     slug: p.slug,
     title: p.title,
     imageUrl: p.imageUrl || photoFor(p.title),
