@@ -11,7 +11,7 @@ import { db, type DbClient } from "@/lib/db";
  */
 export const DEFAULT_SETTINGS = {
   id: 1,
-  marketplaceName: "Vital Market",
+  marketplaceName: "Abundance Exchange",
   tagline: "Health, wellness & fitness from independent makers.",
   supportEmail: "support@example.com",
   currency: "USD",
@@ -28,8 +28,8 @@ export const DEFAULT_SETTINGS = {
     "Each shop ships its own items separately. A flat shipping fee applies per vendor in the cart unless that vendor's subtotal meets the free-shipping threshold. Tracking is added by the selling shop after fulfilment. Draft template — replace with counsel-approved wording before launch.",
   returnPolicy:
     "Eligible items may be returned within the marketplace return window unless a listing states a lawful product-specific rule. Start a return from your order page; the selling shop reviews the request. Defective or misdescribed items are refunded or replaced. Draft template — replace with counsel-approved wording before launch.",
-  heroHeadline: "Gear, nutrition and recovery — one trusted checkout",
-  heroSubheadline: "Shop fitness equipment, supplements, yoga and self-care from reviewed independent brands.",
+  heroHeadline: "Fitness, nutrition and recovery — shop real products",
+  heroSubheadline: "Browse gear, supplements, yoga and self-care from reviewed independent shops. One cart, one checkout.",
   aiAssistantEnabled: true,
   aiDailyMessageLimit: 500,
   aiPerClientHourlyLimit: 30,

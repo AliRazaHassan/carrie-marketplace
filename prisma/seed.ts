@@ -103,10 +103,10 @@ async function restorePlaceholders() {
   await db.marketplaceSettings.updateMany({
     where: { id: 1 },
     data: {
-      marketplaceName: "Vital Market",
+      marketplaceName: "Abundance Exchange",
       tagline: "Health, wellness & fitness from independent makers.",
-      heroHeadline: "Gear, nutrition and recovery — one trusted checkout",
-      heroSubheadline: "Shop fitness equipment, supplements, yoga and self-care from reviewed independent brands.",
+      heroHeadline: "Fitness, nutrition and recovery — shop real products",
+      heroSubheadline: "Browse gear, supplements, yoga and self-care from reviewed independent shops. One cart, one checkout.",
     },
   });
   console.log("Database already populated; demo seed skipped and placeholder images restored.");
@@ -226,10 +226,10 @@ async function main() {
   await db.marketplaceSettings.update({
     where: { id: 1 },
     data: {
-      marketplaceName: "Vital Market",
+      marketplaceName: "Abundance Exchange",
       tagline: "Health, wellness & fitness from independent makers.",
-      heroHeadline: "Gear, nutrition and recovery — one trusted checkout",
-      heroSubheadline: "Shop fitness equipment, supplements, yoga and self-care from reviewed independent brands.",
+      heroHeadline: "Fitness, nutrition and recovery — shop real products",
+      heroSubheadline: "Browse gear, supplements, yoga and self-care from reviewed independent shops. One cart, one checkout.",
       recruitmentCategories: ["Fitness", "Wellness", "Nutrition", "Yoga", "Recovery"],
     },
   });

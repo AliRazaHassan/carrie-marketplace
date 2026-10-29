@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { searchProducts } from "@/features/catalog/service";
 import { getPageSettings } from "@/lib/page-data";
 import { photoFor } from "@/lib/demo-imagery";
+import { formatMoney } from "@/lib/money";
 import { ProductGrid } from "@/components/product-card";
 import { ButtonLink, EmptyState } from "@/components/ui";
 
@@ -39,6 +40,14 @@ export default async function HomePage() {
   ]);
   const hasCatalog = newest.total > 0;
   const heroImage = photoFor("marketplace hero");
+  const heroSource = (featured.items.length >= 4 ? featured.items : newest.items).slice(0, 4);
+  const heroProducts = heroSource.map((p) => ({
+    slug: p.slug,
+    title: p.title,
+    imageUrl: p.imageUrl || photoFor(p.title),
+    vendorName: p.vendorName,
+    priceLabel: formatMoney(p.minPriceCents, settings.currency),
+  }));
   const spotlight = vendors.map((v) => ({
     id: v.id,
     slug: v.slug,
@@ -72,7 +81,7 @@ export default async function HomePage() {
       body: p.body,
       ctaLabel: p.ctaLabel ?? "Browse shops",
       ctaUrl: p.ctaUrl ?? "/vendors",
-      image: photoFor("marketplace shop"),
+      image: photoFor("nutrition"),
     })),
   ];
 
@@ -84,6 +93,7 @@ export default async function HomePage() {
         headline={settings.heroHeadline}
         subheadline={settings.heroSubheadline}
         backgroundImage={heroImage}
+        products={heroProducts}
       />
 
       <section className="container-page grid gap-4 py-8 sm:grid-cols-3">

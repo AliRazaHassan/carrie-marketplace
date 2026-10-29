@@ -1,28 +1,29 @@
 /**
  * Local demo photos under /public/demo (downloaded once).
- * Niche: Health + Wellness + Fitness.
+ * Niche: Health + Wellness + Fitness — Abundance Exchange.
  */
 export function photoFor(label: string): string {
   const l = label.toLowerCase();
 
-  // Products
+  // Products (specific first)
   if (/yoga mat|cork mat/.test(l)) return "/demo/yoga-mat.jpg";
   if (/resistance band|bands/.test(l)) return "/demo/bands.jpg";
   if (/adjustable dumbbell|dumbbell/.test(l)) return "/demo/dumbbells.jpg";
   if (/kettlebell/.test(l)) return "/demo/kettlebell.jpg";
   if (/jump rope|skipping/.test(l)) return "/demo/jump-rope.jpg";
-  if (/foam roller|roller/.test(l)) return "/demo/foam-roller.jpg";
+  if (/foam roller/.test(l)) return "/demo/foam-roller.jpg";
   if (/massage gun|percussion/.test(l)) return "/demo/massage-gun.jpg";
   if (/protein powder|whey|plant protein/.test(l)) return "/demo/protein.jpg";
-  if (/collagen|greens powder|superfood/.test(l)) return "/demo/greens.jpg";
+  if (/collagen|greens powder|superfood|greens/.test(l)) return "/demo/greens.jpg";
   if (/vitamin|multivitamin|supplement jar/.test(l)) return "/demo/vitamins.jpg";
-  if (/herbal tea|wellness tea|tea blend/.test(l)) return "/demo/tea.jpg";
-  if (/essential oil|aromatherapy/.test(l)) return "/demo/oils.jpg";
-  if (/meditation cushion|zabuton|bolster/.test(l)) return "/demo/cushion-yoga.jpg";
-  if (/water bottle|insulated bottle/.test(l)) return "/demo/bottle.jpg";
-  if (/training shorts|active shorts|leggings|activewear/.test(l)) return "/demo/activewear.jpg";
-  if (/sports bra|compression/.test(l)) return "/demo/sports-bra.jpg";
-  if (/sleep mask|recovery kit|magnesium/.test(l)) return "/demo/recovery.jpg";
+  if (/herbal tea|wellness tea|tea blend|tea/.test(l)) return "/demo/tea.jpg";
+  if (/essential oil|aromatherapy|oil roller/.test(l)) return "/demo/oils.jpg";
+  if (/meditation cushion|zabuton|bolster|cushion/.test(l)) return "/demo/cushion-yoga.jpg";
+  if (/water bottle|insulated|bottle/.test(l)) return "/demo/bottle.jpg";
+  if (/training shorts|shorts/.test(l)) return "/demo/shorts.jpg";
+  if (/sports bra|compression|activewear|leggings/.test(l)) return "/demo/activewear.jpg";
+  if (/magnesium|sleep sachet|sleep/.test(l)) return "/demo/sleep.jpg";
+  if (/recovery kit|roller/.test(l)) return "/demo/recovery.jpg";
   if (/journal|gratitude|habit tracker/.test(l)) return "/demo/journal.jpg";
 
   // Categories
@@ -43,6 +44,6 @@ export function photoFor(label: string): string {
   if (/lotus breath.*(banner|shop)/.test(l) || /lotus breath/.test(l)) return "/demo/lotus-banner.jpg";
   if (/restore lab.*(banner|shop)/.test(l) || /restore lab/.test(l)) return "/demo/restore-banner.jpg";
 
-  if (/hero|marketplace|shop/.test(l)) return "/demo/hero.jpg";
-  return "/demo/hero.jpg";
+  if (/hero|marketplace|shop|abundance/.test(l)) return "/demo/hero.jpg";
+  return "/demo/fitness.jpg";
 }

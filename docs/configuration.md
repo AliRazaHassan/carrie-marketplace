@@ -5,7 +5,7 @@ by an admin at **Admin → Settings** (stored in `MarketplaceSettings`); the res
 
 | Area | Current default | Where to change |
 | --- | --- | --- |
-| Marketplace name / brand | "Vital Market" (Health + Wellness + Fitness niche), slate palette, no client logo yet | Admin → Settings (name, tagline, hero text); colours in `src/app/globals.css` |
+| Marketplace name / brand | "Abundance Exchange" (Health + Wellness + Fitness niche), slate palette, no client logo yet | Admin → Settings (name, tagline, hero text); colours in `src/app/globals.css` |
 | Categories | Fitness Equipment, Activewear, Supplements & Nutrition, Yoga & Mindfulness, Recovery & Self-Care, Wellness Essentials | Admin → Categories |
 | Support email | support@example.com | Admin → Settings |
 | Currency | USD | `MarketplaceSettings.currency` (single currency) |
