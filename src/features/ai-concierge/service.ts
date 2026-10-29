@@ -1,0 +1,203 @@
+import { z } from "zod";
+import { db } from "@/lib/db";
+import type { Actor } from "@/lib/auth/actor";
+import { aiConfigured, chatCompletion, type ChatMessage } from "@/lib/ai/openai";
+import { AppError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
+import { formatMoney } from "@/lib/money";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { getSettings } from "@/features/settings/service";
+import { parseIntent } from "./intent";
+import { runTool, TOOL_DEFS, type ProductRef, type ToolContext } from "./tools";
+
+export const assistantRequestSchema = z.object({
+  message: z.string().trim().min(1, "Type a question").max(600, "Please keep questions under 600 characters"),
+  conversationId: z.string().max(40).optional(),
+});
+
+export type AssistantReply = {
+  conversationId: string;
+  reply: string;
+  products: ProductRef[];
+  mode: "llm" | "catalog-search";
+  links: { label: string; url: string }[];
+};
+
+const SYSTEM_PROMPT = (marketplace: string, note: string | null) => `You are the shopping concierge for ${marketplace}, a multivendor marketplace.
+Rules you must follow:
+- Only state facts (products, prices, stock, variants, shipping/return info, order status) that come from tool results in this conversation. Call tools before answering product questions.
+- Never invent products, discounts, coupons, delivery dates, or shipping guarantees. If information is missing, say so.
+- Refer to products by their exact title. Prices come from tool results only.
+- Order information is only available through get_my_orders for the signed-in customer. Never reveal anything about other customers or vendors' private data.
+- Be concise and helpful: recommend at most 4 products, explain briefly why each fits, and mention stock if limited.
+- If the request is unrelated to shopping on this marketplace, politely steer back.${note ? `\nMarketplace guidance: ${note}` : ""}`;
+
+async function enforceBudgets(clientKey: string, settings: Awaited<ReturnType<typeof getSettings>>) {
+  if (!settings.aiAssistantEnabled) throw new AppError("INTEGRATION_UNAVAILABLE", "The shopping assistant is currently turned off");
+  await enforceRateLimit(`ai:${clientKey}`, settings.aiPerClientHourlyLimit, 3600, "You've reached the assistant's hourly limit. Please try again later.");
+  const since = new Date();
+  since.setUTCHours(0, 0, 0, 0);
+  const today = await db.aiMessage.count({ where: { role: "user", createdAt: { gte: since } } });
+  if (today >= settings.aiDailyMessageLimit) throw new AppError("RATE_LIMITED", "The assistant is very busy today. Please use search or try again tomorrow.");
+}
+
+export async function askAssistant(actor: Actor | null, clientKey: string, input: z.infer<typeof assistantRequestSchema>): Promise<AssistantReply> {
+  const data = assistantRequestSchema.parse(input);
+  const settings = await getSettings();
+  await enforceBudgets(actor ? `u:${actor.userId}` : `c:${clientKey}`, settings);
+
+  let conversation = data.conversationId ? await db.aiConversation.findUnique({ where: { id: data.conversationId }, include: { messages: { orderBy: { createdAt: "asc" }, take: 30 } } }) : null;
+  // Conversations are bound to their creator; foreign IDs start a fresh conversation.
+  if (conversation && (conversation.clientKey !== clientKey || (conversation.userId && conversation.userId !== actor?.userId))) conversation = null;
+  if (!conversation) {
+    conversation = { ...(await db.aiConversation.create({ data: { clientKey, userId: actor?.userId ?? null } })), messages: [] };
+  }
+  await db.aiMessage.create({ data: { conversationId: conversation.id, role: "user", content: data.message, productIds: [] } });
+
+  const ctx: ToolContext = { actor, currency: settings.currency, seen: new Map() };
+  let result: { reply: string; mode: AssistantReply["mode"]; tokensIn: number; tokensOut: number; toolLog: unknown[]; links: AssistantReply["links"]; error?: string };
+  try {
+    result = aiConfigured() ? await runLlm(conversation.messages, data.message, ctx, settings) : await runCatalogMode(conversation.messages, data.message, ctx);
+  } catch (err) {
+    logger.error("ai_assistant_failed", { message: err instanceof Error ? err.message : String(err) });
+    // Graceful fallback: deterministic catalog mode never depends on the external provider.
+    result = { ...(await runCatalogMode(conversation.messages, data.message, ctx)), error: err instanceof Error ? err.message.slice(0, 300) : "llm_failed" };
+  }
+
+  const products = groundedProducts(result.reply, ctx.seen);
+  await db.aiMessage.create({
+    data: {
+      conversationId: conversation.id,
+      role: "assistant",
+      content: result.reply,
+      productIds: products.map((p) => p.id),
+      toolCalls: result.toolLog as object[],
+      provider: result.mode,
+      tokensIn: result.tokensIn,
+      tokensOut: result.tokensOut,
+      error: result.error ?? null,
+    },
+  });
+  return { conversationId: conversation.id, reply: result.reply, products, mode: result.mode, links: result.links };
+}
+
+/** Only products actually returned by tools may be shown; prefer the ones the answer mentions. */
+export function groundedProducts(reply: string, seen: Map<string, ProductRef>): ProductRef[] {
+  const all = [...seen.values()];
+  const lower = reply.toLowerCase();
+  const mentioned = all.filter((p) => lower.includes(p.title.toLowerCase()) || lower.includes(`/products/${p.slug}`));
+  return (mentioned.length ? mentioned : all).slice(0, 4);
+}
+
+/** Removes links to product pages that were not returned by tools (hallucination guard). */
+export function stripUngroundedLinks(reply: string, seen: Map<string, ProductRef>): string {
+  return reply.replace(/\/products\/([a-z0-9-]+)/g, (m, slug: string) => (seen.has(slug) ? m : "[link removed]"));
+}
+
+async function runLlm(history: { role: string; content: string }[], message: string, ctx: ToolContext, settings: Awaited<ReturnType<typeof getSettings>>) {
+  const messages: ChatMessage[] = [
+    { role: "system", content: SYSTEM_PROMPT(settings.marketplaceName, settings.aiSystemNote) },
+    { role: "system", content: ctx.actor ? `The customer is signed in as ${ctx.actor.name}.` : "The customer is not signed in." },
+    ...history.slice(-12).map((m) => ({ role: m.role === "assistant" ? ("assistant" as const) : ("user" as const), content: m.content })),
+    { role: "user", content: message },
+  ];
+  let tokensIn = 0;
+  let tokensOut = 0;
+  const toolLog: unknown[] = [];
+  for (let step = 0; step < 5; step++) {
+    const res = await chatCompletion({ messages, tools: TOOL_DEFS });
+    tokensIn += res.tokensIn;
+    tokensOut += res.tokensOut;
+    if (res.toolCalls.length === 0) {
+      const text = (res.content ?? "").trim();
+      if (!text) throw new Error("AI returned an empty answer");
+      return { reply: stripUngroundedLinks(text, ctx.seen).slice(0, 4000), mode: "llm" as const, tokensIn, tokensOut, toolLog, links: [] };
+    }
+    messages.push({ role: "assistant", content: res.content ?? null, tool_calls: res.toolCalls });
+    for (const call of res.toolCalls) {
+      let args: unknown = {};
+      try {
+        args = JSON.parse(call.function.arguments || "{}");
+      } catch {
+        args = {};
+      }
+      let output: unknown;
+      try {
+        output = await runTool(call.function.name, args, ctx);
+      } catch (err) {
+        output = { error: err instanceof z.ZodError ? "Invalid tool arguments" : "Tool failed" };
+      }
+      toolLog.push({ tool: call.function.name, args });
+      messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(output).slice(0, 12_000) });
+    }
+  }
+  throw new Error("AI exceeded tool-call budget");
+}
+
+/** Deterministic, catalog-grounded assistant used when no LLM is configured or it fails. */
+async function runCatalogMode(history: { role: string; content: string; productIds?: string[] }[], message: string, ctx: ToolContext) {
+  const intent = parseIntent(message);
+  const toolLog: unknown[] = [{ intent }];
+  const base = { mode: "catalog-search" as const, tokensIn: 0, tokensOut: 0, toolLog };
+  const lastShown = [...history].reverse().find((m) => m.role === "assistant" && m.productIds && m.productIds.length)?.productIds ?? [];
+
+  if (intent.kind === "greeting") {
+    return { ...base, reply: "Hi! Tell me what you're shopping for — for example “a gift under $50” or “something for a new homeowner” — and I'll find matching products from our shops.", links: [] };
+  }
+
+  if (intent.kind === "order_status") {
+    if (!ctx.actor) return { ...base, reply: "I can check order status once you're signed in. Sign in and ask again, or open your orders page.", links: [{ label: "Sign in", url: "/login?next=/account/orders" }] };
+    const res = (await runTool("get_my_orders", { order_number: intent.orderNumber ?? undefined }, ctx)) as { orders: { number: string; status: string; total: string; placed: string; url: string; shipments: { shop: string; status: string; carrier: string | null; tracking: string | null }[] }[]; note?: string };
+    if (!res.orders?.length) return { ...base, reply: res.note ?? "I couldn't find any orders on your account.", links: [{ label: "My orders", url: "/account/orders" }] };
+    const lines = res.orders.slice(0, intent.orderNumber ? 1 : 3).map((o) => {
+      const ships = o.shipments.map((s) => `   • ${s.shop}: ${s.status}${s.tracking ? ` (${s.carrier} ${s.tracking})` : ""}`).join("\n");
+      return `Order ${o.number} (placed ${o.placed}, ${o.total}) — ${o.status}\n${ships}`;
+    });
+    return { ...base, reply: lines.join("\n\n"), links: res.orders.slice(0, 3).map((o) => ({ label: `View ${o.number}`, url: o.url })) };
+  }
+
+  if (intent.kind === "compare" || intent.kind === "variants") {
+    if (lastShown.length === 0) return { ...base, reply: "Which products should I look at? Search for something first and I can compare options or check sizes and colors.", links: [] };
+    const products = await db.product.findMany({ where: { id: { in: lastShown } }, select: { slug: true } });
+    const details = [];
+    for (const p of products.slice(0, 4)) {
+      const d = (await runTool("get_product_details", { slug: p.slug }, ctx)) as { title: string; vendor: string; variants: { name: string; price: string; in_stock: boolean; stock_note: string }[]; rating: number | null; error?: string };
+      if (!d.error) details.push(d);
+    }
+    if (details.length === 0) return { ...base, reply: "Those products are no longer available.", links: [] };
+    if (intent.kind === "variants") {
+      const reply = details
+        .map((d) => `${d.title} (${d.vendor}) comes in: ${d.variants.map((v) => `${v.name} — ${v.price}, ${v.stock_note}`).join("; ")}`)
+        .join("\n\n");
+      return { ...base, reply, links: [] };
+    }
+    const refs = [...ctx.seen.values()].sort((a, b) => a.priceCents - b.priceCents);
+    const cheapest = refs[0];
+    const reply =
+      refs.map((r) => `• ${r.title} by ${r.vendorName}: from ${formatMoney(r.priceCents, ctx.currency)}${r.inStock ? "" : " (out of stock)"}`).join("\n") +
+      (cheapest ? `\n\n${cheapest.title} is the most affordable option at ${formatMoney(cheapest.priceCents, ctx.currency)}.` : "");
+    return { ...base, reply, links: [] };
+  }
+
+  const res = (await runTool("search_products", { query: intent.keywords || undefined, min_price_cents: intent.minPriceCents, max_price_cents: intent.maxPriceCents, sort: intent.sort, in_stock_only: true }, ctx)) as {
+    total: number;
+    items: { title: string; vendor: string; from_price: string; on_sale: boolean; rating: number | null }[];
+  };
+  toolLog.push({ tool: "search_products", keywords: intent.keywords, min: intent.minPriceCents, max: intent.maxPriceCents });
+  const priceNote = intent.maxPriceCents !== undefined ? ` under ${formatMoney(intent.maxPriceCents, ctx.currency)}` : intent.minPriceCents !== undefined ? ` over ${formatMoney(intent.minPriceCents, ctx.currency)}` : "";
+  if (res.items.length === 0) {
+    return {
+      ...base,
+      reply: `I couldn't find in-stock products matching “${intent.keywords || message}”${priceNote}. Try different words, a wider budget, or browse categories.`,
+      links: [{ label: "Browse all products", url: "/products" }],
+    };
+  }
+  const top = res.items.slice(0, 4);
+  const reply =
+    `Here ${top.length === 1 ? "is a match" : `are ${top.length} matches`}${priceNote} from our shops:\n` +
+    top.map((p) => `• ${p.title} by ${p.vendor} — from ${p.from_price}${p.on_sale ? " (on sale)" : ""}${p.rating ? `, rated ${p.rating.toFixed(1)}/5` : ""}`).join("\n") +
+    (res.total > top.length ? `\n\nThere are ${res.total} results in total.` : "") +
+    "\n\nAsk me “which is cheaper?” or “what sizes does it come in?” to dig deeper.";
+  const searchUrl = `/products?${new URLSearchParams({ ...(intent.keywords ? { q: intent.keywords } : {}), ...(intent.maxPriceCents !== undefined ? { maxPrice: String(intent.maxPriceCents) } : {}), ...(intent.minPriceCents !== undefined ? { minPrice: String(intent.minPriceCents) } : {}) }).toString()}`;
+  return { ...base, reply, links: res.total > top.length ? [{ label: `See all ${res.total} results`, url: searchUrl }] : [] };
+}

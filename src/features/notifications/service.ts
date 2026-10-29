@@ -1,0 +1,73 @@
+import type { Prisma } from "@prisma/client";
+import { db, type DbClient } from "@/lib/db";
+import { logger } from "@/lib/logger";
+import { getEmailProvider } from "@/lib/email";
+import { TEMPLATES, type TemplateName } from "./templates";
+
+const MAX_ATTEMPTS = 6;
+
+export function appUrl(path = "/"): string {
+  return new URL(path, process.env.APP_URL ?? "http://localhost:3000").toString();
+}
+
+/**
+ * Queues a notification inside the caller's transaction (outbox pattern), so
+ * notifications are never lost when the business change commits and never sent
+ * when it rolls back. dedupeKey makes enqueueing idempotent.
+ */
+export async function enqueue(
+  client: DbClient,
+  n: { userId?: string | null; toEmail: string; template: TemplateName; data: Record<string, string | number | null | undefined>; dedupeKey: string },
+) {
+  const { subject, body } = TEMPLATES[n.template](n.data);
+  await client.notification.createMany({
+    data: [{ userId: n.userId ?? null, toEmail: n.toEmail, template: n.template, subject, body, payload: n.data as Prisma.InputJsonValue, dedupeKey: n.dedupeKey }],
+    skipDuplicates: true,
+  });
+}
+
+export async function notifyAdmins(client: DbClient, template: TemplateName, data: Record<string, string | number | null | undefined>, dedupeBase: string) {
+  const admins = await client.user.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true, email: true } });
+  for (const a of admins) await enqueue(client, { userId: a.id, toEmail: a.email, template, data, dedupeKey: `${dedupeBase}:${a.id}` });
+}
+
+/** Delivers due notifications with exponential backoff. Safe to run concurrently (row claim via SKIP LOCKED). */
+export async function deliverPending(limit = 25): Promise<{ sent: number; failed: number; deferred: number; provider: string; configured: boolean }> {
+  const provider = getEmailProvider();
+  if (!provider.configured) {
+    const deferred = await db.notification.count({ where: { status: "PENDING" } });
+    if (deferred > 0) logger.warn("notifications_deferred_no_email_provider", { deferred, provider: provider.name });
+    return { sent: 0, failed: 0, deferred, provider: provider.name, configured: false };
+  }
+  const due = await db.$queryRaw<{ id: string }[]>`
+    UPDATE "Notification" SET "nextAttemptAt" = now() + interval '5 minutes'
+    WHERE "id" IN (
+      SELECT "id" FROM "Notification" WHERE "status" = 'PENDING' AND "nextAttemptAt" <= now()
+      ORDER BY "createdAt" LIMIT ${limit} FOR UPDATE SKIP LOCKED
+    ) RETURNING "id"`;
+  let sent = 0;
+  let failed = 0;
+  for (const { id } of due) {
+    const n = await db.notification.findUniqueOrThrow({ where: { id } });
+    try {
+      await provider.send({ to: n.toEmail, subject: n.subject, text: n.body, idempotencyKey: n.dedupeKey });
+      await db.notification.update({ where: { id }, data: { status: "SENT", sentAt: new Date(), attempts: { increment: 1 }, lastError: null } });
+      sent++;
+    } catch (err) {
+      const attempts = n.attempts + 1;
+      const message = err instanceof Error ? err.message.slice(0, 500) : "send failed";
+      await db.notification.update({
+        where: { id },
+        data: {
+          attempts,
+          lastError: message,
+          status: attempts >= MAX_ATTEMPTS ? "FAILED" : "PENDING",
+          nextAttemptAt: new Date(Date.now() + Math.min(2 ** attempts, 360) * 60_000),
+        },
+      });
+      logger.warn("notification_send_failed", { id, attempts, message });
+      failed++;
+    }
+  }
+  return { sent, failed, deferred: 0, provider: provider.name, configured: true };
+}

@@ -1,0 +1,82 @@
+import type { MarketplaceSettings } from "@prisma/client";
+import { z } from "zod";
+import type { Actor } from "@/lib/auth/actor";
+import { requireAdmin } from "@/lib/auth/actor";
+import { audit } from "@/lib/audit";
+import { db, type DbClient } from "@/lib/db";
+
+/**
+ * Development defaults. Every value here is a placeholder pending the client's
+ * confirmed business configuration (brand name, shipping, tax, policies).
+ */
+export const DEFAULT_SETTINGS = {
+  id: 1,
+  marketplaceName: "Marketplace (name pending client confirmation)",
+  tagline: "Independent makers. One trusted checkout.",
+  supportEmail: "support@example.com",
+  currency: "USD",
+  shippingFlatPerVendorCents: 599,
+  freeShippingThresholdCents: 7500,
+  taxRateBps: 0,
+  requireProductModeration: true,
+  payoutHoldDays: 7,
+  minimumPayoutCents: 2500,
+  lowStockThreshold: 5,
+  reservationMinutes: 30,
+  returnWindowDays: 30,
+  shippingPolicy:
+    "PLACEHOLDER — pending client policy. Each vendor ships their items separately. A flat shipping fee applies per vendor unless that vendor's subtotal qualifies for free shipping.",
+  returnPolicy:
+    "PLACEHOLDER — pending client policy. Eligible items may be returned within the return window. Request a return from your order page.",
+  heroHeadline: "Discover goods made by independent shops",
+  heroSubheadline: "Shop many small businesses in one cart, with one secure checkout and tracking for every shipment.",
+  aiAssistantEnabled: true,
+  aiDailyMessageLimit: 500,
+  aiPerClientHourlyLimit: 30,
+  aiSystemNote: null,
+  recruitmentCategories: [] as string[],
+  recruitmentTargetLocation: null,
+} satisfies Omit<MarketplaceSettings, "updatedAt" | "recruitmentWeights">;
+
+export async function getSettings(client: DbClient = db): Promise<MarketplaceSettings> {
+  const existing = await client.marketplaceSettings.findUnique({ where: { id: 1 } });
+  if (existing) return existing;
+  return client.marketplaceSettings.upsert({ where: { id: 1 }, update: {}, create: DEFAULT_SETTINGS });
+}
+
+export const settingsUpdateSchema = z
+  .object({
+    marketplaceName: z.string().trim().min(2).max(80),
+    tagline: z.string().trim().max(160),
+    supportEmail: z.string().trim().email(),
+    shippingFlatPerVendorCents: z.number().int().min(0).max(100_000),
+    freeShippingThresholdCents: z.number().int().min(0).max(10_000_000).nullable(),
+    taxRateBps: z.number().int().min(0).max(5_000),
+    requireProductModeration: z.boolean(),
+    payoutHoldDays: z.number().int().min(0).max(120),
+    minimumPayoutCents: z.number().int().min(0).max(10_000_000),
+    lowStockThreshold: z.number().int().min(0).max(1000),
+    reservationMinutes: z.number().int().min(5).max(1440),
+    returnWindowDays: z.number().int().min(0).max(365),
+    shippingPolicy: z.string().trim().min(10).max(5000),
+    returnPolicy: z.string().trim().min(10).max(5000),
+    heroHeadline: z.string().trim().min(5).max(120),
+    heroSubheadline: z.string().trim().max(300),
+    aiAssistantEnabled: z.boolean(),
+    aiDailyMessageLimit: z.number().int().min(0).max(100_000),
+    aiPerClientHourlyLimit: z.number().int().min(1).max(1000),
+    aiSystemNote: z.string().trim().max(1000).nullable(),
+    recruitmentCategories: z.array(z.string().trim().min(2).max(60)).max(30),
+    recruitmentTargetLocation: z.string().trim().max(120).nullable(),
+    recruitmentWeights: z.record(z.enum(["category", "productFit", "websiteQuality", "catalog", "location", "contact", "differentiation"]), z.number().int().min(0).max(100)),
+  })
+  .partial();
+
+export async function updateSettings(actor: Actor | null, input: z.infer<typeof settingsUpdateSchema>) {
+  const admin = requireAdmin(actor);
+  const data = settingsUpdateSchema.parse(input);
+  await getSettings();
+  const updated = await db.marketplaceSettings.update({ where: { id: 1 }, data });
+  await audit(db, admin, "settings.update", "MarketplaceSettings", "1", { fields: Object.keys(data) });
+  return updated;
+}
