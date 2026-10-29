@@ -12,6 +12,18 @@ export function setPaymentProviderForTests(p: PaymentProvider | null) {
   override = p;
 }
 
+export type PaymentMode = { mode: "stripe" | "sandbox" | "unavailable"; reason: string | null };
+
+/** Non-throwing variant for status displays. */
+export function paymentMode(): PaymentMode {
+  try {
+    const name = getPaymentProvider().name;
+    return { mode: name === "stripe" ? "stripe" : "sandbox", reason: null };
+  } catch (err) {
+    return { mode: "unavailable", reason: err instanceof Error ? err.message : "Payments are not configured" };
+  }
+}
+
 export function getPaymentProvider(): PaymentProvider {
   if (override) return override;
   const name = process.env.PAYMENT_PROVIDER ?? "sandbox";

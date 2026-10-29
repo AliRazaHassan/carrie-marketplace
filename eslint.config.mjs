@@ -18,7 +18,16 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      "playwright-report/**",
+      "test-results/**",
+      ".data/**",
     ],
+  },
+  {
+    rules: {
+      // Product images are user uploads served from /uploads with explicit dimensions via CSS.
+      "@next/next/no-img-element": "off",
+    },
   },
 ];
 

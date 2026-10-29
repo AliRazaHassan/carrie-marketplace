@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: marketplace
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: marketplace_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U marketplace"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGPASSWORD: ci_only_password
+      E2E_DATABASE_URL: postgresql://marketplace:ci_only_password@localhost:5432/marketplace_e2e
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Create CI-only environment files (random secrets, sandbox payments, no external services)
+        run: |
+          rand() { node -e "console.log(require('crypto').randomBytes(36).toString('base64url'))"; }
+          psql -h localhost -U marketplace -d marketplace_test -c "CREATE DATABASE marketplace_e2e"
+          cat > .env <<EOF
+          DATABASE_URL="$E2E_DATABASE_URL"
+          APP_URL="http://localhost:3100"
+          SESSION_SECRET="$(rand)"
+          PAYMENT_PROVIDER="sandbox"
+          SANDBOX_WEBHOOK_SECRET="$(rand)"
+          ALLOW_SANDBOX_PAYMENTS_IN_PRODUCTION="true"
+          AI_PROVIDER="none"
+          EMAIL_PROVIDER="log"
+          STORAGE_DRIVER="local"
+          UPLOAD_DIR=".data/uploads"
+          CRON_SECRET="$(rand)"
+          EOF
+          sed 's#^DATABASE_URL=.*#DATABASE_URL="postgresql://marketplace:ci_only_password@localhost:5432/marketplace_test"#' .env > .env.test
+
+      - run: npx prisma generate
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Unit and integration tests
+        run: npm test
+      - run: npm run build
+
+      - run: npx playwright install --with-deps chromium
+      - name: End-to-end tests (desktop and mobile)
+        run: npm run test:e2e
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 14

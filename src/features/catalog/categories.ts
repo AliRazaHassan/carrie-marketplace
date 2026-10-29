@@ -16,6 +16,17 @@ export const categorySchema = z.object({
   isFeatured: z.boolean().default(false),
 });
 
+/** Orders a flat category list as parent, its children, next parent… and indents child labels. */
+export function categoryOptions<T extends { id: string; name: string; parentId: string | null }>(list: T[]): (T & { label: string })[] {
+  const out: (T & { label: string })[] = [];
+  const ids = new Set(list.map((c) => c.id));
+  for (const parent of list.filter((c) => !c.parentId || !ids.has(c.parentId))) {
+    out.push({ ...parent, label: parent.name });
+    for (const child of list.filter((c) => c.parentId === parent.id)) out.push({ ...child, label: `— ${child.name}` });
+  }
+  return out;
+}
+
 export async function upsertCategory(actor: Actor | null, id: string | null, input: z.infer<typeof categorySchema>) {
   const admin = requireAdmin(actor);
   const data = categorySchema.parse(input);

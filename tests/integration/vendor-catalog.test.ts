@@ -41,6 +41,12 @@ describe("UC-01 customer registration & authentication", () => {
     await expect(login({ email: "bob@example.test", password: "secure-pass-1" })).rejects.toMatchObject({ code: "RATE_LIMITED" });
   });
 
+  it("stores non-Latin names and text (database must be UTF-8)", async () => {
+    const name = "Zoë Łukasz 李明 → ☕";
+    const { user } = await registerCustomer({ name, email: "zoe@example.test", password: "secure-pass-1" });
+    expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).name).toBe(name);
+  });
+
   it("rejects weak passwords and invalid input", async () => {
     await expect(registerCustomer({ name: "C", email: "c@example.test", password: "short" })).rejects.toThrow();
     await expect(registerCustomer({ name: "Carl", email: "not-an-email", password: "secure-pass-1" })).rejects.toThrow();

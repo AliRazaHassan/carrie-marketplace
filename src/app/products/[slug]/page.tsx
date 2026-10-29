@@ -1,0 +1,106 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Star } from "lucide-react";
+import { getPublicProduct, searchProducts } from "@/features/catalog/service";
+import { getPageSettings, money, dateFmt } from "@/lib/page-data";
+import { ProductGrid } from "@/components/product-card";
+import { ProductPurchase } from "@/components/client/product-purchase";
+
+type Params = Promise<{ slug: string }>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const p = await getPublicProduct((await params).slug);
+  return p ? { title: p.title, description: p.description.slice(0, 160) } : { title: "Product not found" };
+}
+
+export default async function ProductPage({ params }: { params: Params }) {
+  const { slug } = await params;
+  const product = await getPublicProduct(slug);
+  if (!product) notFound();
+  const [fmt, settings, related] = await Promise.all([money(), getPageSettings(), searchProducts({ category: product.category.slug, excludeId: product.id, pageSize: 4 })]);
+  const rating = product.reviews.length ? product.reviews.reduce((s, r) => s + r.rating, 0) / product.reviews.length : null;
+
+  return (
+    <div className="container-page py-6 sm:py-10">
+      <nav aria-label="Breadcrumb" className="mb-4 text-sm text-muted">
+        <Link href="/products" className="hover:text-ink">Shop</Link> <span aria-hidden>/</span>{" "}
+        <Link href={`/products?category=${product.category.slug}`} className="hover:text-ink">{product.category.name}</Link>
+      </nav>
+      <ProductPurchase
+        currency={settings.currency}
+        product={{
+          id: product.id,
+          title: product.title,
+          description: product.description,
+          vendor: product.vendor,
+          images: product.images.map((i) => ({ id: i.id, url: i.url, alt: i.alt, variantId: i.variantId })),
+          variants: product.variants.map((v) => ({ id: v.id, name: v.name, sku: v.sku, options: v.options as Record<string, string>, priceCents: v.priceCents, salePriceCents: v.salePriceCents, stock: v.stock })),
+          rating,
+          reviewCount: product.reviews.length,
+        }}
+        lowStockThreshold={settings.lowStockThreshold}
+      />
+
+      <div className="mt-12 grid gap-8 lg:grid-cols-3">
+        <section className="lg:col-span-2">
+          <h2 className="text-xl font-semibold">About this item</h2>
+          <div className="prose-plain mt-3 whitespace-pre-line text-ink-soft">{product.description}</div>
+          {product.tags.length > 0 && (
+            <ul className="mt-4 flex flex-wrap gap-2" aria-label="Tags">
+              {product.tags.map((t) => (
+                <li key={t}><Link href={`/products?q=${encodeURIComponent(t)}`} className="rounded-full bg-sand px-3 py-1 text-xs text-ink-soft hover:bg-line">{t}</Link></li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <aside className="space-y-4 text-sm">
+          <div className="card p-4">
+            <h3 className="font-semibold" style={{ fontFamily: "var(--font-sans)" }}>Shipping</h3>
+            <p className="mt-1 whitespace-pre-line text-muted">{product.shippingInfo ?? settings.shippingPolicy}</p>
+          </div>
+          <div className="card p-4">
+            <h3 className="font-semibold" style={{ fontFamily: "var(--font-sans)" }}>Returns</h3>
+            <p className="mt-1 whitespace-pre-line text-muted">{product.returnInfo ?? settings.returnPolicy}</p>
+          </div>
+          <Link href={`/vendors/${product.vendor.slug}`} className="card flex items-center gap-3 p-4 hover:border-brand-200">
+            {product.vendor.logoUrl ? <img src={product.vendor.logoUrl} alt="" className="h-10 w-10 rounded-full object-cover" /> : <div className="h-10 w-10 rounded-full bg-brand-100" />}
+            <div>
+              <div className="font-semibold">Sold by {product.vendor.name}</div>
+              {product.vendor.tagline && <div className="text-muted">{product.vendor.tagline}</div>}
+            </div>
+          </Link>
+        </aside>
+      </div>
+
+      <section className="mt-12" aria-labelledby="reviews-h">
+        <h2 id="reviews-h" className="text-xl font-semibold">
+          Reviews {rating !== null && <span className="ml-2 text-base font-normal text-muted">{rating.toFixed(1)} / 5 · {product.reviews.length} verified</span>}
+        </h2>
+        {product.reviews.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No reviews yet. Reviews can only be written by customers who received this item.</p>
+        ) : (
+          <ul className="mt-4 grid gap-4 md:grid-cols-2">
+            {product.reviews.map((r) => (
+              <li key={r.id} className="card p-4">
+                <div className="flex items-center gap-1" aria-label={`${r.rating} out of 5 stars`}>
+                  {Array.from({ length: 5 }, (_, i) => <Star key={i} className={`h-4 w-4 ${i < r.rating ? "fill-accent-500 text-accent-500" : "text-line"}`} aria-hidden />)}
+                </div>
+                <div className="mt-2 font-semibold">{r.title}</div>
+                <p className="mt-1 text-sm text-ink-soft">{r.body}</p>
+                <div className="mt-2 text-xs text-muted">{r.user.name.split(" ")[0]} · Verified purchase · {dateFmt(r.createdAt)}</div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {related.items.length > 0 && (
+        <section className="mt-12">
+          <h2 className="mb-5 text-xl font-semibold">You may also like</h2>
+          <ProductGrid items={related.items} fmt={fmt} />
+        </section>
+      )}
+    </div>
+  );
+}

@@ -171,7 +171,9 @@ export async function updateVendorProfile(actor: Actor | null, input: z.infer<ty
   if (v.vendorStatus === "SUSPENDED") throw new AppError("FORBIDDEN", "Suspended stores cannot be edited");
   const data = vendorProfileSchema.parse(input);
   for (const url of [data.logoUrl, data.bannerUrl]) {
-    if (url && !url.startsWith("/uploads/") && !/^https:\/\//.test(url)) throw new AppError("VALIDATION_FAILED", "Images must be uploaded files or https URLs");
+    if (url && !url.startsWith(`/uploads/vendors/${v.vendorId}/`) && !url.startsWith("/uploads/seed/") && !/^https:\/\//.test(url)) {
+      throw new AppError("VALIDATION_FAILED", "Images must be uploaded by your store or be https URLs");
+    }
   }
   const updated = await db.vendor.update({ where: { id: v.vendorId }, data: { ...data, socialLinks: data.socialLinks } });
   await audit(db, v, "vendor.profile_update", "Vendor", v.vendorId, { fields: Object.keys(data) });

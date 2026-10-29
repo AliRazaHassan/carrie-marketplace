@@ -18,3 +18,10 @@ export async function requirePageActor(next: string, ...roles: Role[]): Promise<
   if (roles.length && !roles.includes(actor.role)) redirect("/forbidden");
   return actor;
 }
+
+/** Vendor pages that need an approved/active store; others are sent to the status page. */
+export async function requireOperatingVendorPage(next: string): Promise<Actor & { vendorId: string }> {
+  const actor = await requirePageActor(next, "VENDOR");
+  if (!actor.vendorId || (actor.vendorStatus !== "APPROVED" && actor.vendorStatus !== "ACTIVE")) redirect("/vendor");
+  return actor as Actor & { vendorId: string };
+}

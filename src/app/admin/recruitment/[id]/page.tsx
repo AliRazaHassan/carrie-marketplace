@@ -1,0 +1,95 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { dateFmt } from "@/lib/page-data";
+import { getEmailProvider } from "@/lib/email";
+import type { Evidence } from "@/features/vendor-recruitment/extract";
+import type { FactorScore } from "@/features/vendor-recruitment/scoring";
+import { Card, Notice, PageHeader, StatusBadge } from "@/components/ui";
+import { ActionButton } from "@/components/client/action-button";
+import { JsonForm } from "@/components/client/json-form";
+import { DraftEditor, InviteLinkButton } from "@/components/client/outreach";
+
+export const metadata: Metadata = { title: "Lead" };
+
+export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const lead = await db.vendorLead.findUnique({ where: { id }, include: { drafts: { orderBy: { createdAt: "desc" } }, activities: { orderBy: { createdAt: "desc" }, take: 40 }, convertedVendor: { select: { id: true, name: true, status: true } } } });
+  if (!lead) notFound();
+  const evidence = (lead.evidence ?? []) as Evidence[];
+  const factors = (lead.scoreBreakdown ?? []) as FactorScore[];
+  const emailReady = getEmailProvider().configured;
+  const url = `/api/admin/leads/${lead.id}`;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader eyebrow={<Link href="/admin/recruitment" className="hover:underline">← Recruitment</Link>} title={lead.businessName} description={<>{lead.websiteUrl ? <a href={lead.websiteUrl} target="_blank" rel="noopener noreferrer nofollow" className="underline">{lead.websiteUrl}</a> : "No website"} · added {dateFmt(lead.createdAt)} via {lead.sourceType.toLowerCase().replace("_", " ")}</>} actions={<StatusBadge status={lead.status} />} />
+      {lead.convertedVendor && <Notice tone="ok" title="Applied as a vendor"><Link href={`/admin/vendors/${lead.convertedVendor.id}`} className="underline">{lead.convertedVendor.name}</Link> — {lead.convertedVendor.status.toLowerCase()}</Notice>}
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Card title={`Fit score ${lead.score}/100`}>
+          <p className="mb-3 text-xs text-muted">Heuristic score from publicly visible signals. Weights are configurable in Settings. It is guidance, not a verdict.</p>
+          <ul className="space-y-2 text-sm">
+            {factors.map((f) => (
+              <li key={f.key}>
+                <div className="flex justify-between"><span className="font-medium">{f.label}</span><span className="tabular-nums">{f.score}/100 × {f.weight}</span></div>
+                <div className="mt-1 h-1.5 rounded-full bg-sand"><div className="h-1.5 rounded-full bg-brand-500" style={{ width: `${f.score}%` }} /></div>
+                <div className="text-xs text-muted">{f.explanation}</div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card title="Evidence (found on the source page)">
+          {evidence.length === 0 ? <p className="text-sm text-muted">No evidence recorded.</p> : (
+            <ul className="space-y-2 text-sm">
+              {evidence.map((e, i) => (
+                <li key={i} className="rounded-lg bg-sand/60 p-2">
+                  <span className="font-medium">{e.field.replace(/_/g, " ")}:</span> <span className="break-words">{e.value}</span>
+                  <div className="break-all text-xs text-muted">source: <a href={e.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="underline">{e.sourceUrl}</a>{e.snippet ? ` · “${e.snippet}”` : ""}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Card title="Lead details">
+          <dl className="mb-4 grid grid-cols-2 gap-2 text-sm">
+            <div><dt className="text-muted">Category</dt><dd>{lead.category ?? "—"}</dd></div>
+            <div><dt className="text-muted">Location</dt><dd>{lead.location ?? "—"}</dd></div>
+            <div><dt className="text-muted">Phone (from site)</dt><dd>{lead.phone ?? "—"}</dd></div>
+            <div><dt className="text-muted">Contact page</dt><dd>{lead.contactPageUrl ? <a href={lead.contactPageUrl} target="_blank" rel="noopener noreferrer nofollow" className="underline">open</a> : "—"}</dd></div>
+            {lead.description && <div className="col-span-2"><dt className="text-muted">Description</dt><dd>{lead.description}</dd></div>}
+          </dl>
+          <JsonForm url={url} extra={{ action: "update" }} columns={2} fields={[
+            { name: "status", label: "Status", kind: "select", options: ["NEW", "QUALIFIED", "CONTACTED", "REPLIED", "ONBOARDING", "CONVERTED", "REJECTED"].map((s) => ({ value: s, label: s.toLowerCase() })) },
+            { name: "followUpAt", label: "Follow-up date", kind: "date", nullable: true },
+            { name: "contactEmail", label: "Contact email", kind: "email", nullable: true, hint: "Only addresses the business published" },
+            { name: "notes", label: "Notes", kind: "textarea", nullable: true, wide: true },
+          ]} initial={{ status: lead.status, followUpAt: lead.followUpAt ? lead.followUpAt.toISOString().slice(0, 10) : "", contactEmail: lead.contactEmail ?? "", notes: lead.notes ?? "" }} submitLabel="Save lead" success="Lead updated" />
+        </Card>
+        <Card title="Outreach">
+          {!emailReady && <div className="mb-3"><Notice tone="neutral">No email provider configured: approved drafts must be sent from your own mailbox, then recorded with “Mark as sent manually”.</Notice></div>}
+          <div className="flex flex-wrap gap-2">
+            <ActionButton url="/api/admin/ai/outreach-draft" body={{ leadId: lead.id }} variant="primary" success="Draft created — review it below">Generate draft</ActionButton>
+            <InviteLinkButton leadId={lead.id} />
+          </div>
+          <div className="mt-4 space-y-4">
+            {lead.drafts.map((d) => <DraftEditor key={d.id} draft={{ id: d.id, subject: d.subject, body: d.body, status: d.status, generatedBy: d.generatedBy }} hasEmail={!!lead.contactEmail} emailReady={emailReady} />)}
+          </div>
+          <div className="mt-4 border-t border-line pt-4">
+            <JsonForm url={url} extra={{ action: "log_reply" }} fields={[{ name: "body", label: "Log a reply you received", kind: "textarea", required: true }]} submitLabel="Log reply" success="Reply logged" resetOnSuccess />
+          </div>
+        </Card>
+      </div>
+
+      <Card title="Activity">
+        <ul className="space-y-1 text-sm">
+          {lead.activities.map((a) => <li key={a.id}><span className="text-muted">{dateFmt(a.createdAt, true)}</span> · <span className="font-medium">{a.type.replace(/_/g, " ").toLowerCase()}</span> · {a.body}</li>)}
+        </ul>
+      </Card>
+    </div>
+  );
+}

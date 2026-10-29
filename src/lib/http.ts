@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ZodError, type ZodType } from "zod";
+import { Prisma } from "@prisma/client";
+import { ZodError, type z, type ZodTypeAny } from "zod";
 import type { Actor } from "@/lib/auth/actor";
 import { resolveSession, SESSION_COOKIE } from "@/lib/auth/sessions";
 import { AppError } from "@/lib/errors";
@@ -59,6 +60,9 @@ export function errorResponse(err: unknown) {
       { status: 422 },
     );
   }
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
+    return NextResponse.json({ error: { code: "NOT_FOUND", message: "Not found", details: null } }, { status: 404 });
+  }
   logger.error("unhandled_api_error", { err: err instanceof Error ? { message: err.message, stack: err.stack } : String(err) });
   return NextResponse.json({ error: { code: "INTERNAL", message: "Something went wrong. Please try again.", details: null } }, { status: 500 });
 }
@@ -81,7 +85,7 @@ export function api<P = Record<string, string>>(
   };
 }
 
-export async function parseJson<T>(req: NextRequest, schema: ZodType<T>): Promise<T> {
+export async function parseJson<S extends ZodTypeAny>(req: NextRequest, schema: S): Promise<z.output<S>> {
   let body: unknown;
   try {
     body = await req.json();
@@ -91,6 +95,6 @@ export async function parseJson<T>(req: NextRequest, schema: ZodType<T>): Promis
   return schema.parse(body);
 }
 
-export function parseQuery<T>(req: NextRequest, schema: ZodType<T>): T {
+export function parseQuery<S extends ZodTypeAny>(req: NextRequest, schema: S): z.output<S> {
   return schema.parse(Object.fromEntries(req.nextUrl.searchParams.entries()));
 }

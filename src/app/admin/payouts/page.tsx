@@ -1,0 +1,72 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import type { PayoutStatus } from "@prisma/client";
+import { db } from "@/lib/db";
+import { dateFmt, first, money } from "@/lib/page-data";
+import { EmptyState, Notice, PageHeader, StatusBadge } from "@/components/ui";
+import { ActionButton } from "@/components/client/action-button";
+import { JsonForm } from "@/components/client/json-form";
+
+export const metadata: Metadata = { title: "Payouts" };
+const TABS: { key: string; label: string; statuses: PayoutStatus[] }[] = [
+  { key: "open", label: "To process", statuses: ["PENDING", "APPROVED"] },
+  { key: "paid", label: "Paid", statuses: ["PAID"] },
+  { key: "closed", label: "Failed / cancelled", statuses: ["FAILED", "CANCELLED"] },
+];
+
+export default async function AdminPayouts({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const tabKey = first((await searchParams).tab);
+  const tab = TABS.find((t) => t.key === tabKey) ?? TABS[0];
+  const [payouts, fmt] = await Promise.all([
+    db.payout.findMany({ where: { status: { in: tab.statuses } }, orderBy: { createdAt: "desc" }, take: 100, include: { vendor: { select: { id: true, name: true, supportEmail: true, businessName: true } } } }),
+    money(),
+  ]);
+  return (
+    <div>
+      <PageHeader title="Payouts" />
+      <div className="mb-4"><Notice tone="warn" title="Manual payouts">This platform does not move money to vendors. Send the transfer through your bank or payment service, then record the reference here. “Paid” means a transfer was recorded by an administrator — not an automatic transfer.</Notice></div>
+      <nav className="mb-4 flex gap-1" aria-label="Filter payouts">
+        {TABS.map((t) => <Link key={t.key} href={`/admin/payouts?tab=${t.key}`} className={`rounded-full px-3 py-1.5 text-sm ${t.key === tab.key ? "bg-brand-700 text-white" : "bg-white hover:bg-sand"}`}>{t.label}</Link>)}
+      </nav>
+      {payouts.length === 0 ? <EmptyState title="No payouts here" /> : (
+        <ul className="space-y-3">
+          {payouts.map((p) => {
+            const url = `/api/admin/payouts/${p.id}`;
+            return (
+              <li key={p.id} className="card p-4" data-testid="payout-row">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="text-sm">
+                    <div className="flex items-center gap-2"><StatusBadge status={p.status} /><span className="text-lg font-semibold">{fmt(p.amountCents)}</span></div>
+                    <div className="mt-1"><Link href={`/admin/vendors/${p.vendor.id}`} className="font-medium hover:underline">{p.vendor.name}</Link> · {p.vendor.businessName} · requested {dateFmt(p.createdAt)}</div>
+                    {p.reference && <div className="text-muted">Recorded {p.method.replace("_", " ").toLowerCase()} ref {p.reference} on {dateFmt(p.paidAt)}</div>}
+                    {p.note && <div className="text-muted">Note: {p.note}</div>}
+                    {p.failureReason && <div className="text-danger-600">{p.failureReason}</div>}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {p.status === "PENDING" && <ActionButton url={url} body={{ action: "approve" }} variant="primary" success="Payout approved — send the transfer, then record it">Approve</ActionButton>}
+                    {(p.status === "PENDING" || p.status === "APPROVED") && (
+                      <>
+                        <ActionButton url={url} body={{ action: "mark_failed" }} success="Payout marked failed" confirm={{ title: "Mark payout as failed?", message: "The amount returns to the vendor's available balance.", requireReason: true, confirmLabel: "Mark failed" }}>Mark failed</ActionButton>
+                        <ActionButton url={url} body={{ action: "cancel" }} variant="ghost" success="Payout cancelled" confirm={{ title: "Cancel payout?", message: "The amount returns to the vendor's available balance.", requireReason: true, confirmLabel: "Cancel payout" }}>Cancel</ActionButton>
+                      </>
+                    )}
+                  </div>
+                </div>
+                {p.status === "APPROVED" && (
+                  <div className="mt-4 rounded-xl border border-line p-4">
+                    <div className="mb-2 text-sm font-semibold">Record a transfer you already made</div>
+                    <JsonForm url={`${url}/record-payment`} columns={2} fields={[
+                      { name: "method", label: "Method", kind: "select", options: [{ value: "BANK_TRANSFER", label: "Bank transfer" }, { value: "PAYPAL", label: "PayPal" }, { value: "CHECK", label: "Check" }, { value: "OTHER", label: "Other" }] },
+                      { name: "reference", label: "Transfer reference", required: true },
+                      { name: "note", label: "Note", wide: true },
+                    ]} submitLabel="Record payment (manual)" success="Transfer recorded and vendor notified" testId="record-payout" />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

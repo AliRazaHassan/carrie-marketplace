@@ -1,0 +1,72 @@
+# Delivery status and handover
+
+_Last updated 2026-10-29. Evidence for every "verified" claim is in [`qa-report.md`](qa-report.md)._
+
+**Summary:** the marketplace runs end to end locally on its production build: four roles, multi-vendor checkout with
+signed payment webhooks (sandbox gateway), vendor fulfilment, refunds, commission snapshots, a payout ledger with manual
+payouts, a catalog-grounded AI assistant, AI-assisted vendor recruitment with human approval, and an admin command
+center. It is **not deployed**, and nothing touches real money, real email or a paid AI model yet, because no credentials
+were provided.
+
+## Classification
+
+### VERIFIED COMPLETE (automated tests on desktop and mobile, local production build)
+
+- Registration, sign-in/out, wrong-password handling, lockout, role-based access (UC-01, UC-15)
+- Vendor application → admin review/approval → active on first publish; suspension rules (UC-02, UC-03)
+- Product listing with variants, image upload, moderation queue, inventory adjustments with history (UC-04)
+- Catalog search and filters, product detail with variants and sale prices, vendor storefronts (UC-05, UC-06)
+- Multi-vendor cart and checkout with server-computed totals, stock reservation, double-submit protection (UC-07)
+- Payment confirmation only via signed, idempotent webhook; decline and retry; cancel unpaid order (UC-08, UC-10) — **sandbox gateway**
+- Vendor sees and fulfils only their sub-order (carrier + tracking, delivered); customer tracks each shipment (UC-09, UC-10)
+- Refund request → admin approval → refund, restock and ledger reversal (UC-11)
+- Commission engine (default + category + vendor overrides, integer cents, snapshotted per item) and payout ledger with
+  request → approve → **manually recorded** transfer (UC-12)
+- AI shopping assistant answering only from real catalog data, with links, and saying when nothing matches (UC-13) — **catalog-search mode**
+- Vendor recruitment: manual leads, evidence, weighted scoring, outreach drafts that require approval, no send without
+  an email provider, "mark sent manually" (UC-14)
+- Data isolation between vendors and between customers, ignored client prices, CSRF and forged-webhook rejection (UC-15)
+- Admin command center with live metrics and queues, CSV reports, audit log (UC-16)
+- No horizontal overflow at 320, 375, 390, 768, 1024 and 1440px on list and detail pages for every role
+- PostgreSQL schema with 4 migrations; `/api/health`; structured logging; labeled demo seed
+
+### IMPLEMENTED BUT NOT VERIFIED
+
+- Admin screens checked only for rendering (HTTP 200 and layout), without interaction tests: review moderation,
+  support ticket replies, homepage promo editor, settings editor, category management, vendor invites, vendor
+  customer inquiries
+- Recruitment research against **live** shop websites (covered by tests with fixtures and SSRF guards, not against the
+  real internet)
+- GitHub Actions CI workflow (written; the repository has no remote yet, so it has never run)
+
+### BLOCKED BY EXTERNAL DEPENDENCY
+
+| Item | Needed | Current behaviour |
+| --- | --- | --- |
+| Deployment | Hosting account + managed PostgreSQL with a persistent disk, and permission to create them | Runs locally only. Runbook: [`deployment.md`](deployment.md) |
+| Real payments | Stripe **test** keys and webhook secret (live keys only with written authorization) | Stripe adapter is implemented; sandbox gateway in use, labeled in the admin banner and `/api/health` |
+| Email delivery | Resend API key and a verified sender domain | Notifications are queued and logged, not sent; the admin System page says so |
+| LLM answers and drafts | OpenAI-compatible API key | Assistant runs in deterministic catalog-search mode; outreach drafts use templates |
+| Automatic lead discovery | A web search API | Admins paste shop URLs or add leads manually |
+| Brand, policies, legal text, tax, shipping rules | Client decisions | Labeled placeholders — see [`configuration.md`](configuration.md) |
+
+### NOT IMPLEMENTED
+
+- Password reset and email verification. Both need an email provider; this is the next item once one is chosen.
+- Automated vendor payouts (e.g. Stripe Connect). Payouts are recorded manually by design.
+- Tax calculation service, multi-currency, object storage for serverless hosting.
+
+## Open decisions for the client
+
+1. Brand name, logo and colours; support email.
+2. Commission rate(s), shipping rules, return window, tax jurisdiction.
+3. Policy, terms and privacy text (counsel-approved).
+4. Hosting provider and budget (no paid infrastructure has been created).
+5. Stripe account (test keys first), email provider and an AI provider.
+
+## Notes
+
+- The UC-01…UC-16 labels are the mapping used by the test suite ([`use-cases.md`](use-cases.md)). Please confirm it
+  matches your original list.
+- All demo data is fictitious, uses `example`/`.test` domains, and the seed refuses to run in production unless
+  explicitly allowed.
