@@ -3,8 +3,8 @@ import { db } from "@/lib/db";
 import { categoryOptions } from "@/features/catalog/categories";
 import { searchProducts } from "@/features/catalog/service";
 import { productSearchSchema } from "@/features/catalog/schemas";
-import { first, money } from "@/lib/page-data";
-import { ProductGrid } from "@/components/product-card";
+import { first } from "@/lib/page-data";
+import { CatalogView } from "@/components/client/catalog-view";
 import { ButtonLink, EmptyState, Pagination } from "@/components/ui";
 import { FilterForm } from "@/components/client/filter-form";
 
@@ -26,9 +26,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
     page: first(sp.page) || undefined,
   });
   const params = parsed.success ? parsed.data : productSearchSchema.parse({});
-  const [result, fmt, categories, vendors] = await Promise.all([
+  const [result, categories, vendors] = await Promise.all([
     searchProducts(params),
-    money(),
     db.category.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, slug: true, name: true, parentId: true } }),
     db.vendor.findMany({ where: { status: { in: ["APPROVED", "ACTIVE"] } }, orderBy: { name: "asc" }, select: { slug: true, name: true } }),
   ]);
@@ -64,7 +63,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
             <EmptyState title="No products match" description="Try a different search, remove a filter, or ask the shopping assistant for ideas." action={<ButtonLink href="/products" variant="secondary">Clear filters</ButtonLink>} />
           ) : (
             <>
-              <ProductGrid items={result.items} fmt={fmt} />
+              <CatalogView items={result.items} />
               <Pagination page={result.page} pages={result.pages} hrefFor={hrefFor} />
             </>
           )}

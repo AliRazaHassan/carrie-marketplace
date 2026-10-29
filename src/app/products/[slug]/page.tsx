@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Star } from "lucide-react";
 import { getPublicProduct, searchProducts } from "@/features/catalog/service";
-import { getPageSettings, money, dateFmt } from "@/lib/page-data";
+import { getPageSettings, dateFmt } from "@/lib/page-data";
 import { ProductGrid } from "@/components/product-card";
 import { ProductPurchase } from "@/components/client/product-purchase";
 
@@ -18,7 +18,7 @@ export default async function ProductPage({ params }: { params: Params }) {
   const { slug } = await params;
   const product = await getPublicProduct(slug);
   if (!product) notFound();
-  const [fmt, settings, related] = await Promise.all([money(), getPageSettings(), searchProducts({ category: product.category.slug, excludeId: product.id, pageSize: 4 })]);
+  const [settings, related] = await Promise.all([getPageSettings(), searchProducts({ category: product.category.slug, excludeId: product.id, pageSize: 4 })]);
   const rating = product.reviews.length ? product.reviews.reduce((s, r) => s + r.rating, 0) / product.reviews.length : null;
 
   return (
@@ -98,7 +98,7 @@ export default async function ProductPage({ params }: { params: Params }) {
       {related.items.length > 0 && (
         <section className="mt-12">
           <h2 className="mb-5 text-xl font-semibold">You may also like</h2>
-          <ProductGrid items={related.items} fmt={fmt} />
+          <ProductGrid items={related.items} />
         </section>
       )}
     </div>

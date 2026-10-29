@@ -1,26 +1,26 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #17171c;
-  --color-ink-soft: #3d3d46;
-  --color-muted: #6b6b75;
-  --color-paper: #faf8f4;
+  --color-ink: #0f172a;
+  --color-ink-soft: #334155;
+  --color-muted: #64748b;
+  --color-paper: #f6f5f2;
   --color-card: #ffffff;
-  --color-line: #e8e4dc;
-  --color-sand: #f2eee6;
+  --color-line: #e7e5e4;
+  --color-sand: #f1efe9;
 
-  --color-brand-50: #eef6f2;
-  --color-brand-100: #d6eadf;
-  --color-brand-200: #acd4bf;
-  --color-brand-500: #2f7a5c;
-  --color-brand-600: #24634a;
-  --color-brand-700: #1d4f3c;
-  --color-brand-800: #163d2f;
-  --color-brand-900: #0f2a20;
+  --color-brand-50: #f8fafc;
+  --color-brand-100: #e2e8f0;
+  --color-brand-200: #cbd5e1;
+  --color-brand-500: #334155;
+  --color-brand-600: #1e293b;
+  --color-brand-700: #0f172a;
+  --color-brand-800: #020617;
+  --color-brand-900: #020617;
 
-  --color-accent-100: #fbefd9;
-  --color-accent-500: #d9892b;
-  --color-accent-600: #b86f1b;
+  --color-accent-100: #f8f1e7;
+  --color-accent-500: #a16207;
+  --color-accent-600: #854d0e;
 
   --color-danger-50: #fdf0ef;
   --color-danger-600: #b42318;
@@ -44,8 +44,12 @@
     min-width: 0;
   }
   body {
-    @apply bg-paper text-ink antialiased;
+    @apply text-ink antialiased;
     font-family: var(--font-sans);
+    background:
+      radial-gradient(900px 420px at 8% -10%, rgba(161, 98, 7, 0.12), transparent 55%),
+      radial-gradient(800px 480px at 100% 0%, rgba(148, 163, 184, 0.28), transparent 50%),
+      var(--color-paper);
   }
   h1, h2, h3 {
     font-family: var(--font-display);
@@ -66,7 +70,10 @@
     @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
   }
   .card {
-    @apply rounded-2xl border border-line bg-card;
+    @apply rounded-2xl border border-white/70 bg-white/75 shadow-[0_10px_40px_rgba(15,23,42,0.05)] backdrop-blur-xl;
+  }
+  .glass {
+    @apply border border-white/70 bg-white/70 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur-xl;
   }
   .input {
     @apply block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/70 shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-sand;

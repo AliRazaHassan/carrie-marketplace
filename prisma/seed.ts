@@ -2,7 +2,7 @@
  * Development / demo seed. Every record created here is FICTITIOUS demo data:
  * - all emails use the reserved example.com domain (never deliverable)
  * - recruitment leads use reserved .example / .test domains
- * - product images are generated placeholder SVGs
+ * - product photos are stock images until the client supplies their own
  * Data is created through the real domain services (applications, moderation, checkout,
  * signed sandbox payment webhooks, fulfillment, refunds, payouts) so every derived figure —
  * totals, commissions, ledger, balances — is computed by the application itself.
@@ -12,15 +12,12 @@
  */
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
 import type { Role, VendorStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/actor";
 import { hashPassword } from "@/lib/auth/password";
 import { setPaymentProviderForTests } from "@/lib/payments";
 import { SANDBOX_SIGNATURE_HEADER, SandboxPaymentProvider, signSandboxPayload, type SandboxEventBody } from "@/lib/payments/sandbox";
-import { uploadRoot } from "@/lib/storage";
 import { getSettings } from "@/features/settings/service";
 import { setCategoryCommission, setDefaultCommission } from "@/features/commissions/service";
 import { upsertCategory } from "@/features/catalog/categories";
@@ -37,6 +34,7 @@ import { actOnPayout, requestPayout } from "@/features/payouts/service";
 import { createTicket, replyToTicket } from "@/features/support/service";
 import { addManualLead, generateDraft, updateLead } from "@/features/vendor-recruitment/service";
 import { saveAddress } from "@/features/account/service";
+import { photoFor } from "@/lib/demo-imagery";
 
 const DEMO_PASSWORD = "DemoPass-2026!";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "AdminPass-2026!";
@@ -63,40 +61,34 @@ async function guard(): Promise<boolean> {
   return true;
 }
 
-/** Re-creates the demo placeholder images (hosts with ephemeral disks lose them on redeploy). */
+/** Points demo listings at stock photography (also used after ephemeral-disk deploys). */
 async function restorePlaceholders() {
-  let img = 0;
-  for (const v of VENDORS) {
-    const vendor = await db.vendor.findFirst({ where: { owner: { email: v.email } }, select: { slug: true } });
-    if (!vendor) {
-      img += 2 + v.products.length;
+  const products = await db.product.findMany({ select: { id: true, title: true, images: { select: { id: true, url: true } } } });
+  for (const p of products) {
+    const url = photoFor(p.title);
+    if (p.images.length === 0) {
+      await db.productImage.create({ data: { productId: p.id, url, alt: p.title, sortOrder: 0 } });
       continue;
     }
-    await placeholder(`logo-${vendor.slug}`, v.store, img++);
-    await placeholder(`banner-${vendor.slug}`, v.store, img++);
-    for (const p of v.products) await placeholder(p.variants[0].sku.toLowerCase(), p.title, img++);
+    for (const image of p.images) await db.productImage.update({ where: { id: image.id }, data: { url, alt: p.title } });
   }
+  const vendors = await db.vendor.findMany({ select: { id: true, name: true } });
+  for (const v of vendors) {
+    await db.vendor.update({ where: { id: v.id }, data: { logoUrl: photoFor(`${v.name} logo`), bannerUrl: photoFor(`${v.name} shop banner`) } });
+  }
+  const categories = await db.category.findMany({ where: { parentId: null }, select: { id: true, name: true } });
+  for (const c of categories) await db.category.update({ where: { id: c.id }, data: { imageUrl: photoFor(c.name) } });
+  await db.marketplaceSettings.updateMany({
+    where: { id: 1, marketplaceName: "Marketplace (name pending client confirmation)" },
+    data: { marketplaceName: "Marketplace" },
+  });
   console.log("Database already populated; demo seed skipped and placeholder images restored.");
 }
 
 // ───────────── Placeholder images ─────────────
 
-const PALETTES = [["#1f4d45", "#e8d9b5"], ["#7a3e2b", "#f1e3d3"], ["#33415c", "#dbe4f0"], ["#5b4b2a", "#efe6cf"], ["#4a2f4f", "#eadcf0"], ["#2e5233", "#dcebd8"]];
-
-async function placeholder(name: string, label: string, i: number) {
-  const [fg, bg] = PALETTES[i % PALETTES.length];
-  const initials = label.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" role="img" aria-label="${label} placeholder">
-<rect width="800" height="800" fill="${bg}"/>
-<circle cx="${260 + (i * 47) % 300}" cy="${300 + (i * 31) % 200}" r="${180 + (i * 13) % 80}" fill="${fg}" opacity="0.18"/>
-<rect x="${120 + (i * 29) % 200}" y="${380 + (i * 17) % 120}" width="360" height="220" rx="28" fill="${fg}" opacity="0.28"/>
-<text x="400" y="430" text-anchor="middle" font-family="Georgia, serif" font-size="150" fill="${fg}">${initials}</text>
-<text x="400" y="740" text-anchor="middle" font-family="Arial, sans-serif" font-size="26" fill="${fg}" opacity="0.7">DEMO PLACEHOLDER IMAGE</text>
-</svg>`;
-  const dir = path.join(uploadRoot(), "seed");
-  await mkdir(dir, { recursive: true });
-  await writeFile(path.join(dir, `${name}.svg`), svg, "utf8");
-  return `/uploads/seed/${name}.svg`;
+function placeholder(label: string) {
+  return photoFor(label);
 }
 
 // ───────────── Payments (sandbox only) ─────────────
@@ -204,7 +196,6 @@ async function main() {
 
   // Vendors: apply → admin approval → products → moderation (vendor becomes Active on first publish)
   const vendors: { actor: Actor; id: string; products: Awaited<ReturnType<typeof createProduct>>[] }[] = [];
-  let img = 0;
   for (const v of VENDORS) {
     const applied = await applyAsVendor(null, {
       name: v.owner, email: v.email, password: DEMO_PASSWORD, storeName: v.store, businessName: `${v.store} LLC (demo)`, businessType: "company", country: "US", region: v.region,
@@ -213,14 +204,14 @@ async function main() {
     await db.session.deleteMany({ where: { userId: applied.user.id } });
     await changeVendorStatus(adminA, applied.vendor.id, { status: "UNDER_REVIEW" });
     await changeVendorStatus(adminA, applied.vendor.id, { status: "APPROVED", reason: "Demo approval" });
-    await db.vendor.update({ where: { id: applied.vendor.id }, data: { description: v.summary, logoUrl: await placeholder(`logo-${applied.vendor.slug}`, v.store, img++), bannerUrl: await placeholder(`banner-${applied.vendor.slug}`, v.store, img++) } });
+    await db.vendor.update({ where: { id: applied.vendor.id }, data: { description: v.summary, logoUrl: placeholder(v.store), bannerUrl: placeholder(`${v.store} shop`) } });
     const actor = actorOf(applied.user, { id: applied.vendor.id, status: "APPROVED" });
     const created = [];
     for (const p of v.products) {
       const input: ProductInput = {
         title: p.title, description: p.description, categoryId: catIds.get(p.cat)!, tags: p.tags, shippingInfo: "Ships within 3 business days (demo text).", returnInfo: null,
         variants: p.variants.map((x) => ({ name: x.name, sku: x.sku, options: x.options ?? {}, priceCents: x.price, salePriceCents: x.sale ?? null, stock: x.stock, isActive: true })),
-        images: [{ url: await placeholder(p.variants[0].sku.toLowerCase(), p.title, img++), alt: `${p.title} (placeholder image)`, variantSku: null }],
+        images: [{ url: placeholder(p.title), alt: p.title, variantSku: null }],
       };
       const product = await createProduct(actor, input);
       if (p.publish !== "draft") await submitProduct(actor, product.id);

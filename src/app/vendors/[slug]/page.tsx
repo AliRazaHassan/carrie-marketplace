@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Globe, Mail } from "lucide-react";
 import { db } from "@/lib/db";
 import { searchProducts } from "@/features/catalog/service";
-import { first, money } from "@/lib/page-data";
+import { first } from "@/lib/page-data";
 import { ProductGrid } from "@/components/product-card";
 import { EmptyState, Pagination } from "@/components/ui";
 import { plural } from "@/lib/text";
@@ -26,7 +26,7 @@ export default async function VendorStorefront({ params, searchParams }: { param
   if (!vendor) notFound();
   const sp = await searchParams;
   const page = Math.max(1, Math.min(500, Number(first(sp.page)) || 1));
-  const [result, fmt] = await Promise.all([searchProducts({ vendor: slug, page, sort: "newest" }), money()]);
+  const result = await searchProducts({ vendor: slug, page, sort: "newest" });
   const social = Object.entries((vendor.socialLinks as Record<string, string>) ?? {}).filter(([, u]) => typeof u === "string" && /^https:\/\//.test(u));
 
   return (
@@ -50,7 +50,7 @@ export default async function VendorStorefront({ params, searchParams }: { param
           </aside>
           <section aria-label={`Products from ${vendor.name}`}>
             <h2 className="mb-4 text-xl font-semibold">{plural(result.total, "product")}</h2>
-            {result.items.length === 0 ? <EmptyState title="No products listed yet" description="This shop is preparing its catalog." /> : <ProductGrid items={result.items} fmt={fmt} />}
+            {result.items.length === 0 ? <EmptyState title="No products listed yet" description="This shop is preparing its catalog." /> : <ProductGrid items={result.items} />}
             <Pagination page={result.page} pages={result.pages} hrefFor={(p) => `/vendors/${slug}?page=${p}`} />
           </section>
         </div>

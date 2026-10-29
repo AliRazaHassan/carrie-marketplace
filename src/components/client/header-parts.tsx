@@ -2,28 +2,86 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Menu, Search, User, X } from "lucide-react";
+import { Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useApi } from "./use-api";
+import { apiCall, useApi } from "./use-api";
 import { useToast } from "./toast";
+import { useStorefront, DISPLAY_CURRENCIES } from "./storefront-provider";
+import { plural } from "@/lib/text";
 
-export function SearchBox() {
+type Hit = { slug: string; title: string; imageUrl: string | null; minPriceCents: number; vendorName: string };
+
+export function SearchBox({ id = "site-search", prominent = false, label = "Search products" }: { id?: string; prominent?: boolean; label?: string }) {
   const router = useRouter();
   const params = useSearchParams();
+  const { format } = useStorefront();
   const [q, setQ] = useState(params.get("q") ?? "");
+  const [hits, setHits] = useState<Hit[]>([]);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const query = q.trim();
+    if (query.length < 2) {
+      setHits([]);
+      return;
+    }
+    const t = setTimeout(() => {
+      apiCall<{ items: Hit[] }>("GET", `/api/products?q=${encodeURIComponent(query)}&pageSize=5`).then((res) => {
+        if (res.ok) setHits(res.data.items.slice(0, 5));
+      });
+    }, 200);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("click", onDoc);
+    return () => document.removeEventListener("click", onDoc);
+  }, []);
+
   return (
-    <form
-      role="search"
-      onSubmit={(e) => {
-        e.preventDefault();
-        router.push(q.trim() ? `/products?q=${encodeURIComponent(q.trim())}` : "/products");
-      }}
-      className="relative"
-    >
-      <label htmlFor="site-search" className="sr-only">Search products</label>
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-      <input id="site-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products, shops, categories" className="input h-10 rounded-full pl-9" />
-    </form>
+    <div className="relative" ref={box}>
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setOpen(false);
+          router.push(q.trim() ? `/products?q=${encodeURIComponent(q.trim())}` : "/products");
+        }}
+      >
+        <label htmlFor={id} className="sr-only">{label}</label>
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+        <input
+          id={id}
+          type="search"
+          value={q}
+          autoComplete="off"
+          onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+          onFocus={() => setOpen(true)}
+          placeholder="Search products, shops, categories"
+          className={`input rounded-full pl-9 ${prominent ? "h-12 border-white/80 bg-white/80 text-base shadow-lg" : "h-10"}`}
+        />
+      </form>
+      {open && hits.length > 0 && (
+        <ul role="listbox" aria-label="Search suggestions" className="glass absolute z-30 mt-2 w-full overflow-hidden rounded-2xl py-1">
+          {hits.map((h) => (
+            <li key={h.slug}>
+              <Link href={`/products/${h.slug}`} onClick={() => setOpen(false)} className="flex items-center gap-3 px-3 py-2 hover:bg-sand">
+                <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-sand">{h.imageUrl && <img src={h.imageUrl} alt="" className="h-full w-full object-cover" />}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{h.title}</span>
+                  <span className="block truncate text-xs text-muted">{h.vendorName}</span>
+                </span>
+                <span className="text-sm tabular-nums">{format(h.minPriceCents)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -89,6 +147,33 @@ export function AccountMenu({ actor }: { actor: MenuActor }) {
         </div>
       )}
     </div>
+  );
+}
+
+export function CurrencySwitch() {
+  const { currency, setCurrency, approximate } = useStorefront();
+  return (
+    <label className="inline-flex items-center">
+      <span className="sr-only">Display currency. Checkout is charged in the store currency.{approximate ? " Other currencies are estimates." : ""}</span>
+      <select aria-label="Display currency" value={currency} onChange={(e) => setCurrency(e.target.value as (typeof DISPLAY_CURRENCIES)[number])} className="h-9 rounded-full border border-line bg-white/80 px-2 text-xs font-medium">
+        {DISPLAY_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+      </select>
+    </label>
+  );
+}
+
+export function CartButton({ count }: { count: number }) {
+  const { openCart, cartCount } = useStorefront();
+  const n = cartCount || count;
+  return (
+    <button type="button" onClick={openCart} className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-sand" aria-label={`Cart, ${plural(n, "item")}`} data-testid="header-cart">
+      <ShoppingBag className="h-5 w-5" aria-hidden />
+      {n > 0 && (
+        <span className="absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-slate-900 px-1 text-center text-xs font-semibold leading-5 text-white" data-testid="cart-count">
+          {n}
+        </span>
+      )}
+    </button>
   );
 }
 

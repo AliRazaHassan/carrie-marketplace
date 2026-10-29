@@ -10,7 +10,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ path: s
   return new NextResponse(new Uint8Array(file.data), {
     headers: {
       "Content-Type": file.mime,
-      "Cache-Control": "public, max-age=31536000, immutable",
+      "Cache-Control": "public, max-age=3600",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; sandbox",
     },

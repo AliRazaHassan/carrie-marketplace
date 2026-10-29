@@ -11,7 +11,7 @@ import { db, type DbClient } from "@/lib/db";
  */
 export const DEFAULT_SETTINGS = {
   id: 1,
-  marketplaceName: "Marketplace (name pending client confirmation)",
+  marketplaceName: "Marketplace",
   tagline: "Independent makers. One trusted checkout.",
   supportEmail: "support@example.com",
   currency: "USD",

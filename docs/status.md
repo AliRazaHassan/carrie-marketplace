@@ -1,6 +1,6 @@
 # Delivery status and handover
 
-_Last updated 2026-10-29. Evidence for every "verified" claim is in [`qa-report.md`](qa-report.md)._
+_Last updated 2026-10-29. Evidence for every "verified" claim is in [`qa-report.md`](qa-report.md). Storefront design audit: [`storefront-audit.md`](storefront-audit.md)._
 
 **Summary:** the marketplace runs end to end locally on its production build: four roles, multi-vendor checkout with
 signed payment webhooks (sandbox gateway), vendor fulfilment, refunds, commission snapshots, a payout ledger with manual
