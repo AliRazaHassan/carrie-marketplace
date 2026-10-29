@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ShieldCheck, Store, Truck } from "lucide-react";
 import { Suspense } from "react";
 import { SearchBox } from "@/components/client/header-parts";
+import { HomeHero } from "@/components/client/home-hero";
 import { VendorSpotlight } from "@/components/client/vendor-spotlight";
 import { db } from "@/lib/db";
 import { searchProducts } from "@/features/catalog/service";
@@ -52,20 +53,20 @@ export default async function HomePage() {
   }));
   const promoBanners = [
     {
-      id: "promo-home",
-      title: "Home & Living",
-      body: "Ceramics, textiles and pieces for the table — from independent makers.",
-      ctaLabel: "Shop Home",
-      ctaUrl: "/products?category=home-living",
-      image: photoFor("home living"),
+      id: "promo-fitness",
+      title: "Fitness Equipment",
+      body: "Dumbbells, bands and training tools for home and garage gyms.",
+      ctaLabel: "Shop Fitness",
+      ctaUrl: "/products?category=fitness-equipment",
+      image: photoFor("fitness equipment"),
     },
     {
-      id: "promo-bath",
-      title: "Bath & Body",
-      body: "Soaps, soaks and balms made in small batches.",
-      ctaLabel: "Shop Bath",
-      ctaUrl: "/products?category=bath-body",
-      image: photoFor("bath body"),
+      id: "promo-wellness",
+      title: "Yoga & Recovery",
+      body: "Mats, cushions and recovery tools for mindful training.",
+      ctaLabel: "Shop Yoga",
+      ctaUrl: "/products?category=yoga-mindfulness",
+      image: photoFor("yoga mindfulness"),
     },
     ...promos.slice(0, 1).map((p) => ({
       id: p.id,
@@ -79,42 +80,26 @@ export default async function HomePage() {
 
   return (
     <>
-      <section className="relative isolate min-h-[72vh] overflow-hidden">
-        <img src={heroImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/55 to-slate-950/25" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.12),transparent_45%)]" />
-        <div className="container-page relative grid min-h-[72vh] items-center gap-10 py-16 lg:grid-cols-[1.1fr_0.9fr]">
-          <div className="max-w-xl text-white">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-200">{settings.tagline}</p>
-            <h1 className="mt-4 text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">{settings.heroHeadline}</h1>
-            <p className="mt-5 text-lg text-white/80">{settings.heroSubheadline}</p>
-            <div className="mt-8">
-              <Suspense>
-                <SearchBox id="hero-search" prominent label="Find a product" />
-              </Suspense>
-            </div>
-            {categories.length > 0 && (
-              <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
-                {categories.map((c) => (
-                  <Link key={c.id} href={`/products?category=${c.slug}`} className="shrink-0 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur hover:bg-white/20">
-                    {c.name}
-                  </Link>
-                ))}
-              </div>
-            )}
-            <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink href="/products" size="lg">Start shopping</ButtonLink>
-              <Link href="/sell" className="inline-flex h-12 items-center justify-center rounded-lg border border-white/40 px-6 text-base font-medium text-white hover:bg-white/10">
-                Sell with us
-              </Link>
-            </div>
+      <HomeHero
+        brand={settings.marketplaceName}
+        tagline={settings.tagline}
+        headline={settings.heroHeadline}
+        subheadline={settings.heroSubheadline}
+        backgroundImage={heroImage}
+      />
+
+      <section className="border-b border-line bg-white/50">
+        <div className="container-page flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <Suspense>
+              <SearchBox id="home-search" prominent label="Search the marketplace" />
+            </Suspense>
           </div>
-          {featured.items.length > 0 && (
-            <div className="hidden gap-3 lg:grid lg:grid-cols-2" aria-label="Featured products">
-              {featured.items.slice(0, 4).map((p, i) => (
-                <Link key={p.id} href={`/products/${p.slug}`} className={`overflow-hidden rounded-3xl border border-white/20 bg-white/10 p-2 backdrop-blur ${i === 0 ? "row-span-2" : ""}`}>
-                  {p.imageUrl && <img src={p.imageUrl} alt={p.title} className={`w-full rounded-2xl object-cover ${i === 0 ? "h-full min-h-72" : "aspect-square"}`} />}
-                  <div className="px-2 py-2 text-sm font-medium text-white">{p.title}</div>
+          {categories.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {categories.map((c) => (
+                <Link key={c.id} href={`/products?category=${c.slug}`} className="shrink-0 rounded-full border border-line bg-white px-4 py-2 text-sm font-medium text-ink-soft hover:border-ink-soft hover:text-ink">
+                  {c.name}
                 </Link>
               ))}
             </div>
@@ -214,7 +199,13 @@ export default async function HomePage() {
           <div className="relative flex flex-col items-start gap-4 p-8 text-white sm:flex-row sm:items-center sm:justify-between sm:p-12">
             <div>
               <h2 className="text-2xl font-semibold sm:text-3xl">Run an independent shop?</h2>
-              <p className="mt-2 max-w-xl text-white/80">Reach new customers without building your own checkout. Apply in a few minutes.</p>
+              <p className="mt-2 max-w-xl text-white/80">
+                Reach new customers without building your own checkout. Review the{" "}
+                <Link href="/policies/vendor-terms" className="underline underline-offset-2">vendor terms</Link>
+                {" "}and{" "}
+                <Link href="/policies/vendor-returns" className="underline underline-offset-2">vendor return policy</Link>
+                {" "}before you apply.
+              </p>
             </div>
             <ButtonLink href="/sell" size="lg">Apply to sell</ButtonLink>
           </div>

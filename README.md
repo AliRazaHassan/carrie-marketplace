@@ -27,16 +27,21 @@ npm run db:seed               # labeled demo data (fictitious shops, customers, 
 npm run dev                   # http://localhost:3000
 ```
 
-Demo accounts printed by the seed (development only):
+Demo accounts (Health + Wellness + Fitness seed — development / staging only):
 
-| Role     | Email                                   | Password          |
-| -------- | --------------------------------------- | ----------------- |
-| Admin    | admin@example.com                       | `AdminPass-2026!` (or `SEED_ADMIN_PASSWORD`) |
-| Vendor   | mara@juniper-clay.example.com           | `DemoPass-2026!`  |
-| Vendor   | leo@paperfox.example.com                | `DemoPass-2026!`  |
-| Customer | ava@example.com                         | `DemoPass-2026!`  |
+| Role     | Email                               | Password                                   | Dashboard |
+| -------- | ----------------------------------- | ------------------------------------------ | --------- |
+| Admin    | `admin@example.com`                 | `AdminPass-2026!` (or `SEED_ADMIN_PASSWORD`) | `/admin` |
+| Vendor   | `jordan@peak-form.example.com`      | `DemoPass-2026!`                           | `/vendor` |
+| Vendor   | `priya@vital-roots.example.com`     | `DemoPass-2026!`                           | `/vendor` |
+| Vendor   | `maya@lotus-breath.example.com`     | `DemoPass-2026!`                           | `/vendor` |
+| Vendor   | `sam@restore-lab.example.com`       | `DemoPass-2026!`                           | `/vendor` |
+| Customer | `ava@example.com`                   | `DemoPass-2026!`                           | `/account` |
+| Customer | `ben@example.com`                   | `DemoPass-2026!`                           | `/account` |
+| Customer | `chloe@example.com`                 | `DemoPass-2026!`                           | `/account` |
 
 All demo businesses, people, leads and orders are fictitious and use reserved `example`/`.test` domains.
+Niche: **Health + Wellness + Fitness**.
 
 ## Scripts
 

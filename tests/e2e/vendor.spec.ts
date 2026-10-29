@@ -79,8 +79,8 @@ test.describe("UC-02 to UC-04 vendor application, approval, listing and moderati
     const ctx = await browser.newContext({ storageState: STATE.vendor, ...(viewport ? { viewport } : {}) });
     const page = await ctx.newPage();
     await page.goto("/vendor/products");
-    await page.getByRole("link", { name: "Nesting Serving Bowls" }).first().click();
-    const stock = page.getByTestId("stock-JCS-BOWL-SET3");
+    await page.getByRole("link", { name: "Resistance Band Set" }).first().click();
+    const stock = page.getByTestId("stock-PFC-BAND-5");
     const before = Number(await stock.textContent());
     await page.getByLabel("Adjust by").fill("3");
     await page.getByLabel("Note", { exact: true }).fill("E2E restock");

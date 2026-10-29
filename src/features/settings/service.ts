@@ -11,8 +11,8 @@ import { db, type DbClient } from "@/lib/db";
  */
 export const DEFAULT_SETTINGS = {
   id: 1,
-  marketplaceName: "Marketplace",
-  tagline: "Independent makers. One trusted checkout.",
+  marketplaceName: "Vital Market",
+  tagline: "Health, wellness & fitness from independent makers.",
   supportEmail: "support@example.com",
   currency: "USD",
   shippingFlatPerVendorCents: 599,
@@ -25,11 +25,11 @@ export const DEFAULT_SETTINGS = {
   reservationMinutes: 30,
   returnWindowDays: 30,
   shippingPolicy:
-    "PLACEHOLDER — pending client policy. Each vendor ships their items separately. A flat shipping fee applies per vendor unless that vendor's subtotal qualifies for free shipping.",
+    "Each shop ships its own items separately. A flat shipping fee applies per vendor in the cart unless that vendor's subtotal meets the free-shipping threshold. Tracking is added by the selling shop after fulfilment. Draft template — replace with counsel-approved wording before launch.",
   returnPolicy:
-    "PLACEHOLDER — pending client policy. Eligible items may be returned within the return window. Request a return from your order page.",
-  heroHeadline: "Discover goods made by independent shops",
-  heroSubheadline: "Shop many small businesses in one cart, with one secure checkout and tracking for every shipment.",
+    "Eligible items may be returned within the marketplace return window unless a listing states a lawful product-specific rule. Start a return from your order page; the selling shop reviews the request. Defective or misdescribed items are refunded or replaced. Draft template — replace with counsel-approved wording before launch.",
+  heroHeadline: "Gear, nutrition and recovery — one trusted checkout",
+  heroSubheadline: "Shop fitness equipment, supplements, yoga and self-care from reviewed independent brands.",
   aiAssistantEnabled: true,
   aiDailyMessageLimit: 500,
   aiPerClientHourlyLimit: 30,

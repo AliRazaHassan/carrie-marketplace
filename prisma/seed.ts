@@ -50,6 +50,16 @@ async function guard(): Promise<boolean> {
   if (process.env.NODE_ENV === "production" && !process.env.SEED_ALLOW_PRODUCTION) throw new Error("Refusing to seed demo data in production (set SEED_ALLOW_PRODUCTION=1 for a staging demo).");
   const users = await db.user.count();
   const products = await db.product.count();
+  const force = process.argv.includes("--force") || process.env.SEED_FORCE === "1";
+  if (force) {
+    if (!local && !process.env.SEED_ALLOW_PRODUCTION) throw new Error("--force / SEED_FORCE requires SEED_ALLOW_PRODUCTION=1 outside localhost.");
+    const tables = await db.$queryRaw<{ tablename: string }[]>`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+    if (tables.length) {
+      await db.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`);
+      console.log("Database wiped (--force / SEED_FORCE); reseeding.");
+    }
+    return true;
+  }
   if (process.argv.includes("--if-empty")) {
     if (products > 0) return false;
     // A prior deploy may have created users then failed mid-seed; wipe so demo data can load.
@@ -68,7 +78,7 @@ async function guard(): Promise<boolean> {
     await db.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`);
     console.log("Local database wiped (--reset).");
   } else if (users > 0) {
-    throw new Error(`Database already has ${users} users. The seed only runs on an empty database (use --reset on a local database).`);
+    throw new Error(`Database already has ${users} users. The seed only runs on an empty database (use --reset on a local database, or SEED_FORCE=1 with SEED_ALLOW_PRODUCTION on staging).`);
   }
   return true;
 }
@@ -91,8 +101,11 @@ async function restorePlaceholders() {
   const categories = await db.category.findMany({ where: { parentId: null }, select: { id: true, name: true } });
   for (const c of categories) await db.category.update({ where: { id: c.id }, data: { imageUrl: photoFor(c.name) } });
   await db.marketplaceSettings.updateMany({
-    where: { id: 1, marketplaceName: "Marketplace (name pending client confirmation)" },
-    data: { marketplaceName: "Marketplace" },
+    where: { id: 1 },
+    data: {
+      marketplaceName: "Vital Market",
+      tagline: "Health, wellness & fitness from independent makers.",
+    },
   });
   console.log("Database already populated; demo seed skipped and placeholder images restored.");
 }
@@ -119,71 +132,74 @@ async function payOrder(orderId: string, type: SandboxEventBody["type"] = "check
 
 // ───────────── Catalog definition (demo) ─────────────
 
-type DemoProduct = { title: string; cat: string; description: string; tags: string[]; variants: { name: string; sku: string; price: number; sale?: number; stock: number; options?: Record<string, string> }[]; publish?: "publish" | "pending" | "draft" };
+type DemoProduct = { title: string; cat: string; description: string; tags: string[]; variants: { name: string; sku: string; price: number; sale?: number; stock: number; options?: Record<string, string> }[]; publish?: "publish" | "pending" | "draft"; returnInfo?: string };
 
+/** Niche: Health + Wellness + Fitness (client brief). */
 const CATEGORIES = [
-  { name: "Home & Living", slug: "home-living", isFeatured: true },
-  { name: "Ceramics", slug: "ceramics", parent: "home-living" },
-  { name: "Textiles", slug: "textiles", parent: "home-living" },
-  { name: "Jewelry", slug: "jewelry", isFeatured: true },
-  { name: "Bath & Body", slug: "bath-body", isFeatured: true },
-  { name: "Stationery", slug: "stationery", isFeatured: true },
-  { name: "Art & Prints", slug: "art-prints" },
+  { name: "Fitness Equipment", slug: "fitness-equipment", isFeatured: true },
+  { name: "Activewear", slug: "activewear", isFeatured: true },
+  { name: "Supplements & Nutrition", slug: "supplements-nutrition", isFeatured: true },
+  { name: "Yoga & Mindfulness", slug: "yoga-mindfulness", isFeatured: true },
+  { name: "Recovery & Self-Care", slug: "recovery-self-care", isFeatured: true },
+  { name: "Wellness Essentials", slug: "wellness-essentials" },
 ];
 
 const VENDORS: { store: string; owner: string; email: string; region: string; summary: string; categories: string[]; products: DemoProduct[] }[] = [
   {
-    store: "Juniper Clay Studio",
-    owner: "Mara Jensen",
-    email: "mara@juniper-clay.example.com",
-    region: "OR",
-    summary: "Small-batch wheel-thrown stoneware made in a two-person studio. Mugs, bowls and planters glazed in-house.",
-    categories: ["Ceramics"],
+    store: "Peak Form Co",
+    owner: "Jordan Hale",
+    email: "jordan@peak-form.example.com",
+    region: "CO",
+    summary: "Training gear for home and garage gyms — dumbbells, bands, ropes and bottles built for daily workouts.",
+    categories: ["Fitness Equipment", "Activewear"],
     products: [
-      { title: "Speckled Stoneware Mug", cat: "ceramics", tags: ["mug", "stoneware", "coffee"], description: "A 12 oz wheel-thrown mug in speckled stoneware with a satin glaze. Dishwasher and microwave safe; each piece varies slightly.", variants: [{ name: "Oat", sku: "JCS-MUG-OAT", price: 3400, stock: 18, options: { color: "Oat" } }, { name: "Sea glass", sku: "JCS-MUG-SEA", price: 3400, stock: 3, options: { color: "Sea glass" } }, { name: "Charcoal", sku: "JCS-MUG-CHR", price: 3600, sale: 2900, stock: 9, options: { color: "Charcoal" } }] },
-      { title: "Nesting Serving Bowls", cat: "ceramics", tags: ["bowl", "serving", "kitchen"], description: "Set of three nesting bowls for salads, fruit and sides. Food safe glaze, hand wash recommended to keep the finish bright.", variants: [{ name: "Set of 3", sku: "JCS-BOWL-SET3", price: 8800, stock: 6 }] },
-      { title: "Hanging Planter", cat: "ceramics", tags: ["planter", "plants"], description: "Small hanging planter with a drainage hole and natural jute cord. Fits a 4 inch nursery pot.", variants: [{ name: "Small", sku: "JCS-PLANT-S", price: 2800, stock: 12, options: { size: "Small" } }, { name: "Large", sku: "JCS-PLANT-L", price: 3900, stock: 0, options: { size: "Large" } }] },
-      { title: "Bud Vase Trio", cat: "ceramics", tags: ["vase", "decor"], description: "Three small bud vases in complementary glazes, perfect for single stems and dried flowers on a windowsill.", variants: [{ name: "Trio", sku: "JCS-VASE-3", price: 4200, stock: 7 }], publish: "pending" },
+      { title: "Adjustable Dumbbell Pair", cat: "fitness-equipment", tags: ["dumbbell", "strength", "home gym"], description: "Compact adjustable dumbbells that replace a full rack. Dial in weight quickly for strength sessions at home.", variants: [{ name: "5–25 lb", sku: "PFC-DB-25", price: 14900, stock: 12, options: { range: "5–25 lb" } }, { name: "5–50 lb", sku: "PFC-DB-50", price: 24900, sale: 21900, stock: 6, options: { range: "5–50 lb" } }], returnInfo: "30-day returns if unused in original packaging. Final sale once seals are broken." },
+      { title: "Resistance Band Set", cat: "fitness-equipment", tags: ["bands", "mobility", "strength"], description: "Five latex-free resistance bands with carry pouch and door anchor. Colour-coded from light to extra-heavy.", variants: [{ name: "5-pack", sku: "PFC-BAND-5", price: 3200, stock: 40 }] },
+      { title: "Speed Jump Rope", cat: "fitness-equipment", tags: ["cardio", "rope"], description: "Ball-bearing jump rope with adjustable cable length. Ideal for HIIT and warm-ups.", variants: [{ name: "Black", sku: "PFC-ROPE-BK", price: 1800, stock: 55, options: { color: "Black" } }, { name: "Teal", sku: "PFC-ROPE-TL", price: 1800, stock: 28, options: { color: "Teal" } }] },
+      { title: "Insulated Training Bottle", cat: "fitness-equipment", tags: ["hydration", "bottle"], description: "24 oz stainless bottle that keeps drinks cold for hours. Leak-proof lid and wide mouth for ice.", variants: [{ name: "Slate", sku: "PFC-BTL-SL", price: 2800, stock: 0, options: { color: "Slate" } }], publish: "pending" },
+      { title: "Training Shorts", cat: "activewear", tags: ["shorts", "activewear"], description: "Lightweight 7-inch training shorts with zip pocket and four-way stretch. Quick-dry knit.", variants: [{ name: "S", sku: "PFC-SH-S", price: 4200, stock: 20, options: { size: "S" } }, { name: "M", sku: "PFC-SH-M", price: 4200, stock: 24, options: { size: "M" } }, { name: "L", sku: "PFC-SH-L", price: 4200, stock: 18, options: { size: "L" } }] },
     ],
   },
   {
-    store: "Northwind Textiles",
-    owner: "Sam Okafor",
-    email: "sam@northwind-textiles.example.com",
-    region: "MN",
-    summary: "Woven linen and wool home textiles, designed and finished in a Minnesota workshop.",
-    categories: ["Textiles"],
-    products: [
-      { title: "Washed Linen Tea Towels", cat: "textiles", tags: ["linen", "kitchen", "towel"], description: "Pair of stonewashed European linen tea towels with a hanging loop. Highly absorbent and soften with every wash.", variants: [{ name: "Natural", sku: "NWT-TEA-NAT", price: 2600, stock: 25, options: { color: "Natural" } }, { name: "Rust", sku: "NWT-TEA-RST", price: 2600, stock: 14, options: { color: "Rust" } }] },
-      { title: "Merino Throw Blanket", cat: "textiles", tags: ["wool", "blanket", "throw"], description: "Soft merino wool throw woven in a classic herringbone. 50 x 60 inches with hand-knotted fringe.", variants: [{ name: "Fog", sku: "NWT-THROW-FOG", price: 16500, stock: 4, options: { color: "Fog" } }, { name: "Moss", sku: "NWT-THROW-MOS", price: 16500, sale: 13900, stock: 5, options: { color: "Moss" } }] },
-      { title: "Linen Cushion Cover", cat: "textiles", tags: ["linen", "cushion"], description: "Envelope-back linen cushion cover with hidden closure. Insert not included.", variants: [{ name: "18 in", sku: "NWT-CUSH-18", price: 3800, stock: 16, options: { size: "18 in" } }, { name: "22 in", sku: "NWT-CUSH-22", price: 4400, stock: 8, options: { size: "22 in" } }] },
-    ],
-  },
-  {
-    store: "Saltmarsh Apothecary",
+    store: "Vital Roots",
     owner: "Priya Raman",
-    email: "priya@saltmarsh.example.com",
-    region: "ME",
-    summary: "Cold-process soaps, balms and bath soaks made with coastal botanicals in small batches.",
-    categories: ["Bath & Body"],
+    email: "priya@vital-roots.example.com",
+    region: "CA",
+    summary: "Clean supplements, plant proteins and daily wellness blends formulated for active lifestyles.",
+    categories: ["Supplements & Nutrition", "Wellness Essentials"],
     products: [
-      { title: "Sea Salt & Sage Soap", cat: "bath-body", tags: ["soap", "vegan", "sage"], description: "Cold-process bar soap with olive oil, sea salt and garden sage. Cured six weeks for a long-lasting, gentle lather.", variants: [{ name: "Single bar", sku: "SMA-SOAP-1", price: 900, stock: 60 }, { name: "Three bars", sku: "SMA-SOAP-3", price: 2400, stock: 20 }] },
-      { title: "Lavender Bath Soak", cat: "bath-body", tags: ["bath", "lavender", "relax"], description: "Epsom and sea salt soak with lavender buds and essential oil. One jar holds about six baths.", variants: [{ name: "8 oz jar", sku: "SMA-SOAK-8", price: 1800, stock: 30 }] },
-      { title: "Beeswax Hand Balm", cat: "bath-body", tags: ["balm", "beeswax"], description: "Rich balm for dry hands made with local beeswax, shea butter and calendula-infused oil.", variants: [{ name: "Unscented", sku: "SMA-BALM-UN", price: 1400, stock: 2 }, { name: "Citrus", sku: "SMA-BALM-CI", price: 1400, stock: 22 }] },
+      { title: "Plant Protein Powder", cat: "supplements-nutrition", tags: ["protein", "vegan", "nutrition"], description: "Pea and rice protein blend with 20g protein per serving. Unflavoured and chocolate options. Third-party tested (demo claim).", variants: [{ name: "Chocolate 1 lb", sku: "VR-PRO-CH", price: 3900, stock: 35, options: { flavor: "Chocolate" } }, { name: "Vanilla 1 lb", sku: "VR-PRO-VN", price: 3900, stock: 22, options: { flavor: "Vanilla" } }], returnInfo: "Unopened jars only within 30 days. Opened supplements are final sale." },
+      { title: "Daily Multivitamin", cat: "supplements-nutrition", tags: ["vitamins", "daily"], description: "Once-daily multivitamin with vitamin D, B-complex and zinc for general wellness support.", variants: [{ name: "60 capsules", sku: "VR-MULTI-60", price: 2400, stock: 50 }] },
+      { title: "Greens Superfood Blend", cat: "supplements-nutrition", tags: ["greens", "superfood"], description: "Spirulina, chlorella and leafy greens powder. Mix into water or smoothies — mild citrus taste.", variants: [{ name: "30 servings", sku: "VR-GREEN-30", price: 4500, sale: 3900, stock: 18 }] },
+      { title: "Herbal Wellness Tea", cat: "wellness-essentials", tags: ["tea", "herbal", "calm"], description: "Caffeine-free evening blend with chamomile, lemon balm and mint. 20 biodegradable sachets.", variants: [{ name: "Box of 20", sku: "VR-TEA-20", price: 1600, stock: 60 }] },
     ],
   },
   {
-    store: "Paper Fox Press",
-    owner: "Leo Hart",
-    email: "leo@paperfox.example.com",
-    region: "NY",
-    summary: "Letterpress cards, notebooks and art prints printed on a 1930s press using recycled cotton paper.",
-    categories: ["Stationery", "Art & Prints"],
+    store: "Lotus Breath",
+    owner: "Maya Chen",
+    email: "maya@lotus-breath.example.com",
+    region: "OR",
+    summary: "Yoga mats, cushions and mindfulness tools for studio and home practice.",
+    categories: ["Yoga & Mindfulness", "Wellness Essentials"],
     products: [
-      { title: "Letterpress Notebook", cat: "stationery", tags: ["notebook", "letterpress"], description: "A5 lay-flat notebook with a letterpress cover and 120 pages of dot-grid recycled paper.", variants: [{ name: "Dot grid", sku: "PFP-NB-DOT", price: 2200, stock: 40, options: { paper: "Dot grid" } }, { name: "Blank", sku: "PFP-NB-BLK", price: 2200, stock: 35, options: { paper: "Blank" } }] },
-      { title: "Botanical Art Print", cat: "art-prints", tags: ["print", "botanical", "wall art"], description: "Two-color letterpress botanical print on heavyweight cotton paper. Ships flat, unframed.", variants: [{ name: "8x10", sku: "PFP-PRINT-810", price: 3000, stock: 15, options: { size: "8x10" } }, { name: "11x14", sku: "PFP-PRINT-1114", price: 4800, stock: 10, options: { size: "11x14" } }] },
-      { title: "Thank You Card Set", cat: "stationery", tags: ["cards", "gift"], description: "Set of eight letterpress thank-you cards with kraft envelopes, blank inside.", variants: [{ name: "Set of 8", sku: "PFP-CARDS-8", price: 1800, stock: 50 }] },
-      { title: "Desk Calendar 2027", cat: "stationery", tags: ["calendar"], description: "Monthly desk calendar with a reusable wooden stand. Draft listing waiting for final artwork.", variants: [{ name: "Standard", sku: "PFP-CAL-27", price: 2600, stock: 0 }], publish: "draft" },
+      { title: "Cork Yoga Mat", cat: "yoga-mindfulness", tags: ["yoga", "mat", "cork"], description: "Natural cork top with natural rubber base. Grippy when damp, antimicrobial surface, 4 mm thick.", variants: [{ name: "Standard 68 in", sku: "LB-MAT-68", price: 7800, stock: 15 }, { name: "Long 74 in", sku: "LB-MAT-74", price: 8800, stock: 8 }], returnInfo: "30-day returns if unused with tags. Hygiene items cannot be returned once opened." },
+      { title: "Meditation Cushion", cat: "yoga-mindfulness", tags: ["meditation", "cushion"], description: "Buckwheat-fill zabuton-style cushion with removable washable cover. Supports seated practice.", variants: [{ name: "Indigo", sku: "LB-CUSH-IN", price: 5400, stock: 12, options: { color: "Indigo" } }, { name: "Sand", sku: "LB-CUSH-SD", price: 5400, stock: 9, options: { color: "Sand" } }] },
+      { title: "Essential Oil Roller Trio", cat: "wellness-essentials", tags: ["oils", "aromatherapy"], description: "Travel rollers: Focus, Calm and Restore blends diluted in jojoba. For external use only.", variants: [{ name: "Trio", sku: "LB-OIL-3", price: 3600, stock: 25 }] },
+      { title: "Gratitude Habit Journal", cat: "wellness-essentials", tags: ["journal", "mindfulness"], description: "Undated 90-day journal with morning intention and evening reflection prompts.", variants: [{ name: "Softcover", sku: "LB-JRN-1", price: 2200, stock: 40 }], publish: "draft" },
+    ],
+  },
+  {
+    store: "Restore Lab",
+    owner: "Sam Okonkwo",
+    email: "sam@restore-lab.example.com",
+    region: "TX",
+    summary: "Recovery tools for athletes and desk workers — rollers, percussion massage and sleep aids.",
+    categories: ["Recovery & Self-Care", "Fitness Equipment"],
+    products: [
+      { title: "High-Density Foam Roller", cat: "recovery-self-care", tags: ["foam roller", "mobility"], description: "36-inch firm foam roller for myofascial release. Textured surface for deeper work.", variants: [{ name: "Firm", sku: "RL-ROLL-F", price: 3400, stock: 30 }] },
+      { title: "Percussion Massage Gun", cat: "recovery-self-care", tags: ["massage", "recovery"], description: "Quiet brushless motor with 5 speeds and 4 heads. USB-C rechargeable; carry case included.", variants: [{ name: "Standard kit", sku: "RL-GUN-1", price: 12900, sale: 10900, stock: 10 }], returnInfo: "14-day returns if unused. Electronics must be unopened." },
+      { title: "Cast Iron Kettlebell", cat: "fitness-equipment", tags: ["kettlebell", "strength"], description: "Powder-coated cast iron kettlebell with flat base. Single piece, no weak welds.", variants: [{ name: "16 kg", sku: "RL-KB-16", price: 5900, stock: 14, options: { weight: "16 kg" } }, { name: "24 kg", sku: "RL-KB-24", price: 7900, stock: 8, options: { weight: "24 kg" } }] },
+      { title: "Magnesium Sleep Sachet Set", cat: "recovery-self-care", tags: ["sleep", "magnesium", "recovery"], description: "Bath soak sachets with magnesium flakes and lavender. Seven single-use packs.", variants: [{ name: "7-pack", sku: "RL-SLEEP-7", price: 2800, stock: 45 }] },
     ],
   },
 ];
@@ -204,9 +220,19 @@ async function main() {
     const cat = await upsertCategory(adminA, null, { name: c.name, slug: c.slug, parentId: c.parent ? catIds.get(c.parent) : null, sortOrder: i, isActive: true, isFeatured: !!c.isFeatured, description: null });
     catIds.set(c.slug, cat.id);
   }
-  await setCategoryCommission(adminA, catIds.get("jewelry")!, { rateBps: 1200, note: "Demo override — placeholder rate" });
+  await setCategoryCommission(adminA, catIds.get("supplements-nutrition")!, { rateBps: 1200, note: "Demo override — supplements category" });
+  await db.marketplaceSettings.update({
+    where: { id: 1 },
+    data: {
+      marketplaceName: "Vital Market",
+      tagline: "Health, wellness & fitness from independent makers.",
+      heroHeadline: "Gear, nutrition and recovery — one trusted checkout",
+      heroSubheadline: "Shop fitness equipment, supplements, yoga and self-care from reviewed independent brands.",
+      recruitmentCategories: ["Fitness", "Wellness", "Nutrition", "Yoga", "Recovery"],
+    },
+  });
 
-  // Vendors: apply → admin approval → products → moderation (vendor becomes Active on first publish)
+  // Vendors: apply → admin approval → products → moderation
   const vendors: { actor: Actor; id: string; products: Awaited<ReturnType<typeof createProduct>>[] }[] = [];
   for (const v of VENDORS) {
     const applied = await applyAsVendor(null, {
@@ -216,12 +242,14 @@ async function main() {
     await db.session.deleteMany({ where: { userId: applied.user.id } });
     await changeVendorStatus(adminA, applied.vendor.id, { status: "UNDER_REVIEW" });
     await changeVendorStatus(adminA, applied.vendor.id, { status: "APPROVED", reason: "Demo approval" });
-    await db.vendor.update({ where: { id: applied.vendor.id }, data: { description: v.summary, logoUrl: placeholder(v.store), bannerUrl: placeholder(`${v.store} shop`) } });
+    await db.vendor.update({ where: { id: applied.vendor.id }, data: { description: v.summary, logoUrl: placeholder(`${v.store} logo`), bannerUrl: placeholder(`${v.store} shop banner`) } });
     const actor = actorOf(applied.user, { id: applied.vendor.id, status: "APPROVED" });
     const created = [];
     for (const p of v.products) {
       const input: ProductInput = {
-        title: p.title, description: p.description, categoryId: catIds.get(p.cat)!, tags: p.tags, shippingInfo: "Ships within 3 business days (demo text).", returnInfo: null,
+        title: p.title, description: p.description, categoryId: catIds.get(p.cat)!, tags: p.tags,
+        shippingInfo: "Ships within 3 business days (demo text).",
+        returnInfo: p.returnInfo ?? "Follows marketplace return window unless marked final sale.",
         variants: p.variants.map((x) => ({ name: x.name, sku: x.sku, options: x.options ?? {}, priceCents: x.price, salePriceCents: x.sale ?? null, stock: x.stock, isActive: true })),
         images: [{ url: placeholder(p.title), alt: p.title, variantSku: null }],
       };
@@ -232,16 +260,16 @@ async function main() {
     }
     vendors.push({ actor, id: applied.vendor.id, products: created });
   }
-  const [juniper, northwind, saltmarsh, paperfox] = vendors;
-  await setVendorCommissionOverride(adminA, northwind.id, 800, "Demo launch-partner rate — placeholder");
-  for (const p of [juniper.products[0], northwind.products[1], paperfox.products[1]]) await moderateProduct(adminA, p.id, { decision: "feature" });
-  await adjustStock(saltmarsh.actor, (await db.productVariant.findFirstOrThrow({ where: { sku: "SMA-SOAP-1" } })).id, { delta: 12, note: "Demo restock from new batch" });
+  const [peak, vital, lotus, restore] = vendors;
+  await setVendorCommissionOverride(adminA, vital.id, 800, "Demo launch-partner rate — placeholder");
+  for (const p of [peak.products[0], vital.products[0], lotus.products[0]]) await moderateProduct(adminA, p.id, { decision: "feature" });
+  await adjustStock(vital.actor, (await db.productVariant.findFirstOrThrow({ where: { sku: "VR-MULTI-60" } })).id, { delta: 12, note: "Demo restock" });
 
   // Pending applicants for the admin review queue
-  await applyAsVendor(null, { name: "Rosa Delgado", email: "rosa@sunthread.example.com", password: DEMO_PASSWORD, storeName: "Sunthread Jewelry", businessName: "Sunthread Jewelry (demo)", businessType: "sole_proprietor", country: "US", region: "NM", supportEmail: "rosa@sunthread.example.com", productCategories: ["Jewelry"], productSummary: "Hand-forged silver rings and earrings with recycled metals and ethically sourced stones.", estimatedSkuCount: 35, fulfillmentMethod: "self_ship", agreeToTerms: true });
-  const review = await applyAsVendor(null, { name: "Tom Becker", email: "tom@oakline.example.com", password: DEMO_PASSWORD, storeName: "Oakline Woodshop", businessName: "Oakline Woodshop (demo)", businessType: "individual", country: "US", region: "VT", supportEmail: "tom@oakline.example.com", productCategories: ["Home & Living"], productSummary: "Cutting boards, spoons and serving trays carved from reclaimed hardwood offcuts.", estimatedSkuCount: 12, agreeToTerms: true });
-  await changeVendorStatus(adminA, review.vendor.id, { status: "UNDER_REVIEW", reason: "Asked for product photos" });
-  await db.session.deleteMany({ where: { user: { email: { in: ["rosa@sunthread.example.com", "tom@oakline.example.com"] } } } });
+  await applyAsVendor(null, { name: "Rosa Delgado", email: "rosa@flow-studio.example.com", password: DEMO_PASSWORD, storeName: "Flow Studio Wear", businessName: "Flow Studio Wear (demo)", businessType: "sole_proprietor", country: "US", region: "CA", supportEmail: "rosa@flow-studio.example.com", productCategories: ["Activewear"], productSummary: "Sustainable yoga apparel and studio-ready sets made from recycled fibres.", estimatedSkuCount: 35, fulfillmentMethod: "self_ship", agreeToTerms: true });
+  const review = await applyAsVendor(null, { name: "Tom Becker", email: "tom@trailfuel.example.com", password: DEMO_PASSWORD, storeName: "Trail Fuel Bars", businessName: "Trail Fuel Bars (demo)", businessType: "individual", country: "US", region: "CO", supportEmail: "tom@trailfuel.example.com", productCategories: ["Supplements & Nutrition"], productSummary: "Small-batch energy bars for hikers and endurance athletes.", estimatedSkuCount: 12, agreeToTerms: true });
+  await changeVendorStatus(adminA, review.vendor.id, { status: "UNDER_REVIEW", reason: "Asked for lab test docs" });
+  await db.session.deleteMany({ where: { user: { email: { in: ["rosa@flow-studio.example.com", "tom@trailfuel.example.com"] } } } });
 
   // Customers
   const customers = [];
@@ -262,66 +290,73 @@ async function main() {
   const vo = (o: { vendorOrders: { id: string; vendorId: string; items: { id: string }[] }[] }, vendorId: string) => o.vendorOrders.find((x) => x.vendorId === vendorId)!;
 
   // 1. Delivered multi-vendor order with reviews and a completed partial refund
-  const o1 = await order(ava, [["JCS-MUG-OAT", 2], ["NWT-TEA-NAT", 1], ["SMA-SOAP-3", 1]]);
+  const o1 = await order(ava, [["PFC-BAND-5", 1], ["VR-TEA-20", 2], ["LB-MAT-68", 1]]);
   await payOrder(o1.id);
-  for (const [v, carrier, tracking] of [[juniper, "USPS", "9400100000000000000001"], [northwind, "UPS", "1Z999AA10000000001"], [saltmarsh, "USPS", "9400100000000000000002"]] as const) {
+  for (const [v, carrier, tracking] of [[peak, "UPS", "1Z999AA10000000001"], [vital, "USPS", "9400100000000000000001"], [lotus, "USPS", "9400100000000000000002"]] as const) {
     await updateFulfillment(v.actor, vo(o1, v.id).id, { status: "SHIPPED", carrier, trackingNumber: tracking });
     await updateFulfillment(v.actor, vo(o1, v.id).id, { status: "DELIVERED" });
   }
-  await createReview(ava, { orderItemId: vo(o1, juniper.id).items[0].id, rating: 5, title: "My new favourite mug", body: "Beautiful glaze and a really comfortable handle. Arrived well packed." });
-  await createReview(ava, { orderItemId: vo(o1, northwind.id).items[0].id, rating: 4, title: "Lovely linen", body: "Soft and absorbent. Slightly smaller than I expected but great quality." });
-  const r1 = await requestRefund(ava, o1.number, { vendorOrderId: vo(o1, juniper.id).id, items: [{ orderItemId: vo(o1, juniper.id).items[0].id, quantity: 1 }], reason: "One mug arrived chipped (demo)" });
+  await createReview(ava, { orderItemId: vo(o1, peak.id).items[0].id, rating: 5, title: "Great bands", body: "Solid resistance and the door anchor is sturdy. Perfect for travel workouts." });
+  await createReview(ava, { orderItemId: vo(o1, lotus.id).items[0].id, rating: 5, title: "Grip when sweaty", body: "Cork surface stays grippy through vinyasa. Love the natural feel." });
+  const r1 = await requestRefund(ava, o1.number, { vendorOrderId: vo(o1, vital.id).id, items: [{ orderItemId: vo(o1, vital.id).items[0].id, quantity: 1 }], reason: "Tea box arrived crushed (demo)" });
   await decideRefund(adminA, r1.id, { decision: "approve", restock: false });
 
   // 2. Delivered order awaiting a refund decision
-  const o2 = await order(ben, [["PFP-NB-DOT", 2], ["PFP-PRINT-1114", 1]]);
+  const o2 = await order(ben, [["RL-GUN-1", 1], ["RL-ROLL-F", 1]]);
   await payOrder(o2.id);
-  await updateFulfillment(paperfox.actor, vo(o2, paperfox.id).id, { status: "SHIPPED", carrier: "USPS", trackingNumber: "9400100000000000000003" });
-  await updateFulfillment(paperfox.actor, vo(o2, paperfox.id).id, { status: "DELIVERED" });
-  await requestRefund(ben, o2.number, { vendorOrderId: vo(o2, paperfox.id).id, items: [{ orderItemId: vo(o2, paperfox.id).items[0].id, quantity: 1 }], reason: "Print arrived creased (demo)" });
+  await updateFulfillment(restore.actor, vo(o2, restore.id).id, { status: "SHIPPED", carrier: "UPS", trackingNumber: "1Z999AA10000000002" });
+  await updateFulfillment(restore.actor, vo(o2, restore.id).id, { status: "DELIVERED" });
+  await requestRefund(ben, o2.number, { vendorOrderId: vo(o2, restore.id).id, items: [{ orderItemId: vo(o2, restore.id).items[0].id, quantity: 1 }], reason: "Massage gun battery issue (demo)" });
 
   // 3. Paid order waiting for vendors to ship
-  const o3 = await order(chloe, [["NWT-THROW-MOS", 1], ["SMA-SOAK-8", 2], ["JCS-BOWL-SET3", 1]]);
+  const o3 = await order(chloe, [["VR-PRO-CH", 1], ["PFC-DB-25", 1], ["LB-CUSH-IN", 1]]);
   await payOrder(o3.id);
-  await updateFulfillment(northwind.actor, vo(o3, northwind.id).id, { status: "PROCESSING" });
+  await updateFulfillment(vital.actor, vo(o3, vital.id).id, { status: "PROCESSING" });
 
   // 4. Shipped order in transit
-  const o4 = await order(ben, [["SMA-BALM-CI", 2], ["PFP-CARDS-8", 1]]);
+  const o4 = await order(ben, [["RL-SLEEP-7", 2], ["PFC-ROPE-TL", 1]]);
   await payOrder(o4.id);
-  await updateFulfillment(saltmarsh.actor, vo(o4, saltmarsh.id).id, { status: "SHIPPED", carrier: "USPS", trackingNumber: "9400100000000000000004" });
+  await updateFulfillment(restore.actor, vo(o4, restore.id).id, { status: "SHIPPED", carrier: "USPS", trackingNumber: "9400100000000000000004" });
 
-  // 5. Declined payment (customer can retry from the order page)
-  const o5 = await order(chloe, [["PFP-PRINT-810", 1]]);
+  // 5. Declined payment
+  const o5 = await order(chloe, [["VR-GREEN-30", 1]]);
   await payOrder(o5.id, "payment.failed");
 
-  // 6. Checkout started but never paid (stock reserved until it expires)
-  await order(ava, [["NWT-CUSH-22", 1]]);
+  // 6. Checkout started but never paid
+  await order(ava, [["PFC-SH-M", 1]]);
 
-  // Payouts: one paid (manually recorded), one awaiting approval
-  const p1 = await requestPayout(northwind.actor, { amountCents: 2500 });
+  // Payouts
+  const p1 = await requestPayout(vital.actor, { amountCents: 2500 });
   await actOnPayout(adminA, p1.id, { action: "approve" });
   await actOnPayout(adminA, p1.id, { action: "record_payment", method: "BANK_TRANSFER", reference: "DEMO-TRX-0001" });
-  await requestPayout(saltmarsh.actor, { amountCents: 2500 });
+  await requestPayout(restore.actor, { amountCents: 2500 });
 
   // Support
-  const t = await createTicket(ben, { name: ben.name, email: ben.email, subject: "Where is my soap order?", message: "Hi, my tracking hasn't updated in two days. Can you check? (demo ticket)", orderNumber: o4.number });
+  const t = await createTicket(ben, { name: ben.name, email: ben.email, subject: "Where is my recovery order?", message: "Hi, my tracking hasn't updated in two days. Can you check? (demo ticket)", orderNumber: o4.number });
   await replyToTicket(adminA, t.id, { body: "Thanks Ben — the carrier shows it in transit. We'll keep an eye on it. (demo reply)", status: "IN_PROGRESS" });
-  await createTicket(null, { name: "Guest Visitor", email: "guest@example.com", subject: "Do you ship to Canada?", message: "I'd like to order a throw blanket to Toronto. Is that possible? (demo ticket)" });
+  await createTicket(null, { name: "Guest Visitor", email: "guest@example.com", subject: "Do you ship protein to Canada?", message: "I'd like to order plant protein to Toronto. Is that possible? (demo ticket)" });
 
-  // Recruitment: fictitious leads on reserved domains — no real businesses or contact details
-  const lead1 = await addManualLead(adminA, { businessName: "Demo Lead: Copperleaf Candles", websiteUrl: "https://copperleaf-candles.example", sourceUrl: "https://copperleaf-candles.example", category: "Home & Living", location: "Austin, TX", contactEmail: "hello@copperleaf-candles.example", description: "FICTITIOUS demo lead for walkthrough. Hand-poured soy candles in reusable ceramic vessels.", notes: "Demo record — not a real business." });
+  // Recruitment leads (fictitious)
+  const lead1 = await addManualLead(adminA, { businessName: "Demo Lead: Summit Electrolytes", websiteUrl: "https://summit-electrolytes.example", sourceUrl: "https://summit-electrolytes.example", category: "Supplements & Nutrition", location: "Boulder, CO", contactEmail: "hello@summit-electrolytes.example", description: "FICTITIOUS demo lead. Clean electrolyte mixes for endurance athletes.", notes: "Demo record — not a real business." });
   await generateDraft(adminA, lead1.id);
-  const lead2 = await addManualLead(adminA, { businessName: "Demo Lead: Willow & Wren Prints", sourceUrl: "https://willow-wren.test/shop", websiteUrl: "https://willow-wren.test", category: "Art & Prints", location: "Denver, CO", description: "FICTITIOUS demo lead. Screen-printed botanical posters." });
+  const lead2 = await addManualLead(adminA, { businessName: "Demo Lead: Align Reformer Wear", sourceUrl: "https://align-reformer.test/shop", websiteUrl: "https://align-reformer.test", category: "Activewear", location: "Austin, TX", description: "FICTITIOUS demo lead. Pilates studio apparel line." });
   await updateLead(adminA, lead2.id, { status: "QUALIFIED", followUpAt: new Date(Date.now() - 86_400_000).toISOString(), notes: "Follow up about wholesale minimums (demo)." });
 
-  await db.promoBlock.create({ data: { title: "Meet the makers", body: "Every shop on the marketplace is an independent business. Browse the makers behind the goods. (Demo promo — edit in Admin → Content.)", ctaLabel: "Browse shops", ctaUrl: "/vendors", sortOrder: 0, isActive: true } });
+  await db.promoBlock.create({ data: { title: "Train with independent brands", body: "Fitness gear, clean nutrition and recovery tools from reviewed makers — one cart, one checkout. (Demo promo — edit in Admin → Content.)", ctaLabel: "Browse shops", ctaUrl: "/vendors", sortOrder: 0, isActive: true } });
+
+  // Category images
+  for (const c of CATEGORIES) {
+    const id = catIds.get(c.slug);
+    if (id) await db.category.update({ where: { id }, data: { imageUrl: placeholder(c.name) } });
+  }
 
   await db.marketplaceSettings.update({ where: { id: 1 }, data: { payoutHoldDays: settings.payoutHoldDays } });
 
   console.log(`
-Demo data created (all fictitious, placeholder business settings).
+Demo data created — Health + Wellness + Fitness niche (fictitious).
   Admin:     admin@example.com / ${process.env.SEED_ADMIN_PASSWORD ? "(SEED_ADMIN_PASSWORD)" : ADMIN_PASSWORD}
-  Vendors:   ${VENDORS.map((v) => v.email).join(", ")} / ${DEMO_PASSWORD}
+  Vendors:   ${VENDORS.map((v) => `${v.email} (${v.store})`).join("\n             ")}
+             password: ${DEMO_PASSWORD}
   Customers: ava@example.com, ben@example.com, chloe@example.com / ${DEMO_PASSWORD}
 `);
 }

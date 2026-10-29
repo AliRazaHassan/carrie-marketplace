@@ -37,7 +37,7 @@ async function main() {
   const pending = await db.vendor.findFirstOrThrow({ where: { status: "APPLIED" } });
   const custTicket = await db.supportTicket.findFirst({ where: { user: { email: "ben@example.com" } } });
 
-  const publicPaths = ["/", "/products", "/products?q=mug&sort=price_asc", `/products/${product.slug}`, "/vendors", `/vendors/${vendor.slug}`, "/cart", "/login", "/register", "/sell", "/support", "/policies/shipping", "/policies/returns", "/policies/terms", "/nope-404", "/api/health"];
+  const publicPaths = ["/", "/products", "/products?q=mug&sort=price_asc", `/products/${product.slug}`, "/vendors", `/vendors/${vendor.slug}`, "/cart", "/login", "/register", "/sell", "/support", "/policies/privacy", "/policies/terms", "/policies/shipping", "/policies/returns", "/policies/cookies", "/policies/vendor-terms", "/policies/vendor-returns", "/nope-404", "/api/health"];
   let bad = await sweep("guest", "", [...publicPaths, "/checkout", "/account", "/vendor", "/admin"]);
 
   const cust = await login("ava@example.com", "DemoPass-2026!");

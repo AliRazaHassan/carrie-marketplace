@@ -54,13 +54,13 @@ test.describe("UC-15 permissions, data isolation and tamper resistance", () => {
 
   test("client-supplied prices are ignored and cross-site writes are blocked", async ({ browser }) => {
     const ctx = await browser.newContext();
-    const { product } = await (await ctx.request.get("/api/products/speckled-stoneware-mug")).json();
-    const variant = product.variants.find((v: { sku: string }) => v.sku === "JCS-MUG-OAT");
+    const { product } = await (await ctx.request.get("/api/products/resistance-band-set")).json();
+    const variant = product.variants.find((v: { sku: string }) => v.sku === "PFC-BAND-5");
     const add = await ctx.request.post("/api/cart/items", { data: { variantId: variant.id, quantity: 1, priceCents: 1, unitPriceCents: 1 } });
     expect(add.ok()).toBeTruthy();
     const { cart } = await (await ctx.request.get("/api/cart")).json();
     const line = cart.groups.flatMap((g: { lines: { variantId: string; unitPriceCents: number }[] }) => g.lines).find((l: { variantId: string }) => l.variantId === variant.id);
-    expect(line.unitPriceCents).toBe(3400);
+    expect(line.unitPriceCents).toBe(3200);
 
     const csrf = await ctx.request.post("/api/cart/items", { headers: { Origin: "https://evil.example" }, data: { variantId: variant.id, quantity: 1 } });
     expect(csrf.status()).toBe(403);

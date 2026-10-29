@@ -5,7 +5,8 @@ by an admin at **Admin → Settings** (stored in `MarketplaceSettings`); the res
 
 | Area | Current default | Where to change |
 | --- | --- | --- |
-| Marketplace name / brand | "Marketplace (name pending client confirmation)", neutral green palette, no logo | Admin → Settings (name, tagline, hero text); colours in `src/app/globals.css` |
+| Marketplace name / brand | "Vital Market" (Health + Wellness + Fitness niche), slate palette, no client logo yet | Admin → Settings (name, tagline, hero text); colours in `src/app/globals.css` |
+| Categories | Fitness Equipment, Activewear, Supplements & Nutrition, Yoga & Mindfulness, Recovery & Self-Care, Wellness Essentials | Admin → Categories |
 | Support email | support@example.com | Admin → Settings |
 | Currency | USD | `MarketplaceSettings.currency` (single currency) |
 | Default commission | 10% (demo category override: Jewelry 12%; demo vendor override: Northwind 8%) | Admin → Commissions / Categories / vendor page |
@@ -16,8 +17,7 @@ by an admin at **Admin → Settings** (stored in `MarketplaceSettings`); the res
 | Stock reservation | 30 minutes during checkout | Admin → Settings |
 | Return window | 30 days | Admin → Settings |
 | Shipping / return policy text | Marked "PLACEHOLDER — pending client policy" | Admin → Settings |
-| Terms, privacy, legal entity | Placeholder pages; no legal text has been written for you | Needs counsel-approved text |
-| Categories | Home & Living (Ceramics, Textiles), Jewelry, Bath & Body, Stationery, Art & Prints | Admin → Categories |
+| Terms, privacy, cookies, vendor terms, vendor returns | Draft template pages under `/policies/*` (accordion UI); still need counsel-approved text | Edit `src/lib/policies.ts`; shipping/returns body also via Admin → Settings |
 | AI assistant | Enabled; 500 messages/day, 30 per client per hour; catalog-search mode until a model key is set | Admin → Settings; `AI_PROVIDER`, `OPENAI_*` |
 | Recruitment scoring weights | category, product fit, website quality, catalog, location, contact, differentiation | Admin → Settings |
 | Payment gateway | Built-in sandbox (no money moves) | `PAYMENT_PROVIDER=stripe` + keys (see deployment.md) |

@@ -86,7 +86,13 @@ export function VendorApplyForm({ signedIn, categories, inviteToken, inviteEmail
       </div>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-700" checked={f.agreeToTerms} onChange={(e) => setF({ ...f, agreeToTerms: e.target.checked })} />
-        <span>I agree to the <a href="/policies/terms" target="_blank" className="underline">vendor terms</a> and confirm the information above is accurate.</span>
+        <span>
+          I agree to the{" "}
+          <a href="/policies/vendor-terms" target="_blank" rel="noreferrer" className="underline">vendor terms</a>
+          {" "}and{" "}
+          <a href="/policies/vendor-returns" target="_blank" rel="noreferrer" className="underline">vendor return policy</a>
+          , and confirm the information above is accurate.
+        </span>
       </label>
       {errors.agreeToTerms && <p className="text-xs text-danger-600" role="alert">{errors.agreeToTerms}</p>}
       <button type="submit" className={buttonClass("primary", "lg", "w-full")} disabled={pending} data-testid="vendor-apply-submit">{pending ? "Submitting…" : "Submit application"}</button>

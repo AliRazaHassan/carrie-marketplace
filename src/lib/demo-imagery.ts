@@ -1,41 +1,47 @@
 /**
  * Local demo photos under /public/demo (downloaded once).
- * Serves from this site so images work without Unsplash CDN access.
+ * Niche: Health + Wellness + Fitness.
  */
 export function photoFor(label: string): string {
   const l = label.toLowerCase();
 
-  if (/speckled stoneware mug|(^| )mug( |$)/.test(l) && !/bath|body|logo|banner/.test(l)) return "/demo/mug.jpg";
-  if (/nesting serving bowls|bowl/.test(l) && !/logo|banner/.test(l)) return "/demo/bowls.jpg";
-  if (/hanging planter|planter|plant/.test(l) && !/logo|banner/.test(l)) return "/demo/planter.jpg";
-  if (/bud vase|vase/.test(l)) return "/demo/vase.jpg";
-  if (/washed linen tea towels|tea towel|towel/.test(l)) return "/demo/towels.jpg";
-  if (/merino throw|throw|blanket/.test(l)) return "/demo/throw.jpg";
-  if (/linen cushion|cushion/.test(l)) return "/demo/cushion.jpg";
-  if (/sea salt.*soap|sage soap|(^| )soap/.test(l)) return "/demo/soap.jpg";
-  if (/lavender bath soak|bath soak|soak/.test(l)) return "/demo/soak.jpg";
-  if (/beeswax hand balm|balm/.test(l)) return "/demo/balm.jpg";
-  if (/letterpress notebook|notebook/.test(l)) return "/demo/notebook.jpg";
-  if (/botanical art print|botanical|art print/.test(l)) return "/demo/print.jpg";
-  if (/thank you card|card set|card/.test(l)) return "/demo/cards.jpg";
-  if (/desk calendar|calendar/.test(l)) return "/demo/calendar.jpg";
+  // Products
+  if (/yoga mat|cork mat/.test(l)) return "/demo/yoga-mat.jpg";
+  if (/resistance band|bands/.test(l)) return "/demo/bands.jpg";
+  if (/adjustable dumbbell|dumbbell/.test(l)) return "/demo/dumbbells.jpg";
+  if (/kettlebell/.test(l)) return "/demo/kettlebell.jpg";
+  if (/jump rope|skipping/.test(l)) return "/demo/jump-rope.jpg";
+  if (/foam roller|roller/.test(l)) return "/demo/foam-roller.jpg";
+  if (/massage gun|percussion/.test(l)) return "/demo/massage-gun.jpg";
+  if (/protein powder|whey|plant protein/.test(l)) return "/demo/protein.jpg";
+  if (/collagen|greens powder|superfood/.test(l)) return "/demo/greens.jpg";
+  if (/vitamin|multivitamin|supplement jar/.test(l)) return "/demo/vitamins.jpg";
+  if (/herbal tea|wellness tea|tea blend/.test(l)) return "/demo/tea.jpg";
+  if (/essential oil|aromatherapy/.test(l)) return "/demo/oils.jpg";
+  if (/meditation cushion|zabuton|bolster/.test(l)) return "/demo/cushion-yoga.jpg";
+  if (/water bottle|insulated bottle/.test(l)) return "/demo/bottle.jpg";
+  if (/training shorts|active shorts|leggings|activewear/.test(l)) return "/demo/activewear.jpg";
+  if (/sports bra|compression/.test(l)) return "/demo/sports-bra.jpg";
+  if (/sleep mask|recovery kit|magnesium/.test(l)) return "/demo/recovery.jpg";
+  if (/journal|gratitude|habit tracker/.test(l)) return "/demo/journal.jpg";
 
-  if (/home\s*&\s*living|home living/.test(l)) return "/demo/home.jpg";
-  if (/jewelry|jewellery/.test(l)) return "/demo/jewelry.jpg";
-  if (/bath\s*&\s*body|bath body/.test(l)) return "/demo/bath.jpg";
-  if (/stationer/.test(l)) return "/demo/stationery.jpg";
-  if (/art\s*&\s*prints|art prints/.test(l)) return "/demo/art.jpg";
-  if (/ceramics/.test(l)) return "/demo/ceramics.jpg";
-  if (/textiles/.test(l)) return "/demo/textiles.jpg";
+  // Categories
+  if (/fitness equipment|equipment/.test(l)) return "/demo/fitness.jpg";
+  if (/activewear|apparel/.test(l)) return "/demo/activewear.jpg";
+  if (/supplement|nutrition/.test(l)) return "/demo/nutrition.jpg";
+  if (/yoga|mindfulness/.test(l)) return "/demo/yoga.jpg";
+  if (/recovery|self-?care/.test(l)) return "/demo/recovery.jpg";
+  if (/wellness/.test(l)) return "/demo/wellness.jpg";
 
-  if (/juniper.*logo/.test(l)) return "/demo/juniper-logo.jpg";
-  if (/northwind.*logo/.test(l)) return "/demo/northwind-logo.jpg";
-  if (/saltmarsh.*logo/.test(l)) return "/demo/saltmarsh-logo.jpg";
-  if (/paper fox.*logo/.test(l)) return "/demo/paperfox-logo.jpg";
-  if (/juniper.*(banner|shop)/.test(l) || /juniper clay/.test(l)) return "/demo/juniper-banner.jpg";
-  if (/northwind.*(banner|shop)/.test(l) || /northwind textiles/.test(l)) return "/demo/northwind-banner.jpg";
-  if (/saltmarsh.*(banner|shop)/.test(l) || /saltmarsh apothecary/.test(l)) return "/demo/saltmarsh-banner.jpg";
-  if (/paper fox.*(banner|shop)/.test(l) || /paper fox press/.test(l)) return "/demo/paperfox-banner.jpg";
+  // Vendors
+  if (/peak form.*logo/.test(l)) return "/demo/peak-logo.jpg";
+  if (/vital roots.*logo/.test(l)) return "/demo/vital-logo.jpg";
+  if (/lotus breath.*logo/.test(l)) return "/demo/lotus-logo.jpg";
+  if (/restore lab.*logo/.test(l)) return "/demo/restore-logo.jpg";
+  if (/peak form.*(banner|shop)/.test(l) || /peak form co/.test(l)) return "/demo/peak-banner.jpg";
+  if (/vital roots.*(banner|shop)/.test(l) || /vital roots/.test(l)) return "/demo/vital-banner.jpg";
+  if (/lotus breath.*(banner|shop)/.test(l) || /lotus breath/.test(l)) return "/demo/lotus-banner.jpg";
+  if (/restore lab.*(banner|shop)/.test(l) || /restore lab/.test(l)) return "/demo/restore-banner.jpg";
 
   if (/hero|marketplace|shop/.test(l)) return "/demo/hero.jpg";
   return "/demo/hero.jpg";

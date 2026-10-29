@@ -2,8 +2,8 @@ import { expect, type Page, type TestInfo } from "@playwright/test";
 
 export const PASSWORD = "DemoPass-2026!";
 export const ADMIN = { email: "admin@example.com", password: process.env.SEED_ADMIN_PASSWORD || "AdminPass-2026!" };
-export const VENDOR = { email: "mara@juniper-clay.example.com", password: PASSWORD, slug: "juniper-clay-studio" };
-export const VENDOR_B = { email: "leo@paperfox.example.com", password: PASSWORD };
+export const VENDOR = { email: "jordan@peak-form.example.com", password: PASSWORD, slug: "peak-form-co" };
+export const VENDOR_B = { email: "priya@vital-roots.example.com", password: PASSWORD };
 export const CUSTOMER = { email: "ava@example.com", password: PASSWORD };
 
 export const STATE = {

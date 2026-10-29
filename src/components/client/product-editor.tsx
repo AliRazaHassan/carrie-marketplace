@@ -108,8 +108,22 @@ export function ProductEditor({ categories, initial, currency }: { categories: {
           </Field>
           <Field label="Tags" htmlFor="pe-tags" error={errors.tags} hint="Comma separated, e.g. handmade, gift"><input id="pe-tags" className="input" value={f.tags} onChange={(e) => setF({ ...f, tags: e.target.value })} /></Field>
           <div className="md:col-span-2"><Field label="Description" htmlFor="pe-desc" error={errors.description} required><textarea id="pe-desc" className="input min-h-36" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field></div>
-          <Field label="Shipping details (optional)" htmlFor="pe-ship" error={errors.shippingInfo} hint="Shown on the product page; defaults to the marketplace policy."><textarea id="pe-ship" className="input min-h-20" value={f.shippingInfo} onChange={(e) => setF({ ...f, shippingInfo: e.target.value })} /></Field>
-          <Field label="Return details (optional)" htmlFor="pe-ret" error={errors.returnInfo}><textarea id="pe-ret" className="input min-h-20" value={f.returnInfo} onChange={(e) => setF({ ...f, returnInfo: e.target.value })} /></Field>
+          <Field label="Shipping details (optional)" htmlFor="pe-ship" error={errors.shippingInfo} hint="Shown on the product page; defaults to the marketplace shipping policy.">
+            <textarea id="pe-ship" className="input min-h-20" value={f.shippingInfo} onChange={(e) => setF({ ...f, shippingInfo: e.target.value })} />
+          </Field>
+          <Field
+            label="Your return policy for this product"
+            htmlFor="pe-ret"
+            error={errors.returnInfo}
+            hint="Required for clear buyer expectations. Follow the marketplace Vendor Return Policy. Leave blank to use the marketplace default window."
+          >
+            <textarea id="pe-ret" className="input min-h-24" placeholder="e.g. 30-day returns for unused items; custom orders are final sale." value={f.returnInfo} onChange={(e) => setF({ ...f, returnInfo: e.target.value })} />
+          </Field>
+          <p className="text-xs text-muted">
+            Read the{" "}
+            <a href="/policies/vendor-returns" target="_blank" rel="noreferrer" className="underline">vendor return policy</a>
+            {" "}before publishing.
+          </p>
         </div>
       </Card>
 
