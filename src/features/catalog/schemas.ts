@@ -4,7 +4,10 @@ const imageUrl = z
   .string()
   .trim()
   .max(500)
-  .refine((u) => u.startsWith("/uploads/") || /^https:\/\//.test(u), "Images must be uploaded files or https URLs");
+  .refine(
+    (u) => u.startsWith("/uploads/") || u.startsWith("/demo/") || /^https:\/\//.test(u),
+    "Images must be uploaded files, demo assets, or https URLs",
+  );
 
 export const variantInputSchema = z
   .object({

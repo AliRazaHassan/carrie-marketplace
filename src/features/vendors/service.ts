@@ -171,7 +171,13 @@ export async function updateVendorProfile(actor: Actor | null, input: z.infer<ty
   if (v.vendorStatus === "SUSPENDED") throw new AppError("FORBIDDEN", "Suspended stores cannot be edited");
   const data = vendorProfileSchema.parse(input);
   for (const url of [data.logoUrl, data.bannerUrl]) {
-    if (url && !url.startsWith(`/uploads/vendors/${v.vendorId}/`) && !url.startsWith("/uploads/seed/") && !/^https:\/\//.test(url)) {
+    if (
+      url &&
+      !url.startsWith(`/uploads/vendors/${v.vendorId}/`) &&
+      !url.startsWith("/uploads/seed/") &&
+      !url.startsWith("/demo/") &&
+      !/^https:\/\//.test(url)
+    ) {
       throw new AppError("VALIDATION_FAILED", "Images must be uploaded by your store or be https URLs");
     }
   }

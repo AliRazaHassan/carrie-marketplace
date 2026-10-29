@@ -49,7 +49,19 @@ async function guard(): Promise<boolean> {
   const local = /@(localhost|127\.0\.0\.1)(:\d+)?\//.test(url);
   if (process.env.NODE_ENV === "production" && !process.env.SEED_ALLOW_PRODUCTION) throw new Error("Refusing to seed demo data in production (set SEED_ALLOW_PRODUCTION=1 for a staging demo).");
   const users = await db.user.count();
-  if (users > 0 && process.argv.includes("--if-empty")) return false;
+  const products = await db.product.count();
+  if (process.argv.includes("--if-empty")) {
+    if (products > 0) return false;
+    // A prior deploy may have created users then failed mid-seed; wipe so demo data can load.
+    if (users > 0 && process.env.SEED_ALLOW_PRODUCTION) {
+      const tables = await db.$queryRaw<{ tablename: string }[]>`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+      if (tables.length) {
+        await db.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`);
+        console.log("Incomplete demo seed cleared; reseeding.");
+      }
+    }
+    return true;
+  }
   if (process.argv.includes("--reset")) {
     if (!local) throw new Error("--reset is only allowed against a localhost database.");
     const tables = await db.$queryRaw<{ tablename: string }[]>`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
