@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Sans, Syne } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/client/toast";
 import { StorefrontProvider } from "@/components/client/storefront-provider";
@@ -9,8 +9,7 @@ import { AiWidget } from "@/components/client/ai-widget";
 import { getActor } from "@/lib/auth/server";
 import { getPageCart, getPageSettings } from "@/lib/page-data";
 
-const sans = DM_Sans({ subsets: ["latin"], variable: "--font-sans" });
-const display = Syne({ subsets: ["latin"], variable: "--font-display", weight: ["500", "600", "700"] });
+const sans = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans" });
 
 export const dynamic = "force-dynamic";
 
@@ -19,12 +18,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: { default: s.marketplaceName, template: `%s · ${s.marketplaceName}` }, description: s.tagline };
 }
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#163028" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0f172a" };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [settings, cart, actor] = await Promise.all([getPageSettings(), getPageCart(), getActor()]);
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable}`}>
+    <html lang="en" className={sans.variable}>
       <body className={`${sans.className} flex min-h-dvh flex-col`}>
         <ToastProvider>
           <StorefrontProvider initialCart={cart} signedIn={!!actor} baseCurrency={settings.currency} freeShippingCents={settings.freeShippingThresholdCents}>

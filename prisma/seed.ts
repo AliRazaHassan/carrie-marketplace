@@ -105,8 +105,8 @@ async function restorePlaceholders() {
     data: {
       marketplaceName: "Vital Market",
       tagline: "Health, wellness & fitness from independent makers.",
-      heroHeadline: "Train hard. Recover well. Feel better.",
-      heroSubheadline: "Fitness gear, clean nutrition and wellness essentials from reviewed independent shops — one cart.",
+      heroHeadline: "Gear, nutrition and recovery — one trusted checkout",
+      heroSubheadline: "Shop fitness equipment, supplements, yoga and self-care from reviewed independent brands.",
     },
   });
   console.log("Database already populated; demo seed skipped and placeholder images restored.");
@@ -228,8 +228,8 @@ async function main() {
     data: {
       marketplaceName: "Vital Market",
       tagline: "Health, wellness & fitness from independent makers.",
-      heroHeadline: "Train hard. Recover well. Feel better.",
-      heroSubheadline: "Fitness gear, clean nutrition and wellness essentials from reviewed independent shops — one cart.",
+      heroHeadline: "Gear, nutrition and recovery — one trusted checkout",
+      heroSubheadline: "Shop fitness equipment, supplements, yoga and self-care from reviewed independent brands.",
       recruitmentCategories: ["Fitness", "Wellness", "Nutrition", "Yoga", "Recovery"],
     },
   });

@@ -14,15 +14,15 @@ export async function SiteHeader() {
     { href: "/sell", label: "Sell with us" },
   ];
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-[#f7faf8]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-white/70 bg-white/75 backdrop-blur-xl">
       <div className="container-page flex h-16 items-center gap-3">
         <MobileMenu links={[...links, ...categories.map((c) => ({ href: `/products?category=${c.slug}`, label: c.name }))]} />
-        <Link href="/" className="min-w-0 shrink truncate text-lg font-semibold tracking-tight text-brand-800 sm:text-xl" style={{ fontFamily: "var(--font-display)" }}>
+        <Link href="/" className="min-w-0 shrink truncate text-lg font-semibold text-brand-800 sm:text-xl" style={{ fontFamily: "var(--font-display)" }}>
           {settings.marketplaceName}
         </Link>
         <nav aria-label="Main" className="ml-4 hidden items-center gap-1 lg:flex">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className="px-3 py-2 text-sm text-ink-soft transition hover:text-ink">
+            <Link key={l.href} href={l.href} className="rounded-lg px-3 py-2 text-sm text-ink-soft hover:bg-sand">
               {l.label}
             </Link>
           ))}
@@ -44,10 +44,10 @@ export async function SiteHeader() {
         </Suspense>
       </div>
       {categories.length > 0 && (
-        <nav aria-label="Categories" className="hidden border-t border-line/80 lg:block">
-          <div className="container-page flex gap-5 overflow-x-auto py-2.5">
+        <nav aria-label="Categories" className="hidden border-t border-line lg:block">
+          <div className="container-page flex gap-1 overflow-x-auto py-1.5">
             {categories.map((c) => (
-              <Link key={c.slug} href={`/products?category=${c.slug}`} className="shrink-0 text-sm text-muted transition hover:text-brand-600">
+              <Link key={c.slug} href={`/products?category=${c.slug}`} className="shrink-0 rounded-full px-3 py-1 text-sm text-muted hover:bg-sand hover:text-ink">
                 {c.name}
               </Link>
             ))}
