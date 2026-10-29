@@ -10,7 +10,9 @@ function safeNext(next: string | undefined, fallback: string) {
   return next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
 }
 
-export function LoginForm({ next }: { next?: string }) {
+type DemoAccount = { role: string; email: string; password: string; note?: string };
+
+export function LoginForm({ next, demoAccounts }: { next?: string; demoAccounts?: DemoAccount[] }) {
   const router = useRouter();
   const { call, pending } = useApi();
   const [email, setEmail] = useState("");
@@ -31,14 +33,48 @@ export function LoginForm({ next }: { next?: string }) {
     router.refresh();
   }
 
+  function fill(account: DemoAccount) {
+    setEmail(account.email);
+    setPassword(account.password);
+    setError(null);
+    setErrors({});
+  }
+
   return (
-    <form onSubmit={submit} className="space-y-4" noValidate>
-      {error && <Notice tone="danger">{error}</Notice>}
-      <Field label="Email" htmlFor="email" error={errors.email}><input id="email" type="email" className="input" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
-      <Field label="Password" htmlFor="password" error={errors.password}><input id="password" type="password" className="input" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
-      <button type="submit" className={buttonClass("primary", "lg", "w-full")} disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
-      <p className="text-center text-sm text-muted">New here? <Link href={`/register${next ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-medium text-brand-700 hover:underline">Create an account</Link></p>
-    </form>
+    <div className="space-y-6">
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        {error && <Notice tone="danger">{error}</Notice>}
+        <Field label="Email" htmlFor="email" error={errors.email}><input id="email" type="email" className="input" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
+        <Field label="Password" htmlFor="password" error={errors.password}><input id="password" type="password" className="input" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
+        <button type="submit" className={buttonClass("primary", "lg", "w-full")} disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
+        <p className="text-center text-sm text-muted">New here? <Link href={`/register${next ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-medium text-brand-700 hover:underline">Create an account</Link></p>
+      </form>
+
+      {demoAccounts && demoAccounts.length > 0 && (
+        <div className="rounded-xl border border-line bg-sand/50 p-4">
+          <div className="text-sm font-semibold text-ink">Demo logins</div>
+          <p className="mt-1 text-xs text-muted">Click a row to fill email and password, then sign in.</p>
+          <ul className="mt-3 divide-y divide-line">
+            {demoAccounts.map((a) => (
+              <li key={a.email}>
+                <button
+                  type="button"
+                  onClick={() => fill(a)}
+                  className="flex w-full flex-col gap-0.5 py-2.5 text-left transition hover:bg-white/70 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                >
+                  <span className="min-w-0">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-brand-600">{a.role}</span>
+                    <span className="mt-0.5 block truncate text-sm font-medium text-ink">{a.email}</span>
+                    {a.note && <span className="block text-xs text-muted">{a.note}</span>}
+                  </span>
+                  <code className="shrink-0 rounded bg-white px-2 py-1 text-xs text-ink-soft">{a.password}</code>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
