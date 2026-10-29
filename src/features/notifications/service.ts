@@ -2,12 +2,13 @@ import type { Prisma } from "@prisma/client";
 import { db, type DbClient } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { getEmailProvider } from "@/lib/email";
+import { appUrl as baseUrl } from "@/lib/env";
 import { TEMPLATES, type TemplateName } from "./templates";
 
 const MAX_ATTEMPTS = 6;
 
 export function appUrl(path = "/"): string {
-  return new URL(path, process.env.APP_URL ?? "http://localhost:3000").toString();
+  return new URL(path, baseUrl()).toString();
 }
 
 /**

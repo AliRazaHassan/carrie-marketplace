@@ -1,10 +1,11 @@
 import type { NextRequest, NextResponse } from "next/server";
 import { randomToken } from "@/lib/auth/tokens";
+import { appUrl } from "@/lib/env";
 import { SESSION_COOKIE, SESSION_TTL_MS } from "@/lib/auth/sessions";
 import type { Actor } from "@/lib/auth/actor";
 import { CART_COOKIE, type CartOwner } from "@/features/cart/service";
 
-const secure = () => process.env.NODE_ENV === "production" && (process.env.APP_URL ?? "").startsWith("https://");
+const secure = () => process.env.NODE_ENV === "production" && appUrl().startsWith("https://");
 
 export function setSessionCookie(res: NextResponse, token: string) {
   res.cookies.set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: secure(), path: "/", maxAge: SESSION_TTL_MS / 1000 });

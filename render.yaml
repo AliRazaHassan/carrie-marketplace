@@ -1,0 +1,48 @@
+# Render Blueprint — staging DEMO (free plans, sandbox payments, demo seed).
+# Not a production configuration: no real payments, email or AI; uploads live on an ephemeral disk.
+databases:
+  - name: carrie-marketplace-db
+    plan: free
+    databaseName: marketplace
+    user: marketplace
+
+services:
+  - type: web
+    name: carrie-marketplace
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    # Migrations are idempotent; the seed only populates an empty database and otherwise just restores
+    # the demo placeholder images that the free plan's ephemeral disk loses on each deploy.
+    startCommand: npx prisma migrate deploy && npx tsx prisma/seed.ts --if-empty && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: carrie-marketplace-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: SANDBOX_WEBHOOK_SECRET
+        generateValue: true
+      - key: PAYMENT_PROVIDER
+        value: sandbox
+      - key: ALLOW_SANDBOX_PAYMENTS_IN_PRODUCTION
+        value: "true"
+      - key: AI_PROVIDER
+        value: none
+      - key: EMAIL_PROVIDER
+        value: log
+      - key: STORAGE_DRIVER
+        value: local
+      - key: UPLOAD_DIR
+        value: .data/uploads
+      - key: SEED_ALLOW_PRODUCTION
+        value: "1"
+      # Prompted when the Blueprint is created; choose a strong password for the demo admin account.
+      - key: SEED_ADMIN_PASSWORD
+        sync: false

@@ -61,6 +61,11 @@ export function env(): Env {
   return cached;
 }
 
+/** Public base URL. Falls back to the URL Render assigns when APP_URL is not set. */
+export function appUrl(): string {
+  return process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:3000";
+}
+
 export function resetEnvCache() {
   cached = null;
 }

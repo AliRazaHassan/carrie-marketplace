@@ -45,11 +45,13 @@ function actorOf(user: { id: string; email: string; name: string; role: Role }, 
   return { userId: user.id, email: user.email, name: user.name, role: user.role, vendorId: vendor?.id ?? null, vendorStatus: vendor?.status ?? null };
 }
 
-async function guard() {
+/** Returns false when the database is already populated and `--if-empty` asked to skip seeding. */
+async function guard(): Promise<boolean> {
   const url = process.env.DATABASE_URL ?? "";
   const local = /@(localhost|127\.0\.0\.1)(:\d+)?\//.test(url);
   if (process.env.NODE_ENV === "production" && !process.env.SEED_ALLOW_PRODUCTION) throw new Error("Refusing to seed demo data in production (set SEED_ALLOW_PRODUCTION=1 for a staging demo).");
   const users = await db.user.count();
+  if (users > 0 && process.argv.includes("--if-empty")) return false;
   if (process.argv.includes("--reset")) {
     if (!local) throw new Error("--reset is only allowed against a localhost database.");
     const tables = await db.$queryRaw<{ tablename: string }[]>`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
@@ -58,6 +60,23 @@ async function guard() {
   } else if (users > 0) {
     throw new Error(`Database already has ${users} users. The seed only runs on an empty database (use --reset on a local database).`);
   }
+  return true;
+}
+
+/** Re-creates the demo placeholder images (hosts with ephemeral disks lose them on redeploy). */
+async function restorePlaceholders() {
+  let img = 0;
+  for (const v of VENDORS) {
+    const vendor = await db.vendor.findFirst({ where: { owner: { email: v.email } }, select: { slug: true } });
+    if (!vendor) {
+      img += 2 + v.products.length;
+      continue;
+    }
+    await placeholder(`logo-${vendor.slug}`, v.store, img++);
+    await placeholder(`banner-${vendor.slug}`, v.store, img++);
+    for (const p of v.products) await placeholder(p.variants[0].sku.toLowerCase(), p.title, img++);
+  }
+  console.log("Database already populated; demo seed skipped and placeholder images restored.");
 }
 
 // ───────────── Placeholder images ─────────────
@@ -166,7 +185,7 @@ const VENDORS: { store: string; owner: string; email: string; region: string; su
 ];
 
 async function main() {
-  await guard();
+  if (!(await guard())) return restorePlaceholders();
   setPaymentProviderForTests(new SandboxPaymentProvider());
   const settings = await getSettings();
   // Demo-only: no payout hold, so the walkthrough has an available balance immediately. Restored at the end.

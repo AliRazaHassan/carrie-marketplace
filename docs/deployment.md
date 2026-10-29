@@ -9,6 +9,18 @@ One Node.js web service plus managed PostgreSQL, on a host with a **persistent d
 e.g. Render, Railway, Fly.io or a small VPS. Serverless hosts (e.g. Vercel) would need an object-storage driver, which
 is not implemented.
 
+## Render staging demo (Blueprint)
+
+`render.yaml` defines a **demo** on free plans: one web service and one PostgreSQL database, sandbox payments, no
+email or AI, and the labeled demo seed. In Render: **New → Blueprint → pick this GitHub repo → Apply**, and enter a
+strong `SEED_ADMIN_PASSWORD` when prompted. `APP_URL` is optional; the app falls back to Render's
+`RENDER_EXTERNAL_URL`.
+
+Free-plan limits: the service sleeps after about 15 minutes idle (the first request then takes about a minute), the
+free database expires after 30 days, and uploaded images are lost on each deploy (the demo placeholders are restored
+automatically). Demo vendor and customer accounts use the public demo password from the README, so treat this
+deployment as public test data only.
+
 ## Steps
 
 1. Create a PostgreSQL 15+ database (UTF8). Note its connection string.
