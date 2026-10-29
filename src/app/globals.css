@@ -1,26 +1,26 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #0f172a;
-  --color-ink-soft: #334155;
-  --color-muted: #64748b;
-  --color-paper: #f6f5f2;
+  --color-ink: #12201c;
+  --color-ink-soft: #3a4f47;
+  --color-muted: #5f7369;
+  --color-paper: #eef3f0;
   --color-card: #ffffff;
-  --color-line: #e7e5e4;
-  --color-sand: #f1efe9;
+  --color-line: #d5e0da;
+  --color-sand: #e4ebe6;
 
-  --color-brand-50: #f8fafc;
-  --color-brand-100: #e2e8f0;
-  --color-brand-200: #cbd5e1;
-  --color-brand-500: #334155;
-  --color-brand-600: #1e293b;
-  --color-brand-700: #0f172a;
-  --color-brand-800: #020617;
-  --color-brand-900: #020617;
+  --color-brand-50: #eef6f1;
+  --color-brand-100: #d5e8dc;
+  --color-brand-200: #a9cfb8;
+  --color-brand-500: #2f6b52;
+  --color-brand-600: #1b5c45;
+  --color-brand-700: #163028;
+  --color-brand-800: #0c1c17;
+  --color-brand-900: #07120e;
 
-  --color-accent-100: #f8f1e7;
-  --color-accent-500: #a16207;
-  --color-accent-600: #854d0e;
+  --color-accent-100: #d9f0e4;
+  --color-accent-500: #2a9d6a;
+  --color-accent-600: #1b7a52;
 
   --color-danger-50: #fdf0ef;
   --color-danger-600: #b42318;
@@ -29,17 +29,16 @@
   --color-ok-50: #ecf8f1;
   --color-ok-700: #1f6b45;
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-display: ui-sans-serif, system-ui, sans-serif;
 
-  --radius-card: 1rem;
+  --radius-card: 0.75rem;
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
   }
-  /* Grid items default to min-width:auto, which lets wide tables push the page sideways. */
   .grid > * {
     min-width: 0;
   }
@@ -47,18 +46,18 @@
     @apply text-ink antialiased;
     font-family: var(--font-sans);
     background:
-      radial-gradient(900px 420px at 8% -10%, rgba(161, 98, 7, 0.12), transparent 55%),
-      radial-gradient(800px 480px at 100% 0%, rgba(148, 163, 184, 0.28), transparent 50%),
+      radial-gradient(920px 480px at 0% -8%, rgba(43, 122, 82, 0.1), transparent 55%),
+      radial-gradient(720px 420px at 100% 0%, rgba(22, 48, 40, 0.06), transparent 50%),
       var(--color-paper);
   }
   h1, h2, h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
   :focus-visible {
     outline: 2px solid var(--color-brand-500);
     outline-offset: 2px;
-    border-radius: 6px;
+    border-radius: 4px;
   }
   img {
     max-width: 100%;
@@ -70,13 +69,13 @@
     @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
   }
   .card {
-    @apply rounded-2xl border border-white/70 bg-white/75 shadow-[0_10px_40px_rgba(15,23,42,0.05)] backdrop-blur-xl;
+    @apply rounded-xl border border-line/80 bg-white shadow-sm;
   }
   .glass {
-    @apply border border-white/70 bg-white/70 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur-xl;
+    @apply border border-line/80 bg-white/90 shadow-sm backdrop-blur-md;
   }
   .input {
-    @apply block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/70 shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-sand;
+    @apply block w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/70 shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-sand;
   }
   .label {
     @apply mb-1 block text-sm font-medium text-ink-soft;

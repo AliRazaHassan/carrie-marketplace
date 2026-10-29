@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, ShieldCheck, Star } from "lucide-react";
+import { Heart, Star } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { ProductCard as Card } from "@/features/catalog/service";
 import { useStorefront } from "./client/storefront-provider";
@@ -17,7 +17,7 @@ export function ProductCard({ p }: { p: Card }) {
       whileHover={reduce ? undefined : { y: -4 }}
       transition={{ type: "spring", stiffness: 320, damping: 24 }}
     >
-      <div className="relative aspect-square overflow-hidden rounded-3xl border border-white/80 bg-white/60 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
+      <div className="relative aspect-square overflow-hidden bg-[#e4ebe6]">
         {p.imageUrl ? (
           <img
             src={p.imageUrl}
@@ -33,25 +33,22 @@ export function ProductCard({ p }: { p: Card }) {
         ) : (
           <div className="flex h-full items-center justify-center bg-gradient-to-br from-sand to-brand-100 text-sm text-muted">No image</div>
         )}
-        {p.onSale && <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-accent-600">Sale</span>}
+        {p.onSale && <span className="absolute left-3 top-3 bg-white/95 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-accent-600">Sale</span>}
         <button
           type="button"
           aria-pressed={saved}
           aria-label={saved ? `Remove ${p.title} from wishlist` : `Save ${p.title}`}
           onClick={() => toggleWish(p.slug, p.title)}
-          className="absolute right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-slate-900 shadow-sm"
+          className="absolute right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center bg-white/95 text-ink shadow-sm"
         >
-          <Heart className={`h-4 w-4 ${saved ? "fill-slate-900" : ""}`} aria-hidden />
+          <Heart className={`h-4 w-4 ${saved ? "fill-ink" : ""}`} aria-hidden />
         </button>
-        <button type="button" onClick={() => openQuickView(p.slug)} className="absolute inset-x-3 bottom-3 z-10 rounded-full bg-slate-950/90 py-2 text-sm font-medium text-white opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100">
+        <button type="button" onClick={() => openQuickView(p.slug)} className="absolute inset-x-3 bottom-3 z-10 bg-brand-800/95 py-2 text-sm font-medium text-white opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100">
           Quick view
         </button>
       </div>
       <div className="mt-3 flex flex-1 flex-col">
-        <div className="inline-flex items-center gap-1 text-xs text-muted">
-          <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-          {p.vendorName}
-        </div>
+        <div className="text-xs text-muted">{p.vendorName}</div>
         <h3 className="mt-0.5 line-clamp-2 text-sm font-medium leading-snug">
           <Link href={`/products/${p.slug}`} className="after:absolute after:inset-0">
             {p.title}

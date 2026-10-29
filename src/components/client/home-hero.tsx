@@ -2,11 +2,9 @@
 
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import clsx from "clsx";
 
 type Props = {
   brand: string;
-  tagline: string;
   headline: string;
   subheadline: string;
   backgroundImage: string;
@@ -16,71 +14,73 @@ type Props = {
   secondaryLabel?: string;
 };
 
-/** Inspired by 21st.dev Hero 12 — full-bleed photo, bottom-locked copy + pill CTA. */
+/** Full-bleed wellness hero — brand first, one line, one CTA group. */
 export function HomeHero({
   brand,
-  tagline,
   headline,
   subheadline,
   backgroundImage,
   primaryHref = "/products",
-  primaryLabel = "Start shopping",
-  secondaryHref = "/sell",
-  secondaryLabel = "Sell with us",
+  primaryLabel = "Shop the market",
+  secondaryHref = "/vendors",
+  secondaryLabel = "Meet the shops",
 }: Props) {
   const reduce = useReducedMotion();
 
   return (
-    <section className="relative isolate flex min-h-[78vh] w-full flex-col justify-end overflow-hidden">
-      <motion.img
-        src={backgroundImage}
-        alt=""
-        decoding="async"
-        className="absolute inset-0 h-full w-full object-cover"
-        initial={reduce ? false : { scale: 1.08, opacity: 0.7 }}
-        animate={reduce ? undefined : { scale: 1, opacity: 1 }}
-        transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-slate-950/15" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgba(255,255,255,0.14),transparent_42%)]" />
-
+    <section className="relative isolate min-h-[min(92svh,920px)] w-full overflow-hidden bg-[#163028]">
       <motion.div
-        className="relative z-10 flex w-full flex-col gap-8 px-4 pb-10 pt-28 sm:px-6 sm:pb-14 lg:flex-row lg:items-end lg:justify-between lg:px-8"
-        initial={reduce ? false : { opacity: 0, y: 18 }}
-        animate={reduce ? undefined : { opacity: 1, y: 0 }}
-        transition={{ duration: 0.55, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+        className="absolute inset-0"
+        initial={reduce ? false : { scale: 1.06 }}
+        animate={reduce ? undefined : { scale: 1 }}
+        transition={{ duration: 1.35, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className="min-w-0 max-w-2xl">
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <p className="text-3xl font-semibold tracking-tight text-white sm:text-5xl md:text-6xl" style={{ fontFamily: "var(--font-display)" }}>
-              {brand}
-            </p>
-            <span className="text-[0.7rem] font-semibold uppercase tracking-[0.22em] text-white/70 sm:text-xs">{tagline}</span>
-          </div>
-          <h1 className="mt-4 text-xl font-medium leading-snug text-white/95 sm:text-2xl md:text-3xl" style={{ fontFamily: "var(--font-display)" }}>
+        <img src={backgroundImage} alt="" decoding="async" className="h-full w-full object-cover object-[center_30%]" />
+      </motion.div>
+      <div className="absolute inset-0 bg-gradient-to-r from-[#0c1c17]/88 via-[#0c1c17]/45 to-[#0c1c17]/20" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0c1c17]/70 via-transparent to-[#0c1c17]/25" />
+
+      <div className="relative z-10 flex min-h-[min(92svh,920px)] flex-col justify-end px-4 pb-14 pt-28 sm:px-8 sm:pb-20 lg:px-12">
+        <motion.div
+          className="max-w-3xl"
+          initial={reduce ? false : { opacity: 0, y: 28 }}
+          animate={reduce ? undefined : { opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <p
+            className="text-[clamp(2.75rem,9vw,6.5rem)] font-semibold leading-[0.92] tracking-[-0.04em] text-white"
+            style={{ fontFamily: "var(--font-display)" }}
+          >
+            {brand}
+          </p>
+          <h1
+            className="mt-5 max-w-xl text-[clamp(1.35rem,3.2vw,2.15rem)] font-medium leading-snug tracking-tight text-[#d7ebe1]"
+            style={{ fontFamily: "var(--font-display)" }}
+          >
             {headline}
           </h1>
-          <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/75 sm:text-base">{subheadline}</p>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap gap-3">
-          <Link
-            href={primaryHref}
-            className={clsx(
-              "inline-flex h-12 items-center justify-center rounded-full bg-white px-7 text-sm font-semibold text-slate-900",
-              "shadow-lg shadow-black/20 transition hover:bg-amber-50",
-            )}
+          <p className="mt-4 max-w-md text-base leading-relaxed text-white/70 sm:text-lg">{subheadline}</p>
+          <motion.div
+            className="mt-8 flex flex-wrap gap-3"
+            initial={reduce ? false : { opacity: 0, y: 12 }}
+            animate={reduce ? undefined : { opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
           >
-            {primaryLabel}
-          </Link>
-          <Link
-            href={secondaryHref}
-            className="inline-flex h-12 items-center justify-center rounded-full border border-white/40 px-6 text-sm font-medium text-white backdrop-blur hover:bg-white/10"
-          >
-            {secondaryLabel}
-          </Link>
-        </div>
-      </motion.div>
+            <Link
+              href={primaryHref}
+              className="inline-flex h-12 items-center justify-center bg-[#b8e0cb] px-7 text-sm font-semibold tracking-wide text-[#0c1c17] transition hover:bg-white"
+            >
+              {primaryLabel}
+            </Link>
+            <Link
+              href={secondaryHref}
+              className="inline-flex h-12 items-center justify-center border border-white/35 bg-white/5 px-6 text-sm font-medium text-white backdrop-blur-sm transition hover:border-white/60 hover:bg-white/10"
+            >
+              {secondaryLabel}
+            </Link>
+          </motion.div>
+        </motion.div>
+      </div>
     </section>
   );
 }
