@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { AppError } from "@/lib/errors";
-import type { CreateCheckoutInput, NormalizedPaymentEvent, PaymentProvider, RefundResult } from "./types";
+import type { CreateCheckoutInput, NormalizedPaymentEvent, PaymentProvider } from "./types";
 
 /**
  * Stripe Checkout (single platform account). Vendors are paid out through the
@@ -18,7 +18,6 @@ export class StripePaymentProvider implements PaymentProvider {
 
   async createCheckout(input: CreateCheckoutInput) {
     const minExpiry = Math.floor(Date.now() / 1000) + 31 * 60;
-    if (input.expiresAt.getTime() < minExpiry * 1000) throw new AppError("CONFLICT", "Not enough reservation time remains. Please place a new order.");
     const session = await this.stripe.checkout.sessions.create(
       {
         mode: "payment",
@@ -32,7 +31,7 @@ export class StripePaymentProvider implements PaymentProvider {
         })),
         success_url: input.successUrl,
         cancel_url: input.cancelUrl,
-        expires_at: Math.floor(input.expiresAt.getTime() / 1000),
+        expires_at: Math.max(minExpiry, Math.floor(input.expiresAt.getTime() / 1000)),
       },
       { idempotencyKey: input.idempotencyKey },
     );
@@ -84,17 +83,9 @@ export class StripePaymentProvider implements PaymentProvider {
     return { ...base, type: "ignored", providerRef: null, providerPaymentRef: null, amountCents: null, currency: null };
   }
 
-  private normalizeRefund(refund: Stripe.Refund): RefundResult {
-    return { providerRef: refund.id, status: refund.status === "succeeded" ? "succeeded" : refund.status === "failed" || refund.status === "canceled" ? "failed" : "pending" };
-  }
-
-  async retrieveRefund(providerRef: string): Promise<RefundResult> {
-    return this.normalizeRefund(await this.stripe.refunds.retrieve(providerRef));
-  }
-
   async refund(input: { providerPaymentRef: string; amountCents: number; idempotencyKey: string }) {
     const refund = await this.stripe.refunds.create({ payment_intent: input.providerPaymentRef, amount: input.amountCents }, { idempotencyKey: input.idempotencyKey });
-    return this.normalizeRefund(refund);
+    if (refund.status === "failed" || refund.status === "canceled") throw new AppError("PAYMENT_ERROR", `Stripe refund ${refund.status}`);
+    return { providerRef: refund.id };
   }
 }
-

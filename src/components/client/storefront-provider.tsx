@@ -188,11 +188,11 @@ export function StorefrontProvider({
   const activeImg = gallery[Math.min(imgIdx, Math.max(0, gallery.length - 1))];
   const shipGap = freeShippingCents
     ? cart.groups
-        .map((g) => ({ name: g.vendorName, subtotalCents: g.subtotalCents, gap: Math.max(0, freeShippingCents - g.subtotalCents) }))
+        .map((g) => ({ name: g.vendorName, gap: Math.max(0, freeShippingCents - g.subtotalCents) }))
         .filter((g) => g.gap > 0)
         .sort((a, b) => a.gap - b.gap)[0]
     : undefined;
-  const progress = shipGap && freeShippingCents ? Math.min(100, Math.round(shipGap.subtotalCents / freeShippingCents * 100)) : 100;
+  const progress = freeShippingCents && cart.subtotalCents > 0 ? Math.min(100, Math.round((cart.subtotalCents / (freeShippingCents * Math.max(1, cart.groups.length))) * 100)) : 0;
 
   return (
     <Ctx.Provider value={value}>
@@ -344,4 +344,3 @@ export function StorefrontProvider({
 function formatUsd(cents: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 }
-

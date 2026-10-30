@@ -35,7 +35,7 @@ async function releaseOrderStock(tx: Tx, orderId: string, actorId: string | null
  * Cancels an unpaid order and returns its reserved stock. The conditional update makes
  * this safe against a payment webhook arriving at the same moment: exactly one wins.
  */
-export async function cancelPendingOrder(orderId: string, reason: string, actor: Pick<Actor, "userId" | "role"> | null, restoreCart = false): Promise<boolean> {
+export async function cancelPendingOrder(orderId: string, reason: string, actor: Pick<Actor, "userId" | "role"> | null): Promise<boolean> {
   const provider = (() => {
     try {
       return getPaymentProvider();
@@ -56,11 +56,6 @@ export async function cancelPendingOrder(orderId: string, reason: string, actor:
     await tx.payment.updateMany({ where: { orderId, status: "CREATED" }, data: { status: "EXPIRED" } });
     await releaseOrderStock(tx, orderId, actor?.userId ?? null);
     const order = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
-    if (restoreCart) {
-      const cart = await tx.cart.upsert({ where: { userId: order.customerId }, create: { userId: order.customerId }, update: {} });
-      const items = await tx.orderItem.findMany({ where: { orderId } });
-      await tx.cartItem.createMany({ data: items.map((i) => ({ cartId: cart.id, variantId: i.variantId, quantity: i.quantity })), skipDuplicates: true });
-    }
     await enqueue(tx, { userId: order.customerId, toEmail: order.email, template: "order.cancelled", data: { number: order.number, reason }, dedupeKey: `order.cancelled:${orderId}` });
     await audit(tx, actor, "order.cancel_unpaid", "Order", orderId, { reason });
     return true;
@@ -150,4 +145,3 @@ export async function getCustomerOrder(actor: Actor | null, orderNumber: string)
   if (!order || (order.customerId !== user.userId && user.role !== "ADMIN")) throw notFound("Order");
   return order;
 }
-

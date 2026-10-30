@@ -37,8 +37,6 @@ services:
         value: none
       - key: EMAIL_PROVIDER
         value: log
-      - key: RUN_MAINTENANCE_JOBS
-        value: "true"
       - key: STORAGE_DRIVER
         value: local
       - key: UPLOAD_DIR
@@ -48,4 +46,3 @@ services:
       # Prompted when the Blueprint is created; choose a strong password for the demo admin account.
       - key: SEED_ADMIN_PASSWORD
         sync: false
-

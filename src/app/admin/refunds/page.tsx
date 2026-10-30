@@ -44,19 +44,15 @@ export default async function AdminRefunds({ searchParams }: { searchParams: Pro
                     <div className="text-muted">{lines.join(", ")}</div>
                     <div className="mt-1">“{r.reason}”</div>
                     <div className="mt-1 text-xs text-muted">Items {fmt(r.itemsCents)} · shipping {fmt(r.shippingCents)} · tax {fmt(r.taxCents)} · commission reversed {fmt(r.commissionReversalCents)} · vendor debit {fmt(r.vendorDebitCents)} · restock {r.restock ? "yes" : "no"}</div>
-                    {r.failureReason && <div className="mt-1 text-xs text-danger-600">Refund status: {r.failureReason}</div>}
+                    {r.failureReason && <div className="mt-1 text-xs text-danger-600">Provider error: {r.failureReason}</div>}
                     {r.decisionNote && <div className="mt-1 text-xs text-muted">Decision note: {r.decisionNote}</div>}
                   </div>
-                  {r.status === "APPROVED" && <div className="space-y-2 text-sm">
-                    <p className="max-w-xs text-muted">Awaiting provider confirmation or recovery. Accounting updates only after success is confirmed.</p>
-                    <ActionButton url={`${url}/reconcile`} success="Refund status checked. Review the updated status below.">Check refund status</ActionButton>
-                  </div>}
                   {["REQUESTED", "FAILED"].includes(r.status) && (
                     <div className="flex flex-wrap gap-2">
                       <ActionButton url={url} body={{ decision: "approve", restock: r.restock }} variant="primary" success="Refund approved and sent to the payment provider" confirm={{ title: `Refund ${fmt(r.amountCents)}?`, message: `This sends a refund to the customer's original payment method${r.restock ? " and returns items to stock" : ""}. The vendor's balance is debited ${fmt(r.vendorDebitCents)}.`, confirmLabel: r.status === "FAILED" ? "Retry refund" : "Approve & refund" }}>
                         {r.status === "FAILED" ? "Retry" : "Approve"}
                       </ActionButton>
-                      {["REQUESTED", "FAILED"].includes(r.status) && <ActionButton url={url} body={{ decision: "reject" }} variant="danger" success="Refund request rejected" confirm={{ title: "Reject this request?", message: "The customer will see your note.", confirmLabel: "Reject", requireReason: true, reasonKey: "note", reasonLabel: "Note to the customer" }}>{r.status === "FAILED" ? "Close request" : "Reject"}</ActionButton>}
+                      {r.status === "REQUESTED" && <ActionButton url={url} body={{ decision: "reject" }} variant="danger" success="Refund request rejected" confirm={{ title: "Reject this request?", message: "The customer will see your note.", confirmLabel: "Reject", requireReason: true, reasonKey: "note", reasonLabel: "Note to the customer" }}>Reject</ActionButton>}
                     </div>
                   )}
                 </div>
@@ -68,4 +64,3 @@ export default async function AdminRefunds({ searchParams }: { searchParams: Pro
     </div>
   );
 }
-

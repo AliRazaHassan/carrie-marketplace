@@ -11,7 +11,7 @@ type Props = { cart: CartView; addresses: { id: string; label: string; isDefault
 
 export function CheckoutForm({ cart, addresses, defaultName, providerLabel, returnPolicy }: Props) {
   const { call, pending } = useApi();
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID() + "-" + Date.now().toString(36));
+  const [idempotencyKey] = useState(() => crypto.randomUUID() + "-" + Date.now().toString(36));
   const [addressId, setAddressId] = useState(addresses[0]?.id ?? "new");
   const [address, setAddress] = useState(emptyAddress(defaultName));
   const [saveAddress, setSaveAddress] = useState(addresses.length === 0);
@@ -28,9 +28,6 @@ export function CheckoutForm({ cart, addresses, defaultName, providerLabel, retu
     const res = await call<{ orderNumber: string; checkoutUrl: string }>("POST", "/api/checkout/session", body);
     if (!res.ok) {
       setErrors(Object.fromEntries(Object.entries(fieldErrors(res.error)).map(([k, v]) => [k.replace(/^address\./, ""), v])));
-      // Provider errors returned after cancellation have a restored cart. A fresh
-      // key starts a new reservation; network-unknown errors retain the old key.
-      if (res.error.code === "PAYMENT_ERROR") setIdempotencyKey(crypto.randomUUID() + "-" + Date.now().toString(36));
       setError(res.error.message);
       return;
     }
@@ -102,4 +99,3 @@ export function CheckoutForm({ cart, addresses, defaultName, providerLabel, retu
     </form>
   );
 }
-

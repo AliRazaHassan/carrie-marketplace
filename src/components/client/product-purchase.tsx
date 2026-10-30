@@ -9,21 +9,20 @@ import { buttonClass } from "@/components/ui";
 import { useApi } from "./use-api";
 import { useToast } from "./toast";
 import { plural } from "@/lib/text";
-import { useStorefront } from "./storefront-provider";
 
 type Variant = { id: string; name: string; sku: string; options: Record<string, string>; priceCents: number; salePriceCents: number | null; stock: number };
 type Img = { id: string; url: string; alt: string; variantId: string | null };
 type Props = {
   currency: string;
   lowStockThreshold: number;
-  product: { id: string; title: string; description: string; vendor: { name: string; slug: string }; images: Img[]; variants: Variant[]; rating: number | null; reviewCount: number; shippingInfo?: string; returnInfo?: string };
+  product: { id: string; title: string; description: string; vendor: { name: string; slug: string }; images: Img[]; variants: Variant[]; rating: number | null; reviewCount: number };
 };
 
 export function ProductPurchase({ product, currency, lowStockThreshold }: Props) {
   const router = useRouter();
   const { push } = useToast();
   const { call, pending } = useApi();
-  const { format: fmt, approximate, currency: displayCurrency } = useStorefront();
+  const fmt = (c: number) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(c / 100);
   const firstInStock = product.variants.find((v) => v.stock > 0) ?? product.variants[0];
   const [variantId, setVariantId] = useState(firstInStock?.id);
   const [qty, setQty] = useState(1);
@@ -54,7 +53,7 @@ export function ProductPurchase({ product, currency, lowStockThreshold }: Props)
     const res = await call("POST", "/api/cart/items", { variantId: variant.id, quantity: qty });
     if (!res.ok) return push("error", res.error.message);
     router.refresh();
-    if (buyNow) router.push("/checkout");
+    if (buyNow) router.push("/cart");
     else push("success", `Added ${qty} × ${product.title} to your cart`);
   }
 
@@ -90,8 +89,6 @@ export function ProductPurchase({ product, currency, lowStockThreshold }: Props)
           {price !== null && <span className="text-2xl font-semibold tabular-nums">{fmt(price)}</span>}
           {variant?.salePriceCents != null && <span className="text-muted line-through">{fmt(variant.priceCents)}</span>}
         </div>
-
-        {approximate && <p className="mt-1 text-xs text-muted">Approximate {displayCurrency}. Checkout charges {currency}.</p>}
 
         {product.variants.length > 1 && (
           <div className="mt-6 space-y-4">
@@ -131,12 +128,6 @@ export function ProductPurchase({ product, currency, lowStockThreshold }: Props)
           {variant && <span className="ml-2 text-xs text-muted">SKU {variant.sku}</span>}
         </div>
 
-        <dl className="mt-5 grid gap-3 border-y border-line py-4 text-sm">
-          {variant && Object.entries(variant.options).map(([key, value]) => <div key={key} className="flex justify-between gap-4"><dt className="capitalize text-muted">{key}</dt><dd className="font-medium">{value}</dd></div>)}
-          {product.shippingInfo && <div><dt className="font-medium">Delivery</dt><dd className="mt-1 text-xs leading-relaxed text-muted">{product.shippingInfo}</dd></div>}
-          {product.returnInfo && <div><dt className="font-medium">Returns</dt><dd className="mt-1 text-xs leading-relaxed text-muted">{product.returnInfo}</dd></div>}
-        </dl>
-
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <div className="flex h-12 items-center rounded-lg border border-line bg-white">
             <button type="button" aria-label="Decrease quantity" className="h-full px-3 disabled:opacity-40" disabled={qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))}><Minus className="h-4 w-4" aria-hidden /></button>
@@ -155,4 +146,3 @@ export function ProductPurchase({ product, currency, lowStockThreshold }: Props)
     </div>
   );
 }
-

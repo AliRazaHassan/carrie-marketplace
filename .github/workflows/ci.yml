@@ -4,10 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:
-
-permissions:
-  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -65,10 +61,8 @@ jobs:
       - run: npx prisma generate
       - run: npm run typecheck
       - run: npm run lint
-      - name: Unit tests
-        run: npm run test:unit
-      - name: PostgreSQL integration tests
-        run: npm run test:integration
+      - name: Unit and integration tests
+        run: npm test
       - run: npm run build
 
       - run: npx playwright install --with-deps chromium
@@ -83,4 +77,3 @@ jobs:
             playwright-report
             test-results
           retention-days: 14
-
