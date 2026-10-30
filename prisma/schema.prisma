@@ -47,6 +47,8 @@ model User {
   supportTickets SupportTicket[]
   ticketMessages SupportMessage[]
   aiConversations AiConversation[]
+  shopConversations ShopConversation[] @relation("ShopBuyer")
+  shopMessages      ShopMessage[]      @relation("ShopMessageAuthor")
   auditLogs      AuditLog[]       @relation("AuditActor")
 
   @@index([role])
@@ -129,6 +131,7 @@ model Vendor {
   payouts         Payout[]
   supportTickets  SupportTicket[]
   leads           VendorLead[]
+  shopConversations ShopConversation[]
 
   @@index([status])
 }
@@ -214,6 +217,7 @@ model Product {
   variants   ProductVariant[]
   orderItems OrderItem[]
   reviews    Review[]
+  shopConversations ShopConversation[]
 
   @@index([vendorId, status])
   @@index([categoryId, status])
@@ -917,6 +921,45 @@ model BlogPost {
   updatedAt   DateTime  @updatedAt
 
   @@index([published, publishedAt])
+}
+
+// ───────────────────────────── Shop chat (buyer ↔ vendor) ─────────────────────────────
+
+model ShopConversation {
+  id               String   @id @default(cuid())
+  buyerId          String
+  buyer            User     @relation("ShopBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  vendorId         String
+  vendor           Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  productId        String?
+  product          Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  subject          String   @default("Shop inquiry")
+  lastMessageAt    DateTime @default(now())
+  lastMessageText  String   @default("")
+  buyerUnreadCount Int      @default(0)
+  vendorUnreadCount Int     @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  messages ShopMessage[]
+
+  @@unique([buyerId, vendorId])
+  @@index([buyerId, lastMessageAt])
+  @@index([vendorId, lastMessageAt])
+}
+
+model ShopMessage {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   ShopConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  authorId       String
+  author         User             @relation("ShopMessageAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  /** BUYER | VENDOR */
+  authorSide     String
+  body           String
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId, createdAt])
 }
 
 model RateLimitBucket {

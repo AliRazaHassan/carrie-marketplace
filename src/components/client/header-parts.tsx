@@ -125,6 +125,7 @@ export function AccountMenu({ actor }: { actor: MenuActor }) {
     ...(actor.role === "VENDOR" ? [{ href: "/vendor", label: "Vendor dashboard" }] : []),
     { href: "/account", label: "My account" },
     { href: "/account/orders", label: "Orders" },
+    { href: "/messages", label: "Messages" },
     { href: "/account/support", label: "Support" },
   ];
 
