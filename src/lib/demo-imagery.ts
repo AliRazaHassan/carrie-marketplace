@@ -5,6 +5,11 @@
 export function photoFor(label: string): string {
   const l = label.toLowerCase();
 
+  // Journal / editorial photos (before product SVG matches)
+  if (/yoga mat that lasts|choose a yoga/.test(l)) return "/demo/yoga-mat.jpg";
+  if (/protein without|plant protein without/.test(l)) return "/demo/protein.jpg";
+  if (/desk-day|recovery kit that fits/.test(l)) return "/demo/foam-roller.jpg";
+
   // Products (specific first)
   if (/yoga mat|cork mat/.test(l)) return "/demo/yoga-mat.jpg";
   if (/resistance band|bands/.test(l)) return "/demo/bands.jpg";

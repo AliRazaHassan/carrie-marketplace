@@ -113,7 +113,13 @@ async function restorePlaceholders() {
   console.log("Database already populated; demo seed skipped and placeholder images restored.");
 }
 
-/** Demo homepage CMS rows when tables are empty (safe on every deploy). */
+const DEMO_BLOG_COVERS: Record<string, string> = {
+  "how-to-choose-a-yoga-mat": "/demo/yoga-mat.jpg",
+  "protein-without-the-hype": "/demo/protein.jpg",
+  "desk-day-recovery-kit": "/demo/foam-roller.jpg",
+};
+
+/** Demo homepage CMS rows when tables are empty (safe on every deploy). Also refreshes demo blog cover photos. */
 async function ensureCmsContent() {
   if ((await db.promoBlock.count()) === 0) {
     await db.promoBlock.createMany({
@@ -141,7 +147,7 @@ async function ensureCmsContent() {
           title: "How to choose a yoga mat that lasts",
           excerpt: "Thickness, grip and materials matter more than color. A short guide for studio and home practice.",
           body: "A good yoga mat should stay put through sun salutations and wipe clean after hot classes.\n\nStart with thickness: 4–5mm for joint comfort, thinner if you travel often. Look for natural rubber or quality TPE with a closed-cell surface so sweat does not soak in.\n\nOn Abundance Exchange you will find mats from independent makers — compare grip notes and care instructions on each listing before you buy.",
-          coverUrl: placeholder("yoga mat studio"),
+          coverUrl: DEMO_BLOG_COVERS["how-to-choose-a-yoga-mat"],
           authorName: "Abundance Exchange",
           published: true,
           publishedAt: new Date(blogNow.getTime() - 3 * 86_400_000),
@@ -152,7 +158,7 @@ async function ensureCmsContent() {
           title: "Plant protein without the hype",
           excerpt: "What to check on a label when you shop clean nutrition from indie brands.",
           body: "Skip the mega-influencer tubs. Look for clear serving size, third-party testing when claimed, and ingredients you can pronounce.\n\nPea and rice blends often hit a complete amino profile. Check sweetener type if you train fasted — some brands use stevia, others cane sugar.\n\nBrowse our Supplements & Nutrition shops and use the shopping chat if you want options under a price cap.",
-          coverUrl: placeholder("plant protein shake"),
+          coverUrl: DEMO_BLOG_COVERS["protein-without-the-hype"],
           authorName: "Abundance Exchange",
           published: true,
           publishedAt: new Date(blogNow.getTime() - 7 * 86_400_000),
@@ -163,7 +169,7 @@ async function ensureCmsContent() {
           title: "A desk-day recovery kit that fits in a drawer",
           excerpt: "Three compact tools for tight hips and shoulders after long screen days.",
           body: "You do not need a full gym corner. A compact foam roller, a lacrosse ball and a simple stretch strap cover most desk-day tightness.\n\nRoll calves and upper back for two minutes each, then open the chest with doorway stretches. Consistency beats intensity.\n\nShop Recovery on Abundance Exchange for tools from makers who design for home use — not warehouse-sized machines.",
-          coverUrl: placeholder("foam roller recovery"),
+          coverUrl: DEMO_BLOG_COVERS["desk-day-recovery-kit"],
           authorName: "Abundance Exchange",
           published: true,
           publishedAt: new Date(blogNow.getTime() - 14 * 86_400_000),
@@ -171,6 +177,17 @@ async function ensureCmsContent() {
         },
       ],
     });
+  } else {
+    // Refresh seed demo covers to real JPG photos (skip custom /uploads covers).
+    for (const [slug, coverUrl] of Object.entries(DEMO_BLOG_COVERS)) {
+      await db.blogPost.updateMany({
+        where: {
+          slug,
+          OR: [{ coverUrl: null }, { coverUrl: { startsWith: "/demo/" } }, { coverUrl: { startsWith: "/demo/products/" } }],
+        },
+        data: { coverUrl },
+      });
+    }
   }
 }
 

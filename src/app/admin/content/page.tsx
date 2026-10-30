@@ -31,7 +31,7 @@ const blogFields: FormField[] = [
   { name: "slug", label: "Slug (optional)", nullable: true, hint: "Leave blank to auto-generate" },
   { name: "excerpt", label: "Excerpt", kind: "textarea", required: true, wide: true },
   { name: "body", label: "Body", kind: "textarea", required: true, wide: true, hint: "Separate paragraphs with a blank line" },
-  { name: "coverUrl", label: "Cover image URL", nullable: true, hint: "e.g. /demo/yoga.jpg" },
+  { name: "coverUrl", label: "Cover photo", kind: "image", nullable: true, wide: true },
   { name: "authorName", label: "Author" },
   { name: "sortOrder", label: "Order", kind: "int" },
   { name: "published", label: "Published (show on site)", kind: "checkbox" },

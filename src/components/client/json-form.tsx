@@ -5,6 +5,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import { buttonClass, Field, Notice } from "@/components/ui";
 import { fieldErrors, useApi } from "./use-api";
+import { ImageUpload } from "./image-upload";
 import { useToast } from "./toast";
 
 /**
@@ -14,7 +15,7 @@ import { useToast } from "./toast";
 export type FormField = {
   name: string;
   label: string;
-  kind?: "text" | "email" | "url" | "textarea" | "money" | "percent" | "int" | "select" | "checkbox" | "list" | "date" | "password";
+  kind?: "text" | "email" | "url" | "textarea" | "money" | "percent" | "int" | "select" | "checkbox" | "list" | "date" | "password" | "image";
   options?: { value: string; label: string }[];
   required?: boolean;
   hint?: string;
@@ -127,6 +128,30 @@ export function JsonForm({ method = "POST", url, fields, initial = {}, extra, su
                 <input type="checkbox" className="h-4 w-4 accent-brand-700" checked={!!values[f.name]} onChange={(e) => set(e.target.checked)} />
                 {f.label}
               </label>
+            );
+          }
+          if (f.kind === "image") {
+            return (
+              <div key={f.name} className={clsx("md:col-span-2")}>
+                <Field label={f.label} htmlFor={id} error={errors[f.name]} hint={f.hint ?? "Upload a JPEG/PNG/WebP (max 5 MB), or paste a /demo or https URL."} required={f.required}>
+                  <div className="flex flex-wrap items-start gap-3">
+                    {val ? (
+                      <img src={val} alt="" className="h-24 w-36 rounded-xl border border-line object-cover bg-sand" />
+                    ) : (
+                      <div className="flex h-24 w-36 items-center justify-center rounded-xl border border-dashed border-line bg-sand text-xs text-muted">No photo</div>
+                    )}
+                    <div className="min-w-48 flex-1 space-y-2">
+                      <ImageUpload label="Upload photo" onUploaded={(url) => set(url)} />
+                      <input {...common} type="url" value={val} onChange={(e) => set(e.target.value)} placeholder={f.placeholder ?? "/demo/yoga.jpg or https://…"} />
+                      {val && (
+                        <button type="button" className="text-xs font-medium text-danger-600 hover:underline" onClick={() => set("")}>
+                          Remove photo
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </Field>
+              </div>
             );
           }
           return (
