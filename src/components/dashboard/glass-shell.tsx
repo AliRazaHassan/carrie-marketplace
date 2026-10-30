@@ -182,36 +182,6 @@ export function GlassShell({
         </div>
       </div>
 
-      <footer className="relative mt-auto border-t border-white/10 bg-black/25 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-3 py-5 text-xs text-white/55 sm:flex-row sm:items-center sm:justify-between sm:px-5 lg:px-6">
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            <Link href="/" className="hover:text-white">
-              Storefront
-            </Link>
-            <Link href="/products" className="hover:text-white">
-              Products
-            </Link>
-            <Link href="/vendors" className="hover:text-white">
-              Shops
-            </Link>
-            <Link href="/support" className="hover:text-white">
-              Support
-            </Link>
-            <Link href="/policies/privacy" className="hover:text-white">
-              Privacy
-            </Link>
-            <Link href="/policies/terms" className="hover:text-white">
-              Terms
-            </Link>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <span>© {new Date().getFullYear()} Abundance Exchange</span>
-            <button type="button" onClick={() => void logout()} disabled={pending} className="font-medium text-rose-300 hover:text-rose-200 disabled:opacity-60">
-              Sign out
-            </button>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }
