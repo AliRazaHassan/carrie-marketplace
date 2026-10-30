@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { HomeHero } from "@/components/client/home-hero";
 import { VendorSpotlight } from "@/components/client/vendor-spotlight";
-import { RevealSection } from "@/components/client/reveal-section";
-import { LottieMark } from "@/components/client/lottie-mark";
 import { db } from "@/lib/db";
 import { searchProducts } from "@/features/catalog/service";
 import { getPageSettings } from "@/lib/page-data";
@@ -10,6 +8,41 @@ import { photoFor } from "@/lib/demo-imagery";
 import { formatMoney } from "@/lib/money";
 import { ProductGrid } from "@/components/product-card";
 import { ButtonLink, EmptyState } from "@/components/ui";
+
+function Section({
+  title,
+  description,
+  href,
+  linkLabel = "See all",
+  tone,
+  children,
+}: {
+  title: string;
+  description?: string;
+  href?: string;
+  linkLabel?: string;
+  tone?: "band" | "sand";
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={tone === "band" ? "border-y border-line bg-white/60" : tone === "sand" ? "bg-sand/40" : undefined}>
+      <div className="container-page py-12 sm:py-14">
+        <div className="mb-6 flex items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h2>
+            {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+          </div>
+          {href && (
+            <Link href={href} className="shrink-0 text-sm font-semibold text-brand-700 hover:underline">
+              {linkLabel}
+            </Link>
+          )}
+        </div>
+        {children}
+      </div>
+    </section>
+  );
+}
 
 export default async function HomePage() {
   const settings = await getPageSettings();
@@ -84,15 +117,6 @@ export default async function HomePage() {
     products: v.products.map((p) => ({ id: p.id, slug: p.slug, title: p.title, imageUrl: p.images[0]?.url ?? null })),
   }));
 
-  const categoryLottie: Record<string, string> = {
-    "fitness-equipment": "/lottie/fitness.json",
-    activewear: "/lottie/fitness.json",
-    "supplements-nutrition": "/lottie/nutrition.json",
-    "yoga-mindfulness": "/lottie/yoga.json",
-    "recovery-self-care": "/lottie/recovery.json",
-    "wellness-essentials": "/lottie/sparkle.json",
-  };
-
   return (
     <>
       <HomeHero
@@ -115,136 +139,73 @@ export default async function HomePage() {
       )}
 
       {categories.length > 0 && (
-        <RevealSection
-          title="Shop by focus"
-          description="Fitness, nutrition, yoga and recovery."
-          href="/products"
-          linkLabel="All products"
-          lottie="/lottie/shopping.json"
-        >
+        <Section title="Shop by focus" description="Fitness, nutrition, yoga and recovery." href="/products" linkLabel="All products">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {categories.map((c) => {
               const image = c.imageUrl || photoFor(c.name);
               return (
                 <Link key={c.id} href={`/products?category=${c.slug}`} className="group block">
-                  <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-sand">
+                  <div className="aspect-[3/4] overflow-hidden rounded-2xl bg-sand">
                     <img src={image} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" />
-                    {categoryLottie[c.slug] && (
-                      <div className="pointer-events-none absolute bottom-2 right-2 h-10 w-10 rounded-full bg-white/85 p-1 shadow-sm backdrop-blur-sm sm:h-12 sm:w-12">
-                        <LottieMark src={categoryLottie[c.slug]} className="h-full w-full" />
-                      </div>
-                    )}
                   </div>
                   <div className="mt-2 text-sm font-semibold tracking-tight group-hover:text-brand-700">{c.name}</div>
                 </Link>
               );
             })}
           </div>
-        </RevealSection>
+        </Section>
       )}
 
       {featured.items.length > 0 && (
-        <RevealSection
-          title="Featured products"
-          description="Editor picks from independent makers on Abundance Exchange."
-          href="/products"
-          linkLabel="Browse all"
-          lottie="/lottie/sparkle.json"
-          tone="band"
-        >
+        <Section title="Featured products" description="Editor picks from independent makers." href="/products" linkLabel="Browse all" tone="band">
           <ProductGrid items={featured.items} />
-        </RevealSection>
+        </Section>
       )}
 
       {newest.items.length > 0 && (
-        <RevealSection
-          title="New arrivals"
-          description="Fresh listings just published by our shops."
-          href="/products?sort=newest"
-          linkLabel="See newest"
-          lottie="/lottie/shopping.json"
-        >
+        <Section title="New arrivals" description="Fresh listings just published by our shops." href="/products?sort=newest" linkLabel="See newest">
           <ProductGrid items={newest.items} />
-        </RevealSection>
+        </Section>
       )}
 
       {fitness.items.length > 0 && (
-        <RevealSection
-          title="Train harder"
-          description="Equipment from makers who obsess over every rep."
-          href="/products?category=fitness-equipment"
-          linkLabel="Shop fitness"
-          lottie="/lottie/fitness.json"
-          tone="sand"
-        >
+        <Section title="Train harder" description="Equipment from makers who obsess over every rep." href="/products?category=fitness-equipment" linkLabel="Shop fitness" tone="sand">
           <ProductGrid items={fitness.items} />
-        </RevealSection>
+        </Section>
       )}
 
       {yoga.items.length > 0 && (
-        <RevealSection
-          title="Yoga & stillness"
-          description="Mats, cushions and tools for practice at home or studio."
-          href="/products?category=yoga-mindfulness"
-          linkLabel="Shop yoga"
-          lottie="/lottie/yoga.json"
-        >
+        <Section title="Yoga & stillness" description="Mats, cushions and tools for practice at home or studio." href="/products?category=yoga-mindfulness" linkLabel="Shop yoga">
           <ProductGrid items={yoga.items} />
-        </RevealSection>
+        </Section>
       )}
 
       {nutrition.items.length > 0 && (
-        <RevealSection
-          title="Fuel clean"
-          description="Plant protein, greens and daily supplements without the hype."
-          href="/products?category=supplements-nutrition"
-          linkLabel="Shop nutrition"
-          lottie="/lottie/nutrition.json"
-          tone="band"
-        >
+        <Section title="Fuel clean" description="Plant protein, greens and daily supplements without the hype." href="/products?category=supplements-nutrition" linkLabel="Shop nutrition" tone="band">
           <ProductGrid items={nutrition.items} />
-        </RevealSection>
+        </Section>
       )}
 
       {recovery.items.length > 0 && (
-        <RevealSection
-          title="Recover well"
-          description="Foam rollers, massage tools and rest-day essentials."
-          href="/products?category=recovery-self-care"
-          linkLabel="Shop recovery"
-          lottie="/lottie/recovery.json"
-        >
+        <Section title="Recover well" description="Foam rollers, massage tools and rest-day essentials." href="/products?category=recovery-self-care" linkLabel="Shop recovery">
           <ProductGrid items={recovery.items} />
-        </RevealSection>
+        </Section>
       )}
 
       {under50.items.length > 0 && (
-        <RevealSection
-          title="Under $50"
-          description="Smart picks that keep the cart light."
-          href="/products?max=50"
-          linkLabel="See more deals"
-          lottie="/lottie/sparkle.json"
-          tone="sand"
-        >
+        <Section title="Under $50" description="Smart picks that keep the cart light." href="/products?max=50" linkLabel="See more deals" tone="sand">
           <ProductGrid items={under50.items} />
-        </RevealSection>
+        </Section>
       )}
 
       {topRated.items.length > 0 && (
-        <RevealSection
-          title="Top rated"
-          description="Highest-reviewed products from real shoppers."
-          href="/products?sort=rating"
-          linkLabel="Browse by rating"
-          lottie="/lottie/sparkle.json"
-        >
+        <Section title="Top rated" description="Highest-reviewed products from real shoppers." href="/products?sort=rating" linkLabel="Browse by rating">
           <ProductGrid items={topRated.items} />
-        </RevealSection>
+        </Section>
       )}
 
       {promos.length > 0 && (
-        <RevealSection title="This season" description="Campaigns and collections worth a look." lottie="/lottie/shopping.json">
+        <Section title="This season" description="Campaigns and collections worth a look.">
           <div className={`grid gap-4 ${promos.length === 1 ? "" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
             {promos.map((p) => (
               <div key={p.id} className="relative overflow-hidden rounded-2xl border border-line bg-sand/40 p-6 sm:p-8">
@@ -261,18 +222,13 @@ export default async function HomePage() {
               </div>
             ))}
           </div>
-        </RevealSection>
+        </Section>
       )}
 
       <VendorSpotlight vendors={spotlight} />
 
       {testimonials.length > 0 && (
-        <RevealSection
-          title="What shoppers say"
-          description="Real feedback from buyers who train and recover with gear from our makers."
-          lottie="/lottie/sparkle.json"
-          tone="band"
-        >
+        <Section title="What shoppers say" description="Feedback from buyers who train and recover with gear from our makers." tone="band">
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {testimonials.map((t) => (
               <blockquote key={t.id} className="flex flex-col">
@@ -285,9 +241,7 @@ export default async function HomePage() {
                   {t.avatarUrl ? (
                     <img src={t.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
                   ) : (
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800">
-                      {t.authorName.slice(0, 1)}
-                    </div>
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800">{t.authorName.slice(0, 1)}</div>
                   )}
                   <div>
                     <div className="text-sm font-semibold">{t.authorName}</div>
@@ -297,11 +251,11 @@ export default async function HomePage() {
               </blockquote>
             ))}
           </div>
-        </RevealSection>
+        </Section>
       )}
 
       {posts.length > 0 && (
-        <RevealSection title="From the journal" description="Guides on training, recovery and shopping well." href="/blog" linkLabel="All posts" lottie="/lottie/yoga.json">
+        <Section title="From the journal" description="Guides on training, recovery and shopping well." href="/blog" linkLabel="All posts">
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {posts.map((post) => {
               const cover = post.coverUrl || photoFor(post.title);
@@ -320,36 +274,42 @@ export default async function HomePage() {
               );
             })}
           </div>
-        </RevealSection>
+        </Section>
       )}
 
-      <RevealSection title="Need a product recommendation?" description="Chat with the shopping assistant — it only suggests live listings from this marketplace." lottie="/lottie/chat.json">
+      <section className="container-page py-10">
         <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-line bg-sand/50 px-6 py-8 sm:flex-row sm:items-center sm:px-8">
-          <p className="max-w-xl text-sm text-muted">Ask about yoga mats, protein, recovery tools, or your order — answers use this marketplace&apos;s catalog.</p>
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight">Need a product recommendation?</h2>
+            <p className="mt-1 text-sm text-muted">Ask the shopping assistant — it only suggests live listings from this marketplace.</p>
+          </div>
           <ButtonLink href="/chat" size="lg">
             Open shopping chat
           </ButtonLink>
         </div>
-      </RevealSection>
+      </section>
 
-      <RevealSection title="Sell on Abundance Exchange" description="Reach buyers looking for fitness and wellness products." lottie="/lottie/fitness.json">
+      <section className="container-page pb-16">
         <div className="relative overflow-hidden rounded-[1.75rem]">
           <img src={photoFor("fitness equipment")} alt="" className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-0 bg-slate-950/75" />
           <div className="relative flex flex-col items-start gap-4 p-8 text-white sm:flex-row sm:items-center sm:justify-between sm:p-12">
-            <p className="max-w-xl text-white/75">
-              Review{" "}
-              <Link href="/policies/vendor-terms" className="underline underline-offset-2">
-                vendor terms
-              </Link>{" "}
-              before you apply.
-            </p>
+            <div>
+              <h2 className="text-2xl font-semibold sm:text-3xl">Sell on Abundance Exchange</h2>
+              <p className="mt-2 max-w-xl text-white/75">
+                Reach buyers looking for fitness and wellness products. Review{" "}
+                <Link href="/policies/vendor-terms" className="underline underline-offset-2">
+                  vendor terms
+                </Link>{" "}
+                before you apply.
+              </p>
+            </div>
             <ButtonLink href="/sell" size="lg" className="!bg-white !text-slate-900 hover:!bg-amber-50">
               Apply to sell
             </ButtonLink>
           </div>
         </div>
-      </RevealSection>
+      </section>
     </>
   );
 }
