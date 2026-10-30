@@ -22,12 +22,20 @@ const schema = z
     RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().default("Marketplace <no-reply@example.com>"),
 
-    STORAGE_DRIVER: z.enum(["local"]).default("local"),
+    STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+    S3_BUCKET: z.string().optional(),
+    S3_REGION: z.string().default("us-east-1"),
+    S3_ENDPOINT: z.string().url().optional(),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    S3_FORCE_PATH_STYLE: z.enum(["true", "false"]).default("false"),
     UPLOAD_DIR: z.string().default(".data/uploads"),
 
     CRON_SECRET: z.string().min(16).optional(),
   })
   .superRefine((v, ctx) => {
+    if (v.STORAGE_DRIVER === "s3" && !v.S3_BUCKET) ctx.addIssue({ code: "custom", path: ["S3_BUCKET"], message: "required when STORAGE_DRIVER=s3" });
+    if (!!v.S3_ACCESS_KEY_ID !== !!v.S3_SECRET_ACCESS_KEY) ctx.addIssue({ code: "custom", path: ["S3_ACCESS_KEY_ID"], message: "provide both S3 credentials or use the host IAM role" });
     if (v.PAYMENT_PROVIDER === "stripe") {
       if (!v.STRIPE_SECRET_KEY) ctx.addIssue({ code: "custom", path: ["STRIPE_SECRET_KEY"], message: "required when PAYMENT_PROVIDER=stripe" });
       if (!v.STRIPE_WEBHOOK_SECRET) ctx.addIssue({ code: "custom", path: ["STRIPE_WEBHOOK_SECRET"], message: "required when PAYMENT_PROVIDER=stripe" });
@@ -69,3 +77,4 @@ export function appUrl(): string {
 export function resetEnvCache() {
   cached = null;
 }
+

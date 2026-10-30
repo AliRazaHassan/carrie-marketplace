@@ -73,7 +73,14 @@ export class SandboxPaymentProvider implements PaymentProvider {
     };
   }
 
-  async refund() {
-    return { providerRef: `sbx_re_${randomToken(10)}` };
+  async refund(input: { idempotencyKey: string }) {
+    // Stable across process restarts, matching the real provider's idempotency contract.
+    const ref = createHmac("sha256", secret()).update(input.idempotencyKey).digest("hex").slice(0, 24);
+    return { providerRef: `sbx_re_${ref}`, status: "succeeded" as const };
+  }
+
+  async retrieveRefund(providerRef: string) {
+    return { providerRef, status: "succeeded" as const };
   }
 }
+

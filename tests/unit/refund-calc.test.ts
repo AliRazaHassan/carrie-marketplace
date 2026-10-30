@@ -42,6 +42,10 @@ describe("refund computation", () => {
     expect(commission).toBe(it.commissionCents);
   });
 
+  it("rejects duplicate selections that could refund the same unit twice", () => {
+    expect(() => computeRefund({ ...base, items: [item("a", 1, 1000, 1000)], selections: [{ orderItemId: "a", quantity: 1 }, { orderItemId: "a", quantity: 1 }], vendorSubtotalCents: 1000, vendorTaxCents: 0 })).toThrow(/only once/);
+  });
+
   it("rejects over-refunds and foreign items", () => {
     const items = [item("a", 1, 1000, 1000, 1)];
     expect(() => computeRefund({ ...base, items, selections: [{ orderItemId: "a", quantity: 1 }], vendorSubtotalCents: 1000, vendorTaxCents: 0 })).toThrow(/exceeds/);
@@ -49,3 +53,4 @@ describe("refund computation", () => {
     expect(() => computeRefund({ ...base, items, selections: [], vendorSubtotalCents: 1000, vendorTaxCents: 0 })).toThrow();
   });
 });
+

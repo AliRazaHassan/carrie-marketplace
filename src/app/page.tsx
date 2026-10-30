@@ -5,7 +5,6 @@ import { db } from "@/lib/db";
 import { searchProducts } from "@/features/catalog/service";
 import { getPageSettings } from "@/lib/page-data";
 import { photoFor } from "@/lib/demo-imagery";
-import { formatMoney } from "@/lib/money";
 import { ProductGrid } from "@/components/product-card";
 import { ButtonLink, EmptyState } from "@/components/ui";
 
@@ -53,7 +52,7 @@ export default async function HomePage() {
     title: p.title,
     imageUrl: p.imageUrl || photoFor(p.title),
     vendorName: p.vendorName,
-    priceLabel: formatMoney(p.minPriceCents, settings.currency),
+    priceCents: p.minPriceCents,
   }));
   const spotlight = vendors.map((v) => ({
     id: v.id,
@@ -159,3 +158,4 @@ export default async function HomePage() {
     </>
   );
 }
+

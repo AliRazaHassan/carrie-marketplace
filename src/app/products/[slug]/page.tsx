@@ -38,6 +38,8 @@ export default async function ProductPage({ params }: { params: Params }) {
           variants: product.variants.map((v) => ({ id: v.id, name: v.name, sku: v.sku, options: v.options as Record<string, string>, priceCents: v.priceCents, salePriceCents: v.salePriceCents, stock: v.stock })),
           rating,
           reviewCount: product.reviews.length,
+          shippingInfo: product.shippingInfo ?? settings.shippingPolicy,
+          returnInfo: product.returnInfo ?? settings.returnPolicy,
         }}
         lowStockThreshold={settings.lowStockThreshold}
       />
@@ -104,3 +106,4 @@ export default async function ProductPage({ params }: { params: Params }) {
     </div>
   );
 }
+
