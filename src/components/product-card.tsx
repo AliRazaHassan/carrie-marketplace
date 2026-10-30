@@ -23,11 +23,14 @@ export function ProductCard({ p }: { p: Card }) {
             src={p.imageUrl}
             alt={p.imageAlt}
             loading="lazy"
+            decoding="async"
+            width={600}
+            height={600}
             className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
             onError={(e) => {
               const el = e.currentTarget;
               el.onerror = null;
-              el.src = `https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=800&q=80`;
+              el.src = `/product-image-unavailable.svg`;
             }}
           />
         ) : (
@@ -95,3 +98,4 @@ export function ProductGrid({ items, layout = "grid" }: { items: Card[]; layout?
     </div>
   );
 }
+

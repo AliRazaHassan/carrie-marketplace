@@ -25,6 +25,8 @@ export type NormalizedPaymentEvent = {
   raw: unknown;
 };
 
+export type RefundResult = { providerRef: string; status: "succeeded" | "pending" | "failed" };
+
 export interface PaymentProvider {
   readonly name: "sandbox" | "stripe";
   /** True when this provider can move real money (live keys). */
@@ -34,5 +36,7 @@ export interface PaymentProvider {
   cancelCheckout(providerRef: string): Promise<void>;
   /** Verifies the webhook signature and normalizes the event. Throws on invalid signatures. */
   parseWebhook(rawBody: string, headers: Headers): Promise<NormalizedPaymentEvent>;
-  refund(input: { providerPaymentRef: string; amountCents: number; idempotencyKey: string; reason?: string }): Promise<{ providerRef: string }>;
+  refund(input: { providerPaymentRef: string; amountCents: number; idempotencyKey: string; reason?: string }): Promise<RefundResult>;
+  retrieveRefund(providerRef: string): Promise<RefundResult>;
 }
+

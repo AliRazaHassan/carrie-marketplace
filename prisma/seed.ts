@@ -83,32 +83,25 @@ async function guard(): Promise<boolean> {
   return true;
 }
 
-/** Points demo listings at stock photography (also used after ephemeral-disk deploys). */
+/** Refreshes fictional seed imagery without replacing real uploads or brand settings. */
 async function restorePlaceholders() {
-  const products = await db.product.findMany({ select: { id: true, title: true, images: { select: { id: true, url: true } } } });
+  const products = await db.product.findMany({ where: { vendor: { owner: { email: { endsWith: ".example.com" } } } }, select: { id: true, title: true, images: { select: { id: true, url: true } } } });
   for (const p of products) {
     const url = photoFor(p.title);
     if (p.images.length === 0) {
       await db.productImage.create({ data: { productId: p.id, url, alt: p.title, sortOrder: 0 } });
       continue;
     }
-    for (const image of p.images) await db.productImage.update({ where: { id: image.id }, data: { url, alt: p.title } });
+    for (const image of p.images) {
+      if (image.url.startsWith("/demo/") || image.url.startsWith("/uploads/seed/")) await db.productImage.update({ where: { id: image.id }, data: { url, alt: p.title } });
+    }
   }
-  const vendors = await db.vendor.findMany({ select: { id: true, name: true } });
+  const vendors = await db.vendor.findMany({ where: { owner: { email: { endsWith: ".example.com" } } }, select: { id: true, name: true, logoUrl: true, bannerUrl: true } });
   for (const v of vendors) {
-    await db.vendor.update({ where: { id: v.id }, data: { logoUrl: photoFor(`${v.name} logo`), bannerUrl: photoFor(`${v.name} shop banner`) } });
+    await db.vendor.update({ where: { id: v.id }, data: { logoUrl: !v.logoUrl || v.logoUrl.startsWith("/demo/") || v.logoUrl.startsWith("/uploads/seed/") ? photoFor(`${v.name} logo`) : v.logoUrl, bannerUrl: !v.bannerUrl || v.bannerUrl.startsWith("/demo/") || v.bannerUrl.startsWith("/uploads/seed/") ? photoFor(`${v.name} shop banner`) : v.bannerUrl } });
   }
-  const categories = await db.category.findMany({ where: { parentId: null }, select: { id: true, name: true } });
+  const categories = await db.category.findMany({ where: { parentId: null, OR: [{ imageUrl: null }, { imageUrl: { startsWith: "/demo/" } }, { imageUrl: { startsWith: "/uploads/seed/" } }] }, select: { id: true, name: true } });
   for (const c of categories) await db.category.update({ where: { id: c.id }, data: { imageUrl: photoFor(c.name) } });
-  await db.marketplaceSettings.updateMany({
-    where: { id: 1 },
-    data: {
-      marketplaceName: "Abundance Exchange",
-      tagline: "Health, wellness & fitness from independent makers.",
-      heroHeadline: "Fitness, nutrition and recovery — shop real products",
-      heroSubheadline: "Browse gear, supplements, yoga and self-care from reviewed independent shops. One cart, one checkout.",
-    },
-  });
   console.log("Database already populated; demo seed skipped and placeholder images restored.");
 }
 
@@ -369,3 +362,4 @@ main()
     process.exitCode = 1;
   })
   .finally(() => db.$disconnect());
+

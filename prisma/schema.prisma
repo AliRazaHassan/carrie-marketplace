@@ -519,6 +519,10 @@ model Refund {
   items         Json
   restock       Boolean      @default(true)
   providerRef   String?
+  settlementPlan Json?
+  processingToken String?
+  processingExpiresAt DateTime?
+  providerAttemptedAt DateTime?
   failureReason String?
   requestedById String
   decidedById   String?
@@ -528,6 +532,7 @@ model Refund {
   updatedAt     DateTime     @updatedAt
 
   @@index([status, createdAt])
+  @@index([status, processingExpiresAt])
   @@index([orderId])
 }
 
@@ -889,3 +894,4 @@ model RateLimitBucket {
   count     Int
   resetAt   DateTime
 }
+

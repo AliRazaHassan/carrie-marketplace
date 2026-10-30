@@ -46,7 +46,10 @@ export function computeRefund(input: {
 }): RefundComputation {
   const byId = new Map(input.items.map((i) => [i.id, i]));
   const lines: RefundLine[] = [];
+  const selected = new Set<string>();
   for (const sel of input.selections) {
+    if (selected.has(sel.orderItemId)) throw new Error("Select each refund item only once");
+    selected.add(sel.orderItemId);
     const item = byId.get(sel.orderItemId);
     if (!item) throw new Error("Refund item does not belong to this vendor order");
     if (!Number.isInteger(sel.quantity) || sel.quantity < 1) throw new Error("Refund quantity must be a positive integer");
@@ -77,3 +80,4 @@ export function computeRefund(input: {
   const vendorDebitCents = lines.reduce((s, l) => s + l.vendorDebitCents, 0) + shippingCents;
   return { lines, itemsCents, shippingCents, taxCents, totalCents: itemsCents + shippingCents + taxCents, commissionReversalCents, vendorDebitCents };
 }
+

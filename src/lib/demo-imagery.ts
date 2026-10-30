@@ -6,25 +6,25 @@ export function photoFor(label: string): string {
   const l = label.toLowerCase();
 
   // Products (specific first)
-  if (/yoga mat|cork mat/.test(l)) return "/demo/yoga-mat.jpg";
-  if (/resistance band|bands/.test(l)) return "/demo/bands.jpg";
-  if (/adjustable dumbbell|dumbbell/.test(l)) return "/demo/dumbbells.jpg";
-  if (/kettlebell/.test(l)) return "/demo/kettlebell.jpg";
-  if (/jump rope|skipping/.test(l)) return "/demo/jump-rope.jpg";
-  if (/foam roller/.test(l)) return "/demo/foam-roller.jpg";
-  if (/massage gun|percussion/.test(l)) return "/demo/massage-gun.jpg";
-  if (/protein powder|whey|plant protein/.test(l)) return "/demo/protein.jpg";
-  if (/collagen|greens powder|superfood|greens/.test(l)) return "/demo/greens.jpg";
-  if (/vitamin|multivitamin|supplement jar/.test(l)) return "/demo/vitamins.jpg";
-  if (/herbal tea|wellness tea|tea blend|tea/.test(l)) return "/demo/tea.jpg";
-  if (/essential oil|aromatherapy|oil roller/.test(l)) return "/demo/oils.jpg";
-  if (/meditation cushion|zabuton|bolster|cushion/.test(l)) return "/demo/cushion-yoga.jpg";
-  if (/water bottle|insulated|bottle/.test(l)) return "/demo/bottle.jpg";
-  if (/training shorts|shorts/.test(l)) return "/demo/shorts.jpg";
+  if (/yoga mat|cork mat/.test(l)) return "/demo/products/yoga-mat.svg";
+  if (/resistance band|bands/.test(l)) return "/demo/products/bands.svg";
+  if (/adjustable dumbbell|dumbbell/.test(l)) return "/demo/products/dumbbells.svg";
+  if (/kettlebell/.test(l)) return "/demo/products/kettlebell.svg";
+  if (/jump rope|skipping/.test(l)) return "/demo/products/jump-rope.svg";
+  if (/foam roller/.test(l)) return "/demo/products/foam-roller.svg";
+  if (/massage gun|percussion/.test(l)) return "/demo/products/massage-gun.svg";
+  if (/protein powder|whey|plant protein/.test(l)) return "/demo/products/protein.svg";
+  if (/collagen|greens powder|superfood|greens/.test(l)) return "/demo/products/greens.svg";
+  if (/vitamin|multivitamin|supplement jar/.test(l)) return "/demo/products/vitamins.svg";
+  if (/herbal tea|wellness tea|tea blend|tea/.test(l)) return "/demo/products/tea.svg";
+  if (/essential oil|aromatherapy|oil roller/.test(l)) return "/demo/products/oils.svg";
+  if (/meditation cushion|zabuton|bolster|cushion/.test(l)) return "/demo/products/cushion-yoga.svg";
+  if (/water bottle|insulated|bottle/.test(l)) return "/demo/products/bottle.svg";
+  if (/training shorts|shorts/.test(l)) return "/demo/products/shorts.svg";
   if (/sports bra|compression|activewear|leggings/.test(l)) return "/demo/activewear.jpg";
-  if (/magnesium|sleep sachet|sleep/.test(l)) return "/demo/sleep.jpg";
+  if (/magnesium|sleep sachet|sleep/.test(l)) return "/demo/products/sleep.svg";
   if (/recovery kit|roller/.test(l)) return "/demo/recovery.jpg";
-  if (/journal|gratitude|habit tracker/.test(l)) return "/demo/journal.jpg";
+  if (/journal|gratitude|habit tracker/.test(l)) return "/demo/products/journal.svg";
 
   // Categories
   if (/fitness equipment|equipment/.test(l)) return "/demo/fitness.jpg";
@@ -47,3 +47,4 @@ export function photoFor(label: string): string {
   if (/hero|marketplace|shop|abundance/.test(l)) return "/demo/hero.jpg";
   return "/demo/fitness.jpg";
 }
+

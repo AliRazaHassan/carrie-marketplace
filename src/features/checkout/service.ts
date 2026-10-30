@@ -53,6 +53,7 @@ export async function createCheckout(actor: Actor | null, input: z.infer<typeof 
   const prior = await db.order.findUnique({ where: { idempotencyKey: data.idempotencyKey }, include: { payments: { orderBy: { createdAt: "desc" }, take: 1 } } });
   if (prior) {
     if (prior.customerId !== user.userId) throw new AppError("CONFLICT", "Duplicate checkout request");
+    if (prior.status === "CANCELLED") throw new AppError("CONFLICT", "This checkout was cancelled. Refresh checkout to try again.");
     const pay = prior.payments[0];
     if (!pay?.checkoutUrl) throw new AppError("CONFLICT", "This checkout is already being processed. Check your orders.");
     return { orderId: prior.id, orderNumber: prior.number, checkoutUrl: pay.checkoutUrl, totalCents: prior.totalCents, reused: true };
@@ -138,7 +139,7 @@ export async function createCheckout(actor: Actor | null, input: z.infer<typeof 
             taxRateBps: settings.taxRateBps,
             shippingAddress,
             idempotencyKey: data.idempotencyKey,
-            reservationExpiresAt: new Date(Date.now() + settings.reservationMinutes * 60_000),
+            reservationExpiresAt: new Date(Date.now() + Math.max(settings.reservationMinutes, provider.name === "stripe" ? 35 : 1) * 60_000),
           },
         });
 
@@ -208,9 +209,9 @@ export async function createCheckout(actor: Actor | null, input: z.infer<typeof 
     return { orderId: order.id, orderNumber: order.number, checkoutUrl: session.checkoutUrl, totalCents: order.totalCents, reused: false };
   } catch (err) {
     logger.error("checkout_payment_session_failed", { orderId: order.id, provider: provider.name, message: err instanceof Error ? err.message : String(err) });
-    await cancelPendingOrder(order.id, "Payment provider unavailable at checkout", null);
-    if (err instanceof AppError) throw err;
-    throw new AppError("PAYMENT_ERROR", "We couldn't start payment. Your items were released and you were not charged. Please try again.");
+    const cancelled = await cancelPendingOrder(order.id, "Payment provider unavailable at checkout", null, true);
+    if (!cancelled) throw new AppError("CONFLICT", "Payment status changed. Check your orders before trying again.");
+    throw new AppError("PAYMENT_ERROR", "Payment could not be started. Your cart is saved; please try again.");
   }
 }
 
@@ -249,7 +250,7 @@ export async function retryPayment(actor: Actor | null, orderNumber: string) {
   const order = await db.order.findUnique({ where: { number: orderNumber }, include: { payments: true } });
   if (!order || order.customerId !== user.userId) throw notFound("Order");
   if (order.status !== "PENDING_PAYMENT" || !["PENDING", "FAILED"].includes(order.paymentStatus)) throw new AppError("CONFLICT", "This order is not awaiting payment");
-  if (order.reservationExpiresAt.getTime() < Date.now() + 60_000) throw new AppError("CONFLICT", "This order's reservation has expired. Please place a new order.");
+  if (order.reservationExpiresAt.getTime() < Date.now() + (getPaymentProvider().name === "stripe" ? 31 * 60_000 : 60_000)) throw new AppError("CONFLICT", "This order's reservation has expired. Please place a new order.");
   const provider = getPaymentProvider();
   for (const p of order.payments.filter((p) => p.status === "CREATED")) {
     await provider.cancelCheckout(p.providerRef);
@@ -257,3 +258,4 @@ export async function retryPayment(actor: Actor | null, orderNumber: string) {
   }
   return startPaymentSession(order.id, order.payments.length + 1);
 }
+
