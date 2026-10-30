@@ -1,31 +1,34 @@
 /**
  * Local demo photos under /public/demo (downloaded once).
- * Niche: Health + Wellness + Fitness — Abundance Exchange.
+ * Niche: Health + Wellness + Fitness — US dropship bestsellers.
  */
 export function photoFor(label: string): string {
   const l = label.toLowerCase();
 
-  // Journal / editorial photos (before product SVG matches)
+  // Journal / editorial
   if (/yoga mat that lasts|choose a yoga/.test(l)) return "/demo/yoga-mat.jpg";
   if (/protein without|plant protein without/.test(l)) return "/demo/protein.jpg";
   if (/desk-day|recovery kit that fits/.test(l)) return "/demo/foam-roller.jpg";
 
-  // Gym accessories + products (specific first)
-  if (/lifting strap|deadlift strap/.test(l)) return "/demo/lifting-straps.jpg";
-  if (/wrist wrap/.test(l)) return "/demo/wrist-wraps.jpg";
-  if (/gym glove|lifting glove/.test(l)) return "/demo/gym-gloves.jpg";
-  if (/weight belt|lifting belt/.test(l)) return "/demo/weight-belt.jpg";
+  // Dropship bestsellers (specific first)
+  if (/sleep mask|contoured sleep|blackout sleep|3d sleep/.test(l)) return "/demo/sleep-mask.jpg";
+  if (/posture corrector|back brace|posture/.test(l)) return "/demo/posture.jpg";
+  if (/compression sock|copper sock/.test(l)) return "/demo/compression-socks.jpg";
+  if (/neck.?shoulder massager|neck massager|shiatsu/.test(l)) return "/demo/neck-massager.jpg";
+  if (/heating pad|heat pad|electric heat/.test(l)) return "/demo/heating-pad.jpg";
+  if (/push-?up board|pushup board|foldable push/.test(l)) return "/demo/pushup-board.jpg";
   if (/ab roller|ab wheel/.test(l)) return "/demo/ab-roller.jpg";
   if (/shaker|protein shaker/.test(l)) return "/demo/shaker.jpg";
-  if (/knee sleeve/.test(l)) return "/demo/knee-sleeves.jpg";
+  if (/knee support|knee brace|knee sleeve/.test(l)) return "/demo/knee-sleeves.jpg";
   if (/pull-?up band|assist band/.test(l)) return "/demo/pullup-band.jpg";
-  if (/yoga mat|cork mat/.test(l)) return "/demo/yoga-mat.jpg";
-  if (/resistance band|bands/.test(l)) return "/demo/bands.jpg";
+  if (/yoga sock|grip sock|pilates sock/.test(l)) return "/demo/cushion-yoga.jpg";
+  if (/yoga mat|cork mat|extra-?thick mat/.test(l)) return "/demo/yoga-mat.jpg";
+  if (/resistance band|exercise band|bands/.test(l)) return "/demo/bands.jpg";
   if (/adjustable dumbbell|dumbbell/.test(l)) return "/demo/dumbbells.jpg";
   if (/kettlebell/.test(l)) return "/demo/kettlebell.jpg";
-  if (/jump rope|skipping/.test(l)) return "/demo/jump-rope.jpg";
+  if (/jump rope|skipping|speed rope/.test(l)) return "/demo/jump-rope.jpg";
   if (/foam roller/.test(l)) return "/demo/foam-roller.jpg";
-  if (/massage gun|percussion/.test(l)) return "/demo/massage-gun.jpg";
+  if (/massage gun|percussion|deep tissue massage/.test(l)) return "/demo/massage-gun.jpg";
   if (/protein powder|whey|plant protein|creatine/.test(l)) return "/demo/protein.jpg";
   if (/collagen|greens powder|superfood|greens|pre-?workout/.test(l)) return "/demo/greens.jpg";
   if (/vitamin|multivitamin|supplement jar|electrolyte/.test(l)) return "/demo/vitamins.jpg";
@@ -34,11 +37,12 @@ export function photoFor(label: string): string {
   if (/meditation cushion|zabuton|bolster|cushion/.test(l)) return "/demo/cushion-yoga.jpg";
   if (/water bottle|insulated|bottle/.test(l)) return "/demo/bottle.jpg";
   if (/training shorts|shorts/.test(l)) return "/demo/shorts.jpg";
-  if (/sports bra|compression|activewear|leggings/.test(l)) return "/demo/activewear.jpg";
-  if (/magnesium|sleep sachet|sleep/.test(l)) return "/demo/sleep.jpg";
+  if (/sports bra|activewear|leggings|lifting glove|gym glove/.test(l)) return "/demo/activewear.jpg";
+  if (/wrist wrap|lifting strap|deadlift strap|weight belt/.test(l)) return "/demo/wrist-wraps.jpg";
+  if (/magnesium|sleep sachet|sleep ear|sleep/.test(l)) return "/demo/sleep.jpg";
   if (/recovery kit|roller/.test(l)) return "/demo/recovery.jpg";
   if (/journal|gratitude|habit tracker/.test(l)) return "/demo/journal.jpg";
-  if (/hero|marketplace|shop|abundance|gym/.test(l)) return "/demo/hero.jpg";
+  if (/hero|marketplace|shop|abundance|wellness|fitness|gym/.test(l)) return "/demo/hero.jpg";
 
   // Categories
   if (/fitness equipment|equipment/.test(l)) return "/demo/fitness.jpg";
@@ -58,5 +62,5 @@ export function photoFor(label: string): string {
   if (/lotus breath.*(banner|shop)/.test(l) || /lotus breath/.test(l)) return "/demo/lotus-banner.jpg";
   if (/restore lab.*(banner|shop)/.test(l) || /restore lab/.test(l)) return "/demo/restore-banner.jpg";
 
-  return "/demo/fitness.jpg";
+  return "/demo/wellness.jpg";
 }

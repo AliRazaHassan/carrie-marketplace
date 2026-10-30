@@ -12,7 +12,7 @@ import { db, type DbClient } from "@/lib/db";
 export const DEFAULT_SETTINGS = {
   id: 1,
   marketplaceName: "Abundance Exchange",
-  tagline: "Gym gear & training accessories from independent makers.",
+  tagline: "Health, wellness & fitness bestsellers from independent makers.",
   supportEmail: "support@example.com",
   currency: "USD",
   shippingFlatPerVendorCents: 599,
@@ -28,8 +28,8 @@ export const DEFAULT_SETTINGS = {
     "Each shop ships its own items separately. A flat shipping fee applies per vendor in the cart unless that vendor's subtotal meets the free-shipping threshold. Tracking is added by the selling shop after fulfilment. Draft template — replace with counsel-approved wording before launch.",
   returnPolicy:
     "Eligible items may be returned within the marketplace return window unless a listing states a lawful product-specific rule. Start a return from your order page; the selling shop reviews the request. Defective or misdescribed items are refunded or replaced. Draft template — replace with counsel-approved wording before launch.",
-  heroHeadline: "Built for the gym — straps, wraps, bells and more",
-  heroSubheadline: "Shop lifting accessories, strength tools and recovery gear from makers who train.",
+  heroHeadline: "Feel better. Move better. Shop bestsellers.",
+  heroSubheadline: "Recovery tools, home fitness and daily wellness picks that shoppers actually reorder — from reviewed independent brands.",
   aiAssistantEnabled: true,
   aiDailyMessageLimit: 500,
   aiPerClientHourlyLimit: 30,

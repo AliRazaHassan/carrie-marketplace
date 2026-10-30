@@ -46,12 +46,12 @@ function Section({
 
 export default async function HomePage() {
   const settings = await getPageSettings();
-  const [featured, newest, fitness, accessories, nutrition, recovery, categories, vendors, promos, testimonials, posts] =
+  const [bestsellers, newest, fitness, wellness, nutrition, recovery, categories, vendors, promos, testimonials, posts] =
     await Promise.all([
       searchProducts({ featuredOnly: true, pageSize: 8 }),
       searchProducts({ sort: "newest", pageSize: 8 }),
       searchProducts({ category: "fitness-equipment", pageSize: 4 }),
-      searchProducts({ q: "straps wraps gloves band shaker accessory", pageSize: 4 }),
+      searchProducts({ q: "sleep mask posture yoga wellness compression", pageSize: 4 }),
       searchProducts({ category: "supplements-nutrition", pageSize: 4 }),
       searchProducts({ category: "recovery-self-care", pageSize: 4 }),
       db.category.findMany({
@@ -91,10 +91,10 @@ export default async function HomePage() {
     ]);
 
   const hasCatalog = newest.total > 0;
-  const heroImage = photoFor("gym marketplace hero");
-  const gymShelf = [...fitness.items, ...accessories.items, ...recovery.items, ...featured.items, ...newest.items];
-  const heroPool: typeof featured.items = [];
-  for (const p of gymShelf) {
+  const heroImage = photoFor("wellness marketplace hero");
+  const shelf = [...bestsellers.items, ...recovery.items, ...fitness.items, ...wellness.items, ...newest.items];
+  const heroPool: typeof bestsellers.items = [];
+  for (const p of shelf) {
     if (heroPool.length >= 4) break;
     if (!heroPool.some((x) => x.id === p.id)) heroPool.push(p);
   }
@@ -138,7 +138,7 @@ export default async function HomePage() {
       )}
 
       {categories.length > 0 && (
-        <Section title="Shop by focus" description="Strength gear, accessories, nutrition and recovery." href="/products" linkLabel="All products">
+        <Section title="Shop by focus" description="Fitness, yoga, nutrition, recovery and daily wellness." href="/products" linkLabel="All products">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {categories.map((c) => {
               const image = c.imageUrl || photoFor(c.name);
@@ -155,9 +155,9 @@ export default async function HomePage() {
         </Section>
       )}
 
-      {featured.items.length > 0 && (
-        <Section title="Featured products" description="Editor picks from independent makers." href="/products" linkLabel="Browse all" tone="band">
-          <ProductGrid items={featured.items} />
+      {bestsellers.items.length > 0 && (
+        <Section title="Best sellers" description="US shoppers reorder these — recovery tools, home fitness and wellness essentials." href="/products" linkLabel="Browse all" tone="band">
+          <ProductGrid items={bestsellers.items} />
         </Section>
       )}
 
@@ -168,25 +168,25 @@ export default async function HomePage() {
       )}
 
       {fitness.items.length > 0 && (
-        <Section title="Train harder" description="Equipment from makers who obsess over every rep." href="/products?category=fitness-equipment" linkLabel="Shop fitness" tone="sand">
+        <Section title="Home fitness" description="Bands, ropes and compact trainers for everyday movement." href="/products?category=fitness-equipment" linkLabel="Shop fitness" tone="sand">
           <ProductGrid items={fitness.items} />
         </Section>
       )}
 
-      {accessories.items.length > 0 && (
-        <Section title="Bag accessories" description="Straps, wraps, bands and gloves for serious sessions." href="/products?q=gym+accessory" linkLabel="Shop accessories">
-          <ProductGrid items={accessories.items} />
+      {wellness.items.length > 0 && (
+        <Section title="Daily wellness" description="Sleep masks, posture support and yoga essentials." href="/products?q=wellness" linkLabel="Shop wellness">
+          <ProductGrid items={wellness.items} />
         </Section>
       )}
 
       {nutrition.items.length > 0 && (
-        <Section title="Fuel the work" description="Protein, creatine and electrolytes for training days." href="/products?category=supplements-nutrition" linkLabel="Shop nutrition" tone="band">
+        <Section title="Fuel & hydration" description="Plant protein and electrolytes for training days." href="/products?category=supplements-nutrition" linkLabel="Shop nutrition" tone="band">
           <ProductGrid items={nutrition.items} />
         </Section>
       )}
 
       {recovery.items.length > 0 && (
-        <Section title="Recover harder" description="Foam rollers, massage guns and mobility tools." href="/products?category=recovery-self-care" linkLabel="Shop recovery">
+        <Section title="Recover better" description="Foam rollers, massage guns, heating pads and more." href="/products?category=recovery-self-care" linkLabel="Shop recovery">
           <ProductGrid items={recovery.items} />
         </Section>
       )}

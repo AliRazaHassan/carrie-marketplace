@@ -25,7 +25,7 @@ type Props = {
   secondaryLabel?: string;
 };
 
-/** Full-bleed gym hero — brand first, one headline, accessory tiles. */
+/** Full-bleed wellness/fitness hero — brand first, one headline, bestseller tiles. */
 export function HomeHero({
   brand,
   tagline,
@@ -33,8 +33,8 @@ export function HomeHero({
   subheadline,
   backgroundImage,
   products = [],
-  primaryHref = "/products?category=fitness-equipment",
-  primaryLabel = "Shop gym gear",
+  primaryHref = "/products",
+  primaryLabel = "Shop bestsellers",
   secondaryHref = "/vendors",
   secondaryLabel = "Browse makers",
 }: Props) {

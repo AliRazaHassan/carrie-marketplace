@@ -83,76 +83,289 @@ async function guard(): Promise<boolean> {
   return true;
 }
 
-/** Retitle soft demo SKUs into gym accessories without a full wipe. */
-async function refreshGymDemoProducts() {
-  const rewrites: { match: string; title: string; description: string; tags: string[] }[] = [
-    {
-      match: "Herbal Wellness Tea",
-      title: "Protein Shaker Bottle",
-      description: "Leak-proof 28 oz shaker with mixing ball and wide mouth. Fits most gym-bag side pockets.",
-      tags: ["shaker", "protein", "gym accessory"],
-    },
-    {
-      match: "Essential Oil Roller Trio",
-      title: "Lifting Straps Pair",
-      description: "Cotton deadlift straps with reinforced stitching. Lock in heavy pulls without grip failure.",
-      tags: ["lifting straps", "strength", "gym accessory"],
-    },
-    {
-      match: "Meditation Cushion",
-      title: "Wrist Wraps",
-      description: "Stiff cotton wraps with thumb loop for heavy presses. Adjustable velcro closure.",
-      tags: ["wrist wraps", "strength", "gym accessory"],
-    },
-    {
-      match: "Cork Yoga Mat",
-      title: "Pull-Up Assist Band",
-      description: "Heavy-duty latex band for assisted pull-ups, mobility and warm-ups. Colour-coded resistance.",
-      tags: ["pull-up band", "bands", "gym accessory"],
-    },
-    {
-      match: "Gratitude Habit Journal",
-      title: "Gym Lifting Gloves",
-      description: "Padded palm gloves with wrist support for bar work and machine rows. Breathable mesh back.",
-      tags: ["gym gloves", "lifting", "gym accessory"],
-    },
-    {
-      match: "Magnesium Sleep Sachet Set",
-      title: "Ab Roller Wheel",
-      description: "Dual-wheel ab roller with non-slip grips. Compact core tool for home or commercial floors.",
-      tags: ["ab roller", "core", "gym accessory"],
-    },
-    {
-      match: "Greens Superfood Blend",
-      title: "Creatine Monohydrate",
-      description: "Micronized creatine for strength blocks. Unflavoured — mix into water or your shaker.",
-      tags: ["creatine", "strength", "supplements"],
-    },
-    {
-      match: "Daily Multivitamin",
-      title: "Electrolyte Training Packs",
-      description: "Single-serve electrolyte sachets for long sessions. Sodium, potassium and magnesium.",
-      tags: ["electrolyte", "hydration", "training"],
-    },
-  ];
-  for (const r of rewrites) {
-    const rows = await db.product.findMany({ where: { title: r.match }, select: { id: true } });
-    for (const row of rows) {
-      await db.product.update({ where: { id: row.id }, data: { title: r.title, description: r.description, tags: r.tags } });
+/** US dropship H&W/fitness bestsellers — retitle + reprice by SKU without a full wipe. */
+const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; tags: string[]; price: number; sale?: number; featured?: boolean }> = {
+  "PFC-DB-25": {
+    title: "Foldable Push-Up Board",
+    description: "Colour-coded push-up board with multiple grip positions for chest, shoulders and triceps. Folds flat for travel — a top US home-fitness seller.",
+    tags: ["push-up board", "home fitness", "bestseller"],
+    price: 2999,
+    sale: 2499,
+    featured: true,
+  },
+  "PFC-DB-50": {
+    title: "Foldable Push-Up Board",
+    description: "Colour-coded push-up board with multiple grip positions for chest, shoulders and triceps. Folds flat for travel — a top US home-fitness seller.",
+    tags: ["push-up board", "home fitness", "bestseller"],
+    price: 4199,
+    sale: 3499,
+  },
+  "PFC-BAND-5": {
+    title: "Resistance Band Set",
+    description: "Five latex resistance bands with handles, door anchor and carry bag. Strength, mobility and rehab in one kit — consistent US bestseller.",
+    tags: ["resistance bands", "home fitness", "bestseller"],
+    price: 2499,
+    sale: 1999,
+    featured: true,
+  },
+  "PFC-ROPE-BK": {
+    title: "Adjustable Speed Jump Rope",
+    description: "Ball-bearing speed rope with adjustable cable. Ideal for HIIT, warm-ups and cardio at home.",
+    tags: ["jump rope", "cardio", "bestseller"],
+    price: 1299,
+  },
+  "PFC-ROPE-TL": {
+    title: "Adjustable Speed Jump Rope",
+    description: "Ball-bearing speed rope with adjustable cable. Ideal for HIIT, warm-ups and cardio at home.",
+    tags: ["jump rope", "cardio", "bestseller"],
+    price: 1299,
+  },
+  "PFC-BTL-SL": {
+    title: "Insulated Training Bottle",
+    description: "24 oz stainless bottle that keeps drinks cold for hours. Leak-proof lid and wide mouth for ice.",
+    tags: ["hydration", "bottle", "fitness"],
+    price: 2299,
+  },
+  "PFC-SH-S": {
+    title: "Training Shorts",
+    description: "Lightweight 7-inch training shorts with zip pocket and four-way stretch. Quick-dry knit.",
+    tags: ["shorts", "activewear"],
+    price: 3299,
+  },
+  "PFC-SH-M": {
+    title: "Training Shorts",
+    description: "Lightweight 7-inch training shorts with zip pocket and four-way stretch. Quick-dry knit.",
+    tags: ["shorts", "activewear"],
+    price: 3299,
+  },
+  "PFC-SH-L": {
+    title: "Training Shorts",
+    description: "Lightweight 7-inch training shorts with zip pocket and four-way stretch. Quick-dry knit.",
+    tags: ["shorts", "activewear"],
+    price: 3299,
+  },
+  "VR-PRO-CH": {
+    title: "Plant Protein Powder",
+    description: "Pea and rice protein blend with 20g protein per serving. Chocolate option. Clean nutrition shoppers reorder.",
+    tags: ["protein", "vegan", "nutrition", "bestseller"],
+    price: 3899,
+    featured: true,
+  },
+  "VR-PRO-VN": {
+    title: "Plant Protein Powder",
+    description: "Pea and rice protein blend with 20g protein per serving. Vanilla option. Clean nutrition shoppers reorder.",
+    tags: ["protein", "vegan", "nutrition", "bestseller"],
+    price: 3899,
+  },
+  "VR-TEA-20": {
+    title: "3D Contoured Sleep Mask",
+    description: "Soft blackout sleep mask with contoured eye cups — no pressure on eyelids. A top US wellness accessory.",
+    tags: ["sleep mask", "wellness", "bestseller"],
+    price: 1499,
+    sale: 1299,
+    featured: true,
+  },
+  "VR-GREEN-30": {
+    title: "Copper Compression Socks",
+    description: "Graduated compression socks for travel, standing shifts and recovery days. Moisture-wicking knit.",
+    tags: ["compression socks", "recovery", "bestseller"],
+    price: 1699,
+    featured: true,
+  },
+  "VR-ELEC-20": {
+    title: "Electrolyte Training Packs",
+    description: "Single-serve electrolyte sachets for long sessions. Sodium, potassium and magnesium.",
+    tags: ["electrolyte", "hydration", "training"],
+    price: 2499,
+  },
+  "VR-MULTI-60": {
+    title: "Electrolyte Training Packs",
+    description: "Single-serve electrolyte sachets for long sessions. Sodium, potassium and magnesium.",
+    tags: ["electrolyte", "hydration", "training"],
+    price: 2499,
+  },
+  "VR-CREAT-300": {
+    title: "Creatine Monohydrate",
+    description: "Micronized creatine for strength blocks. Unflavoured — mix into water or your shaker.",
+    tags: ["creatine", "strength", "supplements"],
+    price: 2499,
+    sale: 2199,
+  },
+  "VR-SHK-BK": {
+    title: "Protein Shaker Bottle",
+    description: "Leak-proof 28 oz shaker with mixing ball and wide mouth. Fits most gym-bag side pockets.",
+    tags: ["shaker", "protein", "fitness"],
+    price: 1499,
+  },
+  "LB-MAT-68": {
+    title: "Extra-Thick Yoga Mat",
+    description: "Non-slip ½\" yoga mat with alignment markers. Extra cushion for joints — perennial US yoga bestseller.",
+    tags: ["yoga mat", "yoga", "bestseller"],
+    price: 3499,
+    sale: 2999,
+    featured: true,
+  },
+  "LB-MAT-74": {
+    title: "Extra-Thick Yoga Mat",
+    description: "Non-slip ½\" yoga mat with alignment markers. Extra cushion for joints — perennial US yoga bestseller.",
+    tags: ["yoga mat", "yoga", "bestseller"],
+    price: 3999,
+  },
+  "LB-CUSH-IN": {
+    title: "Adjustable Posture Corrector",
+    description: "Breathable posture brace with adjustable straps for desk days and light activity. Top wellness search item.",
+    tags: ["posture corrector", "wellness", "bestseller"],
+    price: 1999,
+    sale: 1699,
+    featured: true,
+  },
+  "LB-CUSH-SD": {
+    title: "Adjustable Posture Corrector",
+    description: "Breathable posture brace with adjustable straps for desk days and light activity. Top wellness search item.",
+    tags: ["posture corrector", "wellness", "bestseller"],
+    price: 2199,
+  },
+  "LB-BAND-L": {
+    title: "Pull-Up Assist Band",
+    description: "Heavy-duty latex band for assisted pull-ups, mobility and warm-ups. Colour-coded resistance.",
+    tags: ["pull-up band", "bands", "fitness"],
+    price: 2299,
+  },
+  "LB-BAND-H": {
+    title: "Pull-Up Assist Band",
+    description: "Heavy-duty latex band for assisted pull-ups, mobility and warm-ups. Colour-coded resistance.",
+    tags: ["pull-up band", "bands", "fitness"],
+    price: 2899,
+  },
+  "LB-WRAP-1": {
+    title: "Electric Heating Pad",
+    description: "Large heating pad with multiple heat settings and auto shut-off. Desk-day and recovery staple.",
+    tags: ["heating pad", "recovery", "bestseller"],
+    price: 2499,
+    sale: 2199,
+    featured: true,
+  },
+  "LB-STRAP-1": {
+    title: "Neck & Shoulder Massager",
+    description: "Shiatsu-style neck massager with heat for tight shoulders after screen time. High-volume wellness SKU.",
+    tags: ["neck massager", "recovery", "bestseller"],
+    price: 3999,
+    sale: 3499,
+    featured: true,
+  },
+  "LB-GLV-M": {
+    title: "Non-Slip Yoga Socks",
+    description: "Grip-sole yoga and Pilates socks with silicone dots. Studio and home practice favourite.",
+    tags: ["yoga socks", "yoga", "bestseller"],
+    price: 1299,
+  },
+  "LB-GLV-L": {
+    title: "Non-Slip Yoga Socks",
+    description: "Grip-sole yoga and Pilates socks with silicone dots. Studio and home practice favourite.",
+    tags: ["yoga socks", "yoga", "bestseller"],
+    price: 1299,
+  },
+  "RL-ROLL-F": {
+    title: "High-Density Foam Roller",
+    description: "Firm foam roller for myofascial release after workouts and desk days. One of the highest-volume US fitness accessories.",
+    tags: ["foam roller", "recovery", "bestseller"],
+    price: 2299,
+    sale: 1899,
+    featured: true,
+  },
+  "RL-GUN-1": {
+    title: "Deep Tissue Massage Gun",
+    description: "Quiet brushless percussion massager with multiple speeds and heads. Carry case included — dropship recovery favourite.",
+    tags: ["massage gun", "recovery", "bestseller"],
+    price: 4999,
+    sale: 3999,
+    featured: true,
+  },
+  "RL-KB-16": {
+    title: "Electric Heating Pad",
+    description: "Large heating pad with multiple heat settings and auto shut-off for sore backs and tight hips.",
+    tags: ["heating pad", "recovery", "bestseller"],
+    price: 2799,
+  },
+  "RL-KB-24": {
+    title: "Electric Heating Pad",
+    description: "XL heating pad with multiple heat settings and auto shut-off for full-back coverage.",
+    tags: ["heating pad", "recovery", "bestseller"],
+    price: 3499,
+  },
+  "RL-SLEEP-7": {
+    title: "Blackout Sleep Mask Pack",
+    description: "Soft contoured sleep masks (pack) for travel and night-shift recovery. Lightweight wellness bestseller.",
+    tags: ["sleep mask", "wellness", "bestseller"],
+    price: 1299,
+    featured: true,
+  },
+  "RL-AB-1": {
+    title: "Ab Roller Wheel",
+    description: "Dual-wheel ab roller with non-slip grips. Compact core tool for home floors.",
+    tags: ["ab roller", "core", "fitness"],
+    price: 1899,
+  },
+};
+
+async function refreshDropshipBestsellers() {
+  const updatedProducts = new Set<string>();
+  for (const [sku, meta] of Object.entries(BESTSELLER_BY_SKU)) {
+    const variant = await db.productVariant.findFirst({ where: { sku }, select: { id: true, productId: true } });
+    if (!variant) continue;
+    await db.productVariant.update({
+      where: { id: variant.id },
+      data: { priceCents: meta.price, salePriceCents: meta.sale ?? null },
+    });
+    if (!updatedProducts.has(variant.productId)) {
+      await db.product.update({
+        where: { id: variant.productId },
+        data: {
+          title: meta.title,
+          description: meta.description,
+          tags: meta.tags,
+          isFeatured: meta.featured ?? false,
+        },
+      });
+      updatedProducts.add(variant.productId);
+    } else if (meta.featured) {
+      await db.product.update({ where: { id: variant.productId }, data: { isFeatured: true } });
     }
   }
+
+  await db.vendor.updateMany({
+    where: { name: "Peak Form Co" },
+    data: {
+      tagline: "Home fitness bestsellers — bands, ropes and push-up trainers.",
+      description: "Portable training gear US shoppers reorder: resistance bands, jump ropes and foldable push-up boards.",
+    },
+  });
+  await db.vendor.updateMany({
+    where: { name: "Vital Roots" },
+    data: {
+      tagline: "Clean nutrition and daily wellness essentials.",
+      description: "Plant protein, electrolytes, sleep masks and compression socks for active recovery.",
+    },
+  });
   await db.vendor.updateMany({
     where: { name: "Lotus Breath" },
     data: {
-      tagline: "Lifting straps, wraps and gym-bag essentials for serious training.",
-      description: "Gym accessories for lifters — straps, wraps, bands and gloves built for bar work and high-volume sessions.",
+      tagline: "Yoga mats, posture support and desk-day wellness.",
+      description: "Yoga mats, posture correctors, heating pads and neck massagers for home practice and recovery.",
+    },
+  });
+  await db.vendor.updateMany({
+    where: { name: "Restore Lab" },
+    data: {
+      tagline: "Recovery tools that sell — rollers, massage guns and sleep support.",
+      description: "Foam rollers, percussion massage guns and sleep essentials for athletes and desk workers.",
     },
   });
 }
 
 /** Points demo listings at stock photography (also used after ephemeral-disk deploys). */
 async function restorePlaceholders() {
-  await refreshGymDemoProducts();
+  await refreshDropshipBestsellers();
   const products = await db.product.findMany({ select: { id: true, title: true, images: { select: { id: true, url: true } } } });
   for (const p of products) {
     const url = photoFor(p.title);
@@ -173,12 +386,13 @@ async function restorePlaceholders() {
     where: { id: 1 },
     data: {
       marketplaceName: "Abundance Exchange",
-      tagline: "Gym gear & training accessories from independent makers.",
-      heroHeadline: "Built for the gym — straps, wraps, bells and more",
-      heroSubheadline: "Shop lifting accessories, strength tools and recovery gear from makers who train.",
+      tagline: "Health, wellness & fitness bestsellers from independent makers.",
+      heroHeadline: "Feel better. Move better. Shop bestsellers.",
+      heroSubheadline: "Recovery tools, home fitness and daily wellness picks that shoppers actually reorder — from reviewed independent brands.",
+      recruitmentCategories: ["Health & Wellness", "Fitness", "Recovery", "Nutrition", "Yoga"],
     },
   });
-  console.log("Database already populated; demo seed skipped and placeholder images restored.");
+  console.log("Database already populated; dropship bestsellers refreshed and placeholder images restored.");
 }
 
 const DEMO_BLOG_COVERS: Record<string, string> = {
@@ -192,8 +406,8 @@ async function ensureCmsContent() {
   if ((await db.promoBlock.count()) === 0) {
     await db.promoBlock.createMany({
       data: [
-        { title: "Train with independent brands", body: "Fitness gear, clean nutrition and recovery tools from reviewed makers — one cart, one checkout. (Demo promo — edit in Admin → Homepage.)", ctaLabel: "Browse shops", ctaUrl: "/vendors", sortOrder: 0, isActive: true },
-        { title: "Recovery week essentials", body: "Foam rollers, massage tools and sleep support from makers who obsess over rest days. (Demo promo.)", ctaLabel: "Shop recovery", ctaUrl: "/products?category=recovery", sortOrder: 1, isActive: true },
+        { title: "Shop US bestsellers", body: "Massage guns, foam rollers, yoga mats, sleep masks and resistance bands from reviewed makers — one cart, one checkout. (Demo promo — edit in Admin → Homepage.)", ctaLabel: "Browse shops", ctaUrl: "/vendors", sortOrder: 0, isActive: true },
+        { title: "Recovery week essentials", body: "Foam rollers, massage guns, heating pads and sleep support from makers who obsess over rest days. (Demo promo.)", ctaLabel: "Shop recovery", ctaUrl: "/products?category=recovery-self-care", sortOrder: 1, isActive: true },
       ],
     });
   }
@@ -293,20 +507,21 @@ const CATEGORIES: { name: string; slug: string; isFeatured?: boolean; parent?: s
   { name: "Wellness Essentials", slug: "wellness-essentials" },
 ];
 
+/** US market dropship bestsellers (Health & Wellness + Fitness) with realistic retail rates. */
 const VENDORS: { store: string; owner: string; email: string; region: string; summary: string; categories: string[]; products: DemoProduct[] }[] = [
   {
     store: "Peak Form Co",
     owner: "Jordan Hale",
     email: "jordan@peak-form.example.com",
     region: "CO",
-    summary: "Training gear for home and garage gyms — dumbbells, bands, ropes and bottles built for daily workouts.",
+    summary: "Portable home-fitness bestsellers — push-up boards, resistance bands and jump ropes US shoppers reorder.",
     categories: ["Fitness Equipment", "Activewear"],
     products: [
-      { title: "Adjustable Dumbbell Pair", cat: "fitness-equipment", tags: ["dumbbell", "strength", "home gym"], description: "Compact adjustable dumbbells that replace a full rack. Dial in weight quickly for strength sessions at home.", variants: [{ name: "5–25 lb", sku: "PFC-DB-25", price: 14900, stock: 12, options: { range: "5–25 lb" } }, { name: "5–50 lb", sku: "PFC-DB-50", price: 24900, sale: 21900, stock: 6, options: { range: "5–50 lb" } }], returnInfo: "30-day returns if unused in original packaging. Final sale once seals are broken." },
-      { title: "Resistance Band Set", cat: "fitness-equipment", tags: ["bands", "mobility", "strength"], description: "Five latex-free resistance bands with carry pouch and door anchor. Colour-coded from light to extra-heavy.", variants: [{ name: "5-pack", sku: "PFC-BAND-5", price: 3200, stock: 40 }] },
-      { title: "Speed Jump Rope", cat: "fitness-equipment", tags: ["cardio", "rope"], description: "Ball-bearing jump rope with adjustable cable length. Ideal for HIIT and warm-ups.", variants: [{ name: "Black", sku: "PFC-ROPE-BK", price: 1800, stock: 55, options: { color: "Black" } }, { name: "Teal", sku: "PFC-ROPE-TL", price: 1800, stock: 28, options: { color: "Teal" } }] },
-      { title: "Insulated Training Bottle", cat: "fitness-equipment", tags: ["hydration", "bottle"], description: "24 oz stainless bottle that keeps drinks cold for hours. Leak-proof lid and wide mouth for ice.", variants: [{ name: "Slate", sku: "PFC-BTL-SL", price: 2800, stock: 0, options: { color: "Slate" } }], publish: "pending" },
-      { title: "Training Shorts", cat: "activewear", tags: ["shorts", "activewear"], description: "Lightweight 7-inch training shorts with zip pocket and four-way stretch. Quick-dry knit.", variants: [{ name: "S", sku: "PFC-SH-S", price: 4200, stock: 20, options: { size: "S" } }, { name: "M", sku: "PFC-SH-M", price: 4200, stock: 24, options: { size: "M" } }, { name: "L", sku: "PFC-SH-L", price: 4200, stock: 18, options: { size: "L" } }] },
+      { title: "Foldable Push-Up Board", cat: "fitness-equipment", tags: ["push-up board", "home fitness", "bestseller"], description: "Colour-coded push-up board with multiple grip positions for chest, shoulders and triceps. Folds flat for travel — a top US home-fitness seller.", variants: [{ name: "Standard", sku: "PFC-DB-25", price: 2999, sale: 2499, stock: 40, options: { kit: "Standard" } }, { name: "Pro kit", sku: "PFC-DB-50", price: 4199, sale: 3499, stock: 22, options: { kit: "Pro" } }], returnInfo: "30-day returns if unused in original packaging." },
+      { title: "Resistance Band Set", cat: "fitness-equipment", tags: ["resistance bands", "home fitness", "bestseller"], description: "Five latex resistance bands with handles, door anchor and carry bag. Strength, mobility and rehab in one kit.", variants: [{ name: "5-pack", sku: "PFC-BAND-5", price: 2499, sale: 1999, stock: 80 }] },
+      { title: "Adjustable Speed Jump Rope", cat: "fitness-equipment", tags: ["jump rope", "cardio", "bestseller"], description: "Ball-bearing speed rope with adjustable cable. Ideal for HIIT, warm-ups and cardio at home.", variants: [{ name: "Black", sku: "PFC-ROPE-BK", price: 1299, stock: 90, options: { color: "Black" } }, { name: "Teal", sku: "PFC-ROPE-TL", price: 1299, stock: 55, options: { color: "Teal" } }] },
+      { title: "Insulated Training Bottle", cat: "fitness-equipment", tags: ["hydration", "bottle", "fitness"], description: "24 oz stainless bottle that keeps drinks cold for hours. Leak-proof lid and wide mouth for ice.", variants: [{ name: "Slate", sku: "PFC-BTL-SL", price: 2299, stock: 0, options: { color: "Slate" } }], publish: "pending" },
+      { title: "Training Shorts", cat: "activewear", tags: ["shorts", "activewear"], description: "Lightweight 7-inch training shorts with zip pocket and four-way stretch. Quick-dry knit.", variants: [{ name: "S", sku: "PFC-SH-S", price: 3299, stock: 20, options: { size: "S" } }, { name: "M", sku: "PFC-SH-M", price: 3299, stock: 24, options: { size: "M" } }, { name: "L", sku: "PFC-SH-L", price: 3299, stock: 18, options: { size: "L" } }] },
     ],
   },
   {
@@ -314,28 +529,29 @@ const VENDORS: { store: string; owner: string; email: string; region: string; su
     owner: "Priya Raman",
     email: "priya@vital-roots.example.com",
     region: "CA",
-    summary: "Clean supplements, plant proteins and daily wellness blends formulated for active lifestyles.",
+    summary: "Clean nutrition plus daily wellness bestsellers — sleep masks, compression socks and plant protein.",
     categories: ["Supplements & Nutrition", "Wellness Essentials"],
     products: [
-      { title: "Plant Protein Powder", cat: "supplements-nutrition", tags: ["protein", "vegan", "nutrition"], description: "Pea and rice protein blend with 20g protein per serving. Unflavoured and chocolate options. Third-party tested (demo claim).", variants: [{ name: "Chocolate 1 lb", sku: "VR-PRO-CH", price: 3900, stock: 35, options: { flavor: "Chocolate" } }, { name: "Vanilla 1 lb", sku: "VR-PRO-VN", price: 3900, stock: 22, options: { flavor: "Vanilla" } }], returnInfo: "Unopened jars only within 30 days. Opened supplements are final sale." },
-      { title: "Electrolyte Training Packs", cat: "supplements-nutrition", tags: ["electrolyte", "hydration", "training"], description: "Single-serve electrolyte sachets for long sessions. Sodium, potassium and magnesium.", variants: [{ name: "20 packs", sku: "VR-ELEC-20", price: 2400, stock: 50 }] },
-      { title: "Creatine Monohydrate", cat: "supplements-nutrition", tags: ["creatine", "strength", "supplements"], description: "Micronized creatine for strength blocks. Unflavoured — mix into water or your shaker.", variants: [{ name: "300 g", sku: "VR-CREAT-300", price: 2900, sale: 2500, stock: 28 }] },
-      { title: "Protein Shaker Bottle", cat: "fitness-equipment", tags: ["shaker", "protein", "gym accessory"], description: "Leak-proof 28 oz shaker with mixing ball and wide mouth. Fits most gym-bag side pockets.", variants: [{ name: "Black", sku: "VR-SHK-BK", price: 1600, stock: 60, options: { color: "Black" } }] },
+      { title: "Plant Protein Powder", cat: "supplements-nutrition", tags: ["protein", "vegan", "nutrition", "bestseller"], description: "Pea and rice protein blend with 20g protein per serving. Chocolate and vanilla. Clean nutrition shoppers reorder.", variants: [{ name: "Chocolate 1 lb", sku: "VR-PRO-CH", price: 3899, stock: 45, options: { flavor: "Chocolate" } }, { name: "Vanilla 1 lb", sku: "VR-PRO-VN", price: 3899, stock: 30, options: { flavor: "Vanilla" } }], returnInfo: "Unopened jars only within 30 days. Opened supplements are final sale." },
+      { title: "3D Contoured Sleep Mask", cat: "wellness-essentials", tags: ["sleep mask", "wellness", "bestseller"], description: "Soft blackout sleep mask with contoured eye cups — no pressure on eyelids. A top US wellness accessory.", variants: [{ name: "Black", sku: "VR-TEA-20", price: 1499, sale: 1299, stock: 120, options: { color: "Black" } }] },
+      { title: "Copper Compression Socks", cat: "recovery-self-care", tags: ["compression socks", "recovery", "bestseller"], description: "Graduated compression socks for travel, standing shifts and recovery days. Moisture-wicking knit.", variants: [{ name: "Pair", sku: "VR-GREEN-30", price: 1699, stock: 90 }] },
+      { title: "Electrolyte Training Packs", cat: "supplements-nutrition", tags: ["electrolyte", "hydration", "training"], description: "Single-serve electrolyte sachets for long sessions. Sodium, potassium and magnesium.", variants: [{ name: "20 packs", sku: "VR-ELEC-20", price: 2499, stock: 60 }] },
+      { title: "Protein Shaker Bottle", cat: "fitness-equipment", tags: ["shaker", "protein", "fitness"], description: "Leak-proof 28 oz shaker with mixing ball and wide mouth. Fits most gym-bag side pockets.", variants: [{ name: "Black", sku: "VR-SHK-BK", price: 1499, stock: 70, options: { color: "Black" } }] },
     ],
   },
-
   {
     store: "Lotus Breath",
     owner: "Maya Chen",
     email: "maya@lotus-breath.example.com",
     region: "OR",
-    summary: "Gym accessories for lifters — straps, wraps, assist bands and gloves for bar work.",
-    categories: ["Fitness Equipment", "Activewear"],
+    summary: "Yoga mats, posture support and desk-day wellness — bestsellers for home practice and recovery.",
+    categories: ["Yoga & Mindfulness", "Recovery & Self-Care"],
     products: [
-      { title: "Pull-Up Assist Band", cat: "fitness-equipment", tags: ["pull-up band", "bands", "gym accessory"], description: "Heavy-duty latex band for assisted pull-ups, mobility and warm-ups. Colour-coded resistance.", variants: [{ name: "Light", sku: "LB-BAND-L", price: 2200, stock: 20, options: { resistance: "Light" } }, { name: "Heavy", sku: "LB-BAND-H", price: 2800, stock: 14, options: { resistance: "Heavy" } }], returnInfo: "30-day returns if unused with tags." },
-      { title: "Wrist Wraps", cat: "fitness-equipment", tags: ["wrist wraps", "strength", "gym accessory"], description: "Stiff cotton wraps with thumb loop for heavy presses. Adjustable velcro closure.", variants: [{ name: "Pair", sku: "LB-WRAP-1", price: 2400, stock: 35 }] },
-      { title: "Lifting Straps Pair", cat: "fitness-equipment", tags: ["lifting straps", "strength", "gym accessory"], description: "Cotton deadlift straps with reinforced stitching. Lock in heavy pulls without grip failure.", variants: [{ name: "Standard", sku: "LB-STRAP-1", price: 1800, stock: 40 }] },
-      { title: "Gym Lifting Gloves", cat: "activewear", tags: ["gym gloves", "lifting", "gym accessory"], description: "Padded palm gloves with wrist support for bar work and machine rows. Breathable mesh back.", variants: [{ name: "M", sku: "LB-GLV-M", price: 2600, stock: 18, options: { size: "M" } }, { name: "L", sku: "LB-GLV-L", price: 2600, stock: 16, options: { size: "L" } }], publish: "draft" },
+      { title: "Extra-Thick Yoga Mat", cat: "yoga-mindfulness", tags: ["yoga mat", "yoga", "bestseller"], description: "Non-slip ½\" yoga mat with alignment markers. Extra cushion for joints — perennial US yoga bestseller.", variants: [{ name: "68\"", sku: "LB-MAT-68", price: 3499, sale: 2999, stock: 35, options: { length: "68\"" } }, { name: "74\"", sku: "LB-MAT-74", price: 3999, stock: 20, options: { length: "74\"" } }], returnInfo: "30-day returns if unused with tags." },
+      { title: "Adjustable Posture Corrector", cat: "wellness-essentials", tags: ["posture corrector", "wellness", "bestseller"], description: "Breathable posture brace with adjustable straps for desk days and light activity. Top wellness search item.", variants: [{ name: "S/M", sku: "LB-CUSH-IN", price: 1999, sale: 1699, stock: 50, options: { size: "S/M" } }, { name: "L/XL", sku: "LB-CUSH-SD", price: 2199, stock: 40, options: { size: "L/XL" } }] },
+      { title: "Electric Heating Pad", cat: "recovery-self-care", tags: ["heating pad", "recovery", "bestseller"], description: "Large heating pad with multiple heat settings and auto shut-off. Desk-day and recovery staple.", variants: [{ name: "Standard", sku: "LB-WRAP-1", price: 2499, sale: 2199, stock: 40 }] },
+      { title: "Neck & Shoulder Massager", cat: "recovery-self-care", tags: ["neck massager", "recovery", "bestseller"], description: "Shiatsu-style neck massager with heat for tight shoulders after screen time. High-volume wellness SKU.", variants: [{ name: "Standard", sku: "LB-STRAP-1", price: 3999, sale: 3499, stock: 28 }], returnInfo: "14-day returns if unused. Electronics must be unopened." },
+      { title: "Non-Slip Yoga Socks", cat: "yoga-mindfulness", tags: ["yoga socks", "yoga", "bestseller"], description: "Grip-sole yoga and Pilates socks with silicone dots. Studio and home practice favourite.", variants: [{ name: "M", sku: "LB-GLV-M", price: 1299, stock: 45, options: { size: "M" } }, { name: "L", sku: "LB-GLV-L", price: 1299, stock: 40, options: { size: "L" } }], publish: "draft" },
     ],
   },
   {
@@ -343,13 +559,13 @@ const VENDORS: { store: string; owner: string; email: string; region: string; su
     owner: "Sam Okonkwo",
     email: "sam@restore-lab.example.com",
     region: "TX",
-    summary: "Recovery and core tools for athletes — rollers, percussion massage and ab training.",
+    summary: "Recovery bestsellers — foam rollers, massage guns and sleep support for athletes and desk workers.",
     categories: ["Recovery & Self-Care", "Fitness Equipment"],
     products: [
-      { title: "High-Density Foam Roller", cat: "recovery-self-care", tags: ["foam roller", "mobility"], description: "36-inch firm foam roller for myofascial release. Textured surface for deeper work.", variants: [{ name: "Firm", sku: "RL-ROLL-F", price: 3400, stock: 30 }] },
-      { title: "Percussion Massage Gun", cat: "recovery-self-care", tags: ["massage", "recovery"], description: "Quiet brushless motor with 5 speeds and 4 heads. USB-C rechargeable; carry case included.", variants: [{ name: "Standard kit", sku: "RL-GUN-1", price: 12900, sale: 10900, stock: 10 }], returnInfo: "14-day returns if unused. Electronics must be unopened." },
-      { title: "Cast Iron Kettlebell", cat: "fitness-equipment", tags: ["kettlebell", "strength"], description: "Powder-coated cast iron kettlebell with flat base. Single piece, no weak welds.", variants: [{ name: "16 kg", sku: "RL-KB-16", price: 5900, stock: 14, options: { weight: "16 kg" } }, { name: "24 kg", sku: "RL-KB-24", price: 7900, stock: 8, options: { weight: "24 kg" } }] },
-      { title: "Ab Roller Wheel", cat: "fitness-equipment", tags: ["ab roller", "core", "gym accessory"], description: "Dual-wheel ab roller with non-slip grips. Compact core tool for home or commercial floors.", variants: [{ name: "Dual wheel", sku: "RL-AB-1", price: 2800, stock: 45 }] },
+      { title: "High-Density Foam Roller", cat: "recovery-self-care", tags: ["foam roller", "recovery", "bestseller"], description: "Firm foam roller for myofascial release after workouts and desk days. One of the highest-volume US fitness accessories.", variants: [{ name: "Firm 18\"", sku: "RL-ROLL-F", price: 2299, sale: 1899, stock: 55 }] },
+      { title: "Deep Tissue Massage Gun", cat: "recovery-self-care", tags: ["massage gun", "recovery", "bestseller"], description: "Quiet brushless percussion massager with multiple speeds and heads. Carry case included — dropship recovery favourite.", variants: [{ name: "Standard kit", sku: "RL-GUN-1", price: 4999, sale: 3999, stock: 25 }], returnInfo: "14-day returns if unused. Electronics must be unopened." },
+      { title: "Blackout Sleep Mask Pack", cat: "wellness-essentials", tags: ["sleep mask", "wellness", "bestseller"], description: "Soft contoured sleep masks (pack) for travel and night-shift recovery. Lightweight wellness bestseller.", variants: [{ name: "2-pack", sku: "RL-SLEEP-7", price: 1299, stock: 100 }] },
+      { title: "Ab Roller Wheel", cat: "fitness-equipment", tags: ["ab roller", "core", "fitness"], description: "Dual-wheel ab roller with non-slip grips. Compact core tool for home floors.", variants: [{ name: "Dual wheel", sku: "RL-AB-1", price: 1899, stock: 60 }] },
     ],
   },
 ];
@@ -375,10 +591,10 @@ async function main() {
     where: { id: 1 },
     data: {
       marketplaceName: "Abundance Exchange",
-      tagline: "Gym gear & training accessories from independent makers.",
-      heroHeadline: "Built for the gym — straps, wraps, bells and more",
-      heroSubheadline: "Shop lifting accessories, strength tools and recovery gear from makers who train.",
-      recruitmentCategories: ["Fitness", "Gym Accessories", "Nutrition", "Strength", "Recovery"],
+      tagline: "Health, wellness & fitness bestsellers from independent makers.",
+      heroHeadline: "Feel better. Move better. Shop bestsellers.",
+      heroSubheadline: "Recovery tools, home fitness and daily wellness picks that shoppers actually reorder — from reviewed independent brands.",
+      recruitmentCategories: ["Health & Wellness", "Fitness", "Recovery", "Nutrition", "Yoga"],
     },
   });
 
@@ -412,8 +628,24 @@ async function main() {
   }
   const [peak, vital, lotus, restore] = vendors;
   await setVendorCommissionOverride(adminA, vital.id, 800, "Demo launch-partner rate — placeholder");
-  for (const p of [peak.products[0], vital.products[0], lotus.products[0]]) await moderateProduct(adminA, p.id, { decision: "feature" });
-  await adjustStock(vital.actor, (await db.productVariant.findFirstOrThrow({ where: { sku: "VR-MULTI-60" } })).id, { delta: 12, note: "Demo restock" });
+  // Feature US dropship bestsellers on the homepage Best sellers shelf
+  for (const p of [
+    peak.products[0], // push-up board
+    peak.products[1], // resistance bands
+    vital.products[0], // plant protein
+    vital.products[1], // sleep mask
+    vital.products[2], // compression socks
+    lotus.products[0], // yoga mat
+    lotus.products[1], // posture corrector
+    lotus.products[2], // heating pad
+    lotus.products[3], // neck massager
+    restore.products[0], // foam roller
+    restore.products[1], // massage gun
+    restore.products[2], // sleep mask pack
+  ]) {
+    await moderateProduct(adminA, p.id, { decision: "feature" });
+  }
+  await adjustStock(vital.actor, (await db.productVariant.findFirstOrThrow({ where: { sku: "VR-ELEC-20" } })).id, { delta: 12, note: "Demo restock" });
 
   // Pending applicants for the admin review queue
   await applyAsVendor(null, { name: "Rosa Delgado", email: "rosa@flow-studio.example.com", password: DEMO_PASSWORD, storeName: "Flow Studio Wear", businessName: "Flow Studio Wear (demo)", businessType: "sole_proprietor", country: "US", region: "CA", supportEmail: "rosa@flow-studio.example.com", productCategories: ["Activewear"], productSummary: "Sustainable yoga apparel and studio-ready sets made from recycled fibres.", estimatedSkuCount: 35, fulfillmentMethod: "self_ship", agreeToTerms: true });
@@ -446,9 +678,9 @@ async function main() {
     await updateFulfillment(v.actor, vo(o1, v.id).id, { status: "SHIPPED", carrier, trackingNumber: tracking });
     await updateFulfillment(v.actor, vo(o1, v.id).id, { status: "DELIVERED" });
   }
-  await createReview(ava, { orderItemId: vo(o1, peak.id).items[0].id, rating: 5, title: "Great bands", body: "Solid resistance and the door anchor is sturdy. Perfect for travel workouts." });
-  await createReview(ava, { orderItemId: vo(o1, lotus.id).items[0].id, rating: 5, title: "Grip when sweaty", body: "Cork surface stays grippy through vinyasa. Love the natural feel." });
-  const r1 = await requestRefund(ava, o1.number, { vendorOrderId: vo(o1, vital.id).id, items: [{ orderItemId: vo(o1, vital.id).items[0].id, quantity: 1 }], reason: "Tea box arrived crushed (demo)" });
+  await createReview(ava, { orderItemId: vo(o1, peak.id).items[0].id, rating: 5, title: "Great bands", body: "Solid resistance and the door anchor is sturdy. Perfect for home workouts." });
+  await createReview(ava, { orderItemId: vo(o1, lotus.id).items[0].id, rating: 5, title: "Cushion that lasts", body: "Extra-thick mat stays grippy through vinyasa. Knees thank me on longer flows." });
+  const r1 = await requestRefund(ava, o1.number, { vendorOrderId: vo(o1, vital.id).id, items: [{ orderItemId: vo(o1, vital.id).items[0].id, quantity: 1 }], reason: "Sleep mask packing crushed (demo)" });
   await decideRefund(adminA, r1.id, { decision: "approve", restock: false });
 
   // 2. Delivered order awaiting a refund decision
