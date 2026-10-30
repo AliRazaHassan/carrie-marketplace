@@ -25,7 +25,7 @@ type Props = {
   secondaryLabel?: string;
 };
 
-/** Full-bleed hero with live product tiles ? Abundance Exchange. */
+/** Full-bleed gym hero — brand first, one headline, accessory tiles. */
 export function HomeHero({
   brand,
   tagline,
@@ -33,99 +33,92 @@ export function HomeHero({
   subheadline,
   backgroundImage,
   products = [],
-  primaryHref = "/products",
-  primaryLabel = "Shop products",
+  primaryHref = "/products?category=fitness-equipment",
+  primaryLabel = "Shop gym gear",
   secondaryHref = "/vendors",
-  secondaryLabel = "Browse shops",
+  secondaryLabel = "Browse makers",
 }: Props) {
   const reduce = useReducedMotion();
   const tiles = products.slice(0, 4);
 
   return (
-    <section className="relative isolate flex min-h-[88vh] w-full flex-col justify-end overflow-hidden">
+    <section className="relative isolate min-h-[min(92vh,52rem)] w-full overflow-hidden bg-slate-950">
       <motion.img
         src={backgroundImage}
         alt=""
         decoding="async"
-        className="absolute inset-0 h-full w-full object-cover"
-        initial={reduce ? false : { scale: 1.08, opacity: 0.75 }}
+        className="absolute inset-0 h-full w-full object-cover object-[center_30%]"
+        initial={reduce ? false : { scale: 1.06, opacity: 0.7 }}
         animate={reduce ? undefined : { scale: 1, opacity: 1 }}
-        transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-950/55 to-slate-950/30" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgba(255,255,255,0.12),transparent_42%)]" />
+      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/70 to-slate-950/35" />
+      <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-slate-950/40" />
 
-      <div className="relative z-10 w-full px-4 pb-10 pt-28 sm:px-6 sm:pb-14 lg:px-8">
+      <div className="relative z-10 mx-auto flex min-h-[min(92vh,52rem)] w-full max-w-[1440px] flex-col justify-end px-4 pb-10 pt-28 sm:px-6 sm:pb-14 lg:px-10">
         <motion.div
-          className="flex flex-col gap-10 lg:flex-row lg:items-end lg:justify-between"
-          initial={reduce ? false : { opacity: 0, y: 18 }}
+          className="max-w-2xl"
+          initial={reduce ? false : { opacity: 0, y: 20 }}
           animate={reduce ? undefined : { opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
         >
-          <div className="min-w-0 max-w-xl">
-            <p className="text-[clamp(2.4rem,6.5vw,4.5rem)] font-semibold leading-[0.95] tracking-tight text-white" style={{ fontFamily: "var(--font-display)" }}>
-              {brand}
-            </p>
-            <p className="mt-3 text-[0.7rem] font-semibold uppercase tracking-[0.22em] text-white/65 sm:text-xs">{tagline}</p>
-            <h1 className="mt-4 text-xl font-medium leading-snug text-white/95 sm:text-2xl md:text-3xl" style={{ fontFamily: "var(--font-display)" }}>
-              {headline}
-            </h1>
-            <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/75 sm:text-base">{subheadline}</p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link
-                href={primaryHref}
-                className={clsx(
-                  "inline-flex h-12 items-center justify-center rounded-full bg-white px-7 text-sm font-semibold text-slate-900",
-                  "shadow-lg shadow-black/20 transition hover:bg-amber-50",
-                )}
-              >
-                {primaryLabel}
-              </Link>
-              <Link
-                href={secondaryHref}
-                className="inline-flex h-12 items-center justify-center rounded-full border border-white/40 px-6 text-sm font-medium text-white backdrop-blur hover:bg-white/10"
-              >
-                {secondaryLabel}
-              </Link>
-            </div>
-          </div>
-
-          {tiles.length > 0 && (
-            <motion.div
-              className="grid w-full max-w-xl grid-cols-2 gap-3 sm:gap-4"
-              initial={reduce ? false : { opacity: 0, y: 24 }}
-              animate={reduce ? undefined : { opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          <p
+            className="text-[clamp(2.75rem,7vw,5rem)] font-semibold leading-[0.92] tracking-tight text-white"
+            style={{ fontFamily: "var(--font-display)" }}
+          >
+            {brand}
+          </p>
+          <p className="mt-3 text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-emerald-300/90 sm:text-xs">{tagline}</p>
+          <h1 className="mt-5 max-w-xl text-2xl font-semibold leading-tight tracking-tight text-white sm:text-3xl md:text-4xl" style={{ fontFamily: "var(--font-display)" }}>
+            {headline}
+          </h1>
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-white/70 sm:text-base">{subheadline}</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link
+              href={primaryHref}
+              className={clsx(
+                "inline-flex h-12 items-center justify-center rounded-full bg-emerald-400 px-7 text-sm font-semibold text-slate-950",
+                "shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-300",
+              )}
             >
-              {tiles.map((p, i) => (
-                <Link
-                  key={p.slug}
-                  href={`/products/${p.slug}`}
-                  className={clsx(
-                    "group overflow-hidden rounded-2xl border border-white/20 bg-white/10 shadow-lg shadow-black/25 backdrop-blur-md transition hover:bg-white/15",
-                    i === 0 && "sm:translate-y-2",
-                    i === 1 && "sm:-translate-y-1",
-                    i === 2 && "sm:-translate-y-2",
-                    i === 3 && "sm:translate-y-1",
-                  )}
-                >
-                  <div className="aspect-[4/3] overflow-hidden bg-slate-800/40">
-                    {p.imageUrl ? (
-                      <img src={p.imageUrl} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.05]" />
-                    ) : null}
-                  </div>
-                  <div className="p-3 text-white">
-                    <div className="truncate text-sm font-semibold">{p.title}</div>
-                    <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-white/70">
-                      <span className="truncate">{p.vendorName}</span>
-                      <span className="shrink-0 font-medium text-white">{p.priceLabel}</span>
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </motion.div>
-          )}
+              {primaryLabel}
+            </Link>
+            <Link
+              href={secondaryHref}
+              className="inline-flex h-12 items-center justify-center rounded-full border border-white/35 px-6 text-sm font-medium text-white backdrop-blur-sm hover:bg-white/10"
+            >
+              {secondaryLabel}
+            </Link>
+          </div>
         </motion.div>
+
+        {tiles.length > 0 && (
+          <motion.div
+            className="mt-10 grid grid-cols-2 gap-3 sm:mt-12 sm:grid-cols-4 sm:gap-4"
+            initial={reduce ? false : { opacity: 0, y: 28 }}
+            animate={reduce ? undefined : { opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {tiles.map((p) => (
+              <Link
+                key={p.slug}
+                href={`/products/${p.slug}`}
+                className="group overflow-hidden rounded-2xl border border-white/15 bg-white/8 shadow-xl shadow-black/30 backdrop-blur-md transition hover:border-emerald-400/40 hover:bg-white/12"
+              >
+                <div className="aspect-[5/4] overflow-hidden bg-slate-800">
+                  {p.imageUrl ? (
+                    <img src={p.imageUrl} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.05]" />
+                  ) : null}
+                </div>
+                <div className="space-y-0.5 p-3 text-white">
+                  <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-emerald-300/80">{p.vendorName}</p>
+                  <p className="line-clamp-2 text-sm font-semibold leading-snug">{p.title}</p>
+                  <p className="text-xs font-medium text-white/75">{p.priceLabel}</p>
+                </div>
+              </Link>
+            ))}
+          </motion.div>
+        )}
       </div>
     </section>
   );

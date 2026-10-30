@@ -83,8 +83,76 @@ async function guard(): Promise<boolean> {
   return true;
 }
 
+/** Retitle soft demo SKUs into gym accessories without a full wipe. */
+async function refreshGymDemoProducts() {
+  const rewrites: { match: string; title: string; description: string; tags: string[] }[] = [
+    {
+      match: "Herbal Wellness Tea",
+      title: "Protein Shaker Bottle",
+      description: "Leak-proof 28 oz shaker with mixing ball and wide mouth. Fits most gym-bag side pockets.",
+      tags: ["shaker", "protein", "gym accessory"],
+    },
+    {
+      match: "Essential Oil Roller Trio",
+      title: "Lifting Straps Pair",
+      description: "Cotton deadlift straps with reinforced stitching. Lock in heavy pulls without grip failure.",
+      tags: ["lifting straps", "strength", "gym accessory"],
+    },
+    {
+      match: "Meditation Cushion",
+      title: "Wrist Wraps",
+      description: "Stiff cotton wraps with thumb loop for heavy presses. Adjustable velcro closure.",
+      tags: ["wrist wraps", "strength", "gym accessory"],
+    },
+    {
+      match: "Cork Yoga Mat",
+      title: "Pull-Up Assist Band",
+      description: "Heavy-duty latex band for assisted pull-ups, mobility and warm-ups. Colour-coded resistance.",
+      tags: ["pull-up band", "bands", "gym accessory"],
+    },
+    {
+      match: "Gratitude Habit Journal",
+      title: "Gym Lifting Gloves",
+      description: "Padded palm gloves with wrist support for bar work and machine rows. Breathable mesh back.",
+      tags: ["gym gloves", "lifting", "gym accessory"],
+    },
+    {
+      match: "Magnesium Sleep Sachet Set",
+      title: "Ab Roller Wheel",
+      description: "Dual-wheel ab roller with non-slip grips. Compact core tool for home or commercial floors.",
+      tags: ["ab roller", "core", "gym accessory"],
+    },
+    {
+      match: "Greens Superfood Blend",
+      title: "Creatine Monohydrate",
+      description: "Micronized creatine for strength blocks. Unflavoured — mix into water or your shaker.",
+      tags: ["creatine", "strength", "supplements"],
+    },
+    {
+      match: "Daily Multivitamin",
+      title: "Electrolyte Training Packs",
+      description: "Single-serve electrolyte sachets for long sessions. Sodium, potassium and magnesium.",
+      tags: ["electrolyte", "hydration", "training"],
+    },
+  ];
+  for (const r of rewrites) {
+    const rows = await db.product.findMany({ where: { title: r.match }, select: { id: true } });
+    for (const row of rows) {
+      await db.product.update({ where: { id: row.id }, data: { title: r.title, description: r.description, tags: r.tags } });
+    }
+  }
+  await db.vendor.updateMany({
+    where: { name: "Lotus Breath" },
+    data: {
+      tagline: "Lifting straps, wraps and gym-bag essentials for serious training.",
+      description: "Gym accessories for lifters — straps, wraps, bands and gloves built for bar work and high-volume sessions.",
+    },
+  });
+}
+
 /** Points demo listings at stock photography (also used after ephemeral-disk deploys). */
 async function restorePlaceholders() {
+  await refreshGymDemoProducts();
   const products = await db.product.findMany({ select: { id: true, title: true, images: { select: { id: true, url: true } } } });
   for (const p of products) {
     const url = photoFor(p.title);
@@ -105,9 +173,9 @@ async function restorePlaceholders() {
     where: { id: 1 },
     data: {
       marketplaceName: "Abundance Exchange",
-      tagline: "Health, wellness & fitness from independent makers.",
-      heroHeadline: "Fitness, nutrition and recovery — shop real products",
-      heroSubheadline: "Browse gear, supplements, yoga and self-care from reviewed independent shops. One cart, one checkout.",
+      tagline: "Gym gear & training accessories from independent makers.",
+      heroHeadline: "Built for the gym — straps, wraps, bells and more",
+      heroSubheadline: "Shop lifting accessories, strength tools and recovery gear from makers who train.",
     },
   });
   console.log("Database already populated; demo seed skipped and placeholder images restored.");
@@ -250,23 +318,24 @@ const VENDORS: { store: string; owner: string; email: string; region: string; su
     categories: ["Supplements & Nutrition", "Wellness Essentials"],
     products: [
       { title: "Plant Protein Powder", cat: "supplements-nutrition", tags: ["protein", "vegan", "nutrition"], description: "Pea and rice protein blend with 20g protein per serving. Unflavoured and chocolate options. Third-party tested (demo claim).", variants: [{ name: "Chocolate 1 lb", sku: "VR-PRO-CH", price: 3900, stock: 35, options: { flavor: "Chocolate" } }, { name: "Vanilla 1 lb", sku: "VR-PRO-VN", price: 3900, stock: 22, options: { flavor: "Vanilla" } }], returnInfo: "Unopened jars only within 30 days. Opened supplements are final sale." },
-      { title: "Daily Multivitamin", cat: "supplements-nutrition", tags: ["vitamins", "daily"], description: "Once-daily multivitamin with vitamin D, B-complex and zinc for general wellness support.", variants: [{ name: "60 capsules", sku: "VR-MULTI-60", price: 2400, stock: 50 }] },
-      { title: "Greens Superfood Blend", cat: "supplements-nutrition", tags: ["greens", "superfood"], description: "Spirulina, chlorella and leafy greens powder. Mix into water or smoothies — mild citrus taste.", variants: [{ name: "30 servings", sku: "VR-GREEN-30", price: 4500, sale: 3900, stock: 18 }] },
-      { title: "Herbal Wellness Tea", cat: "wellness-essentials", tags: ["tea", "herbal", "calm"], description: "Caffeine-free evening blend with chamomile, lemon balm and mint. 20 biodegradable sachets.", variants: [{ name: "Box of 20", sku: "VR-TEA-20", price: 1600, stock: 60 }] },
+      { title: "Electrolyte Training Packs", cat: "supplements-nutrition", tags: ["electrolyte", "hydration", "training"], description: "Single-serve electrolyte sachets for long sessions. Sodium, potassium and magnesium.", variants: [{ name: "20 packs", sku: "VR-ELEC-20", price: 2400, stock: 50 }] },
+      { title: "Creatine Monohydrate", cat: "supplements-nutrition", tags: ["creatine", "strength", "supplements"], description: "Micronized creatine for strength blocks. Unflavoured — mix into water or your shaker.", variants: [{ name: "300 g", sku: "VR-CREAT-300", price: 2900, sale: 2500, stock: 28 }] },
+      { title: "Protein Shaker Bottle", cat: "fitness-equipment", tags: ["shaker", "protein", "gym accessory"], description: "Leak-proof 28 oz shaker with mixing ball and wide mouth. Fits most gym-bag side pockets.", variants: [{ name: "Black", sku: "VR-SHK-BK", price: 1600, stock: 60, options: { color: "Black" } }] },
     ],
   },
+
   {
     store: "Lotus Breath",
     owner: "Maya Chen",
     email: "maya@lotus-breath.example.com",
     region: "OR",
-    summary: "Yoga mats, cushions and mindfulness tools for studio and home practice.",
-    categories: ["Yoga & Mindfulness", "Wellness Essentials"],
+    summary: "Gym accessories for lifters — straps, wraps, assist bands and gloves for bar work.",
+    categories: ["Fitness Equipment", "Activewear"],
     products: [
-      { title: "Cork Yoga Mat", cat: "yoga-mindfulness", tags: ["yoga", "mat", "cork"], description: "Natural cork top with natural rubber base. Grippy when damp, antimicrobial surface, 4 mm thick.", variants: [{ name: "Standard 68 in", sku: "LB-MAT-68", price: 7800, stock: 15 }, { name: "Long 74 in", sku: "LB-MAT-74", price: 8800, stock: 8 }], returnInfo: "30-day returns if unused with tags. Hygiene items cannot be returned once opened." },
-      { title: "Meditation Cushion", cat: "yoga-mindfulness", tags: ["meditation", "cushion"], description: "Buckwheat-fill zabuton-style cushion with removable washable cover. Supports seated practice.", variants: [{ name: "Indigo", sku: "LB-CUSH-IN", price: 5400, stock: 12, options: { color: "Indigo" } }, { name: "Sand", sku: "LB-CUSH-SD", price: 5400, stock: 9, options: { color: "Sand" } }] },
-      { title: "Essential Oil Roller Trio", cat: "wellness-essentials", tags: ["oils", "aromatherapy"], description: "Travel rollers: Focus, Calm and Restore blends diluted in jojoba. For external use only.", variants: [{ name: "Trio", sku: "LB-OIL-3", price: 3600, stock: 25 }] },
-      { title: "Gratitude Habit Journal", cat: "wellness-essentials", tags: ["journal", "mindfulness"], description: "Undated 90-day journal with morning intention and evening reflection prompts.", variants: [{ name: "Softcover", sku: "LB-JRN-1", price: 2200, stock: 40 }], publish: "draft" },
+      { title: "Pull-Up Assist Band", cat: "fitness-equipment", tags: ["pull-up band", "bands", "gym accessory"], description: "Heavy-duty latex band for assisted pull-ups, mobility and warm-ups. Colour-coded resistance.", variants: [{ name: "Light", sku: "LB-BAND-L", price: 2200, stock: 20, options: { resistance: "Light" } }, { name: "Heavy", sku: "LB-BAND-H", price: 2800, stock: 14, options: { resistance: "Heavy" } }], returnInfo: "30-day returns if unused with tags." },
+      { title: "Wrist Wraps", cat: "fitness-equipment", tags: ["wrist wraps", "strength", "gym accessory"], description: "Stiff cotton wraps with thumb loop for heavy presses. Adjustable velcro closure.", variants: [{ name: "Pair", sku: "LB-WRAP-1", price: 2400, stock: 35 }] },
+      { title: "Lifting Straps Pair", cat: "fitness-equipment", tags: ["lifting straps", "strength", "gym accessory"], description: "Cotton deadlift straps with reinforced stitching. Lock in heavy pulls without grip failure.", variants: [{ name: "Standard", sku: "LB-STRAP-1", price: 1800, stock: 40 }] },
+      { title: "Gym Lifting Gloves", cat: "activewear", tags: ["gym gloves", "lifting", "gym accessory"], description: "Padded palm gloves with wrist support for bar work and machine rows. Breathable mesh back.", variants: [{ name: "M", sku: "LB-GLV-M", price: 2600, stock: 18, options: { size: "M" } }, { name: "L", sku: "LB-GLV-L", price: 2600, stock: 16, options: { size: "L" } }], publish: "draft" },
     ],
   },
   {
@@ -274,13 +343,13 @@ const VENDORS: { store: string; owner: string; email: string; region: string; su
     owner: "Sam Okonkwo",
     email: "sam@restore-lab.example.com",
     region: "TX",
-    summary: "Recovery tools for athletes and desk workers — rollers, percussion massage and sleep aids.",
+    summary: "Recovery and core tools for athletes — rollers, percussion massage and ab training.",
     categories: ["Recovery & Self-Care", "Fitness Equipment"],
     products: [
       { title: "High-Density Foam Roller", cat: "recovery-self-care", tags: ["foam roller", "mobility"], description: "36-inch firm foam roller for myofascial release. Textured surface for deeper work.", variants: [{ name: "Firm", sku: "RL-ROLL-F", price: 3400, stock: 30 }] },
       { title: "Percussion Massage Gun", cat: "recovery-self-care", tags: ["massage", "recovery"], description: "Quiet brushless motor with 5 speeds and 4 heads. USB-C rechargeable; carry case included.", variants: [{ name: "Standard kit", sku: "RL-GUN-1", price: 12900, sale: 10900, stock: 10 }], returnInfo: "14-day returns if unused. Electronics must be unopened." },
       { title: "Cast Iron Kettlebell", cat: "fitness-equipment", tags: ["kettlebell", "strength"], description: "Powder-coated cast iron kettlebell with flat base. Single piece, no weak welds.", variants: [{ name: "16 kg", sku: "RL-KB-16", price: 5900, stock: 14, options: { weight: "16 kg" } }, { name: "24 kg", sku: "RL-KB-24", price: 7900, stock: 8, options: { weight: "24 kg" } }] },
-      { title: "Magnesium Sleep Sachet Set", cat: "recovery-self-care", tags: ["sleep", "magnesium", "recovery"], description: "Bath soak sachets with magnesium flakes and lavender. Seven single-use packs.", variants: [{ name: "7-pack", sku: "RL-SLEEP-7", price: 2800, stock: 45 }] },
+      { title: "Ab Roller Wheel", cat: "fitness-equipment", tags: ["ab roller", "core", "gym accessory"], description: "Dual-wheel ab roller with non-slip grips. Compact core tool for home or commercial floors.", variants: [{ name: "Dual wheel", sku: "RL-AB-1", price: 2800, stock: 45 }] },
     ],
   },
 ];
@@ -306,10 +375,10 @@ async function main() {
     where: { id: 1 },
     data: {
       marketplaceName: "Abundance Exchange",
-      tagline: "Health, wellness & fitness from independent makers.",
-      heroHeadline: "Fitness, nutrition and recovery — shop real products",
-      heroSubheadline: "Browse gear, supplements, yoga and self-care from reviewed independent shops. One cart, one checkout.",
-      recruitmentCategories: ["Fitness", "Wellness", "Nutrition", "Yoga", "Recovery"],
+      tagline: "Gym gear & training accessories from independent makers.",
+      heroHeadline: "Built for the gym — straps, wraps, bells and more",
+      heroSubheadline: "Shop lifting accessories, strength tools and recovery gear from makers who train.",
+      recruitmentCategories: ["Fitness", "Gym Accessories", "Nutrition", "Strength", "Recovery"],
     },
   });
 

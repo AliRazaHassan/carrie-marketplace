@@ -46,12 +46,12 @@ function Section({
 
 export default async function HomePage() {
   const settings = await getPageSettings();
-  const [featured, newest, fitness, yoga, nutrition, recovery, categories, vendors, promos, testimonials, posts] =
+  const [featured, newest, fitness, accessories, nutrition, recovery, categories, vendors, promos, testimonials, posts] =
     await Promise.all([
       searchProducts({ featuredOnly: true, pageSize: 8 }),
       searchProducts({ sort: "newest", pageSize: 8 }),
       searchProducts({ category: "fitness-equipment", pageSize: 4 }),
-      searchProducts({ category: "yoga-mindfulness", pageSize: 4 }),
+      searchProducts({ q: "straps wraps gloves band shaker accessory", pageSize: 4 }),
       searchProducts({ category: "supplements-nutrition", pageSize: 4 }),
       searchProducts({ category: "recovery-self-care", pageSize: 4 }),
       db.category.findMany({
@@ -91,9 +91,10 @@ export default async function HomePage() {
     ]);
 
   const hasCatalog = newest.total > 0;
-  const heroImage = photoFor("marketplace hero");
-  const heroPool = [...featured.items];
-  for (const p of newest.items) {
+  const heroImage = photoFor("gym marketplace hero");
+  const gymShelf = [...fitness.items, ...accessories.items, ...recovery.items, ...featured.items, ...newest.items];
+  const heroPool: typeof featured.items = [];
+  for (const p of gymShelf) {
     if (heroPool.length >= 4) break;
     if (!heroPool.some((x) => x.id === p.id)) heroPool.push(p);
   }
@@ -137,7 +138,7 @@ export default async function HomePage() {
       )}
 
       {categories.length > 0 && (
-        <Section title="Shop by focus" description="Fitness, nutrition, yoga and recovery." href="/products" linkLabel="All products">
+        <Section title="Shop by focus" description="Strength gear, accessories, nutrition and recovery." href="/products" linkLabel="All products">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {categories.map((c) => {
               const image = c.imageUrl || photoFor(c.name);
@@ -172,20 +173,20 @@ export default async function HomePage() {
         </Section>
       )}
 
-      {yoga.items.length > 0 && (
-        <Section title="Yoga & stillness" description="Mats, cushions and tools for practice at home or studio." href="/products?category=yoga-mindfulness" linkLabel="Shop yoga">
-          <ProductGrid items={yoga.items} />
+      {accessories.items.length > 0 && (
+        <Section title="Bag accessories" description="Straps, wraps, bands and gloves for serious sessions." href="/products?q=gym+accessory" linkLabel="Shop accessories">
+          <ProductGrid items={accessories.items} />
         </Section>
       )}
 
       {nutrition.items.length > 0 && (
-        <Section title="Fuel clean" description="Plant protein, greens and daily supplements without the hype." href="/products?category=supplements-nutrition" linkLabel="Shop nutrition" tone="band">
+        <Section title="Fuel the work" description="Protein, creatine and electrolytes for training days." href="/products?category=supplements-nutrition" linkLabel="Shop nutrition" tone="band">
           <ProductGrid items={nutrition.items} />
         </Section>
       )}
 
       {recovery.items.length > 0 && (
-        <Section title="Recover well" description="Foam rollers, massage tools and rest-day essentials." href="/products?category=recovery-self-care" linkLabel="Shop recovery">
+        <Section title="Recover harder" description="Foam rollers, massage guns and mobility tools." href="/products?category=recovery-self-care" linkLabel="Shop recovery">
           <ProductGrid items={recovery.items} />
         </Section>
       )}
