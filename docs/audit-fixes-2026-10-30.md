@@ -34,6 +34,10 @@ Base: `d8d058f2605ecf1afc1701c432cbf95e696b8076` (includes the latest dashboard 
 
 New real-PostgreSQL scenarios cover provider-success/database-failure recovery, pending refunds, network-unknown retries, concurrent approvals, and gateway outage/cart recovery. They must pass in CI before merging the financial changes.
 
+## GitHub CI result
+
+PR #1 triggered [run 41029157297](https://github.com/AliRazaHassan/carrie-marketplace/actions/runs/41029157297) for commit `6772e3bf34c064033d3046dd4b626d056e41cb6f`. GitHub returned a failed `verify` job (123974431597) with no steps or log URL. The cause is not established; this is not evidence that the new regression tests executed or passed. The PR remains a draft until the CI execution blocker is resolved and PostgreSQL/E2E checks run successfully.
+
 ## Deployment configuration still required
 
 This branch does not enable real payments or send email by inventing credentials. On the existing Render service:
@@ -53,3 +57,4 @@ The optional OpenAI adapter remains available; absent its configuration, the ass
 The public demo-login/P0 finding was explicitly excluded by the user. Demo account presentation and existing passwords/sessions were not changed.
 
 No merge, production deployment, credential rotation, paid infrastructure provisioning, or real financial transaction was performed.
+
