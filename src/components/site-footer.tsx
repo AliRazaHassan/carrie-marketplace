@@ -15,6 +15,8 @@ export async function SiteFooter() {
           <ul className="mt-2 space-y-1.5 text-muted">
             <li><Link href="/products" className="hover:text-ink">All products</Link></li>
             <li><Link href="/vendors" className="hover:text-ink">Shops</Link></li>
+            <li><Link href="/blog" className="hover:text-ink">Journal</Link></li>
+            <li><Link href="/chat" className="hover:text-ink">Shopping chat</Link></li>
             <li><Link href="/cart" className="hover:text-ink">Cart</Link></li>
             <li><Link href="/support" className="hover:text-ink">Contact support</Link></li>
           </ul>

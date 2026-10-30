@@ -10,7 +10,7 @@ import { ButtonLink, EmptyState } from "@/components/ui";
 
 export default async function HomePage() {
   const settings = await getPageSettings();
-  const [featured, newest, categories, vendors] = await Promise.all([
+  const [featured, newest, categories, vendors, promos, testimonials, posts] = await Promise.all([
     searchProducts({ featuredOnly: true, pageSize: 8 }),
     searchProducts({ sort: "newest", pageSize: 8 }),
     db.category.findMany({
@@ -38,6 +38,14 @@ export default async function HomePage() {
           select: { id: true, slug: true, title: true, images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } } },
         },
       },
+    }),
+    db.promoBlock.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], take: 3 }),
+    db.testimonial.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], take: 6 }),
+    db.blogPost.findMany({
+      where: { published: true },
+      orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }],
+      take: 3,
+      select: { id: true, slug: true, title: true, excerpt: true, coverUrl: true, authorName: true, publishedAt: true },
     }),
   ]);
   const hasCatalog = newest.total > 0;
@@ -132,7 +140,111 @@ export default async function HomePage() {
         </section>
       )}
 
+      {promos.length > 0 && (
+        <section className="container-page py-12 sm:py-14">
+          <div className="mb-6">
+            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">This season</h2>
+            <p className="mt-1 text-sm text-muted">Campaigns and collections worth a look.</p>
+          </div>
+          <div className={`grid gap-4 ${promos.length === 1 ? "" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
+            {promos.map((p) => (
+              <div key={p.id} className="relative overflow-hidden rounded-2xl border border-line bg-sand/40 p-6 sm:p-8">
+                {p.imageUrl && <img src={p.imageUrl} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" />}
+                <div className="relative">
+                  <h3 className="text-lg font-semibold tracking-tight">{p.title}</h3>
+                  <p className="mt-2 text-sm text-ink-soft">{p.body}</p>
+                  {p.ctaLabel && p.ctaUrl && (
+                    <Link href={p.ctaUrl} className="mt-4 inline-block text-sm font-semibold text-brand-700 hover:underline">
+                      {p.ctaLabel} →
+                    </Link>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <VendorSpotlight vendors={spotlight} />
+
+      {testimonials.length > 0 && (
+        <section className="border-y border-line bg-white/60 py-12 sm:py-14">
+          <div className="container-page">
+            <div className="mb-8 max-w-xl">
+              <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">What shoppers say</h2>
+              <p className="mt-1 text-sm text-muted">Real feedback from buyers who train and recover with gear from our makers.</p>
+            </div>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {testimonials.map((t) => (
+                <blockquote key={t.id} className="flex flex-col">
+                  <div className="text-amber-600" aria-label={`${t.rating} out of 5 stars`}>
+                    {"★".repeat(t.rating)}
+                    <span className="text-line">{"★".repeat(5 - t.rating)}</span>
+                  </div>
+                  <p className="mt-3 flex-1 text-sm leading-relaxed text-ink-soft">&ldquo;{t.quote}&rdquo;</p>
+                  <footer className="mt-4 flex items-center gap-3">
+                    {t.avatarUrl ? (
+                      <img src={t.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
+                    ) : (
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800">
+                        {t.authorName.slice(0, 1)}
+                      </div>
+                    )}
+                    <div>
+                      <div className="text-sm font-semibold">{t.authorName}</div>
+                      {t.authorRole && <div className="text-xs text-muted">{t.authorRole}</div>}
+                    </div>
+                  </footer>
+                </blockquote>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {posts.length > 0 && (
+        <section className="container-page py-12 sm:py-14">
+          <div className="mb-6 flex items-end justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">From the journal</h2>
+              <p className="mt-1 text-sm text-muted">Guides on training, recovery and shopping well.</p>
+            </div>
+            <Link href="/blog" className="text-sm font-semibold text-brand-700 hover:underline">
+              All posts
+            </Link>
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {posts.map((post) => {
+              const cover = post.coverUrl || photoFor(post.title);
+              return (
+                <Link key={post.id} href={`/blog/${post.slug}`} className="group block">
+                  <div className="aspect-[16/10] overflow-hidden rounded-2xl bg-sand">
+                    <img src={cover} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+                  </div>
+                  <div className="mt-3 text-xs text-muted">
+                    {post.authorName}
+                    {post.publishedAt ? ` · ${post.publishedAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : ""}
+                  </div>
+                  <h3 className="mt-1 text-lg font-semibold tracking-tight group-hover:text-brand-700">{post.title}</h3>
+                  <p className="mt-1 line-clamp-2 text-sm text-ink-soft">{post.excerpt}</p>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <section className="container-page pb-4">
+        <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-line bg-sand/50 px-6 py-8 sm:flex-row sm:items-center sm:px-8">
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight">Need a product recommendation?</h2>
+            <p className="mt-1 text-sm text-muted">Chat with the shopping assistant — it only suggests live listings from this marketplace.</p>
+          </div>
+          <ButtonLink href="/chat" size="lg">
+            Open shopping chat
+          </ButtonLink>
+        </div>
+      </section>
 
       <section className="container-page py-12 sm:py-16">
         <div className="relative overflow-hidden rounded-[1.75rem]">

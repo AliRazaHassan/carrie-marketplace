@@ -11,6 +11,8 @@ export async function SiteHeader() {
   const links = [
     { href: "/products", label: "Shop all" },
     { href: "/vendors", label: "Shops" },
+    { href: "/blog", label: "Journal" },
+    { href: "/chat", label: "Chat" },
     { href: "/sell", label: "Sell with us" },
   ];
   return (
