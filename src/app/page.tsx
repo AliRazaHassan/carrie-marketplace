@@ -46,7 +46,7 @@ function Section({
 
 export default async function HomePage() {
   const settings = await getPageSettings();
-  const [featured, newest, fitness, yoga, nutrition, recovery, topRated, under50, categories, vendors, promos, testimonials, posts] =
+  const [featured, newest, fitness, yoga, nutrition, recovery, categories, vendors, promos, testimonials, posts] =
     await Promise.all([
       searchProducts({ featuredOnly: true, pageSize: 8 }),
       searchProducts({ sort: "newest", pageSize: 8 }),
@@ -54,8 +54,6 @@ export default async function HomePage() {
       searchProducts({ category: "yoga-mindfulness", pageSize: 4 }),
       searchProducts({ category: "supplements-nutrition", pageSize: 4 }),
       searchProducts({ category: "recovery-self-care", pageSize: 4 }),
-      searchProducts({ sort: "rating", pageSize: 8 }),
-      searchProducts({ maxPrice: 5000, sort: "price_asc", pageSize: 4 }),
       db.category.findMany({
         where: { isActive: true, parentId: null },
         orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }],
@@ -189,18 +187,6 @@ export default async function HomePage() {
       {recovery.items.length > 0 && (
         <Section title="Recover well" description="Foam rollers, massage tools and rest-day essentials." href="/products?category=recovery-self-care" linkLabel="Shop recovery">
           <ProductGrid items={recovery.items} />
-        </Section>
-      )}
-
-      {under50.items.length > 0 && (
-        <Section title="Under $50" description="Smart picks that keep the cart light." href="/products?max=50" linkLabel="See more deals" tone="sand">
-          <ProductGrid items={under50.items} />
-        </Section>
-      )}
-
-      {topRated.items.length > 0 && (
-        <Section title="Top rated" description="Highest-reviewed products from real shoppers." href="/products?sort=rating" linkLabel="Browse by rating">
-          <ProductGrid items={topRated.items} />
         </Section>
       )}
 
