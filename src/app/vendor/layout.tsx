@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { requirePageActor } from "@/lib/auth/server";
-import { SectionShell } from "@/components/client/section-nav";
+import { GlassShell } from "@/components/dashboard/glass-shell";
 
 export default async function VendorLayout({ children }: { children: React.ReactNode }) {
   const actor = await requirePageActor("/vendor", "VENDOR");
@@ -14,16 +14,20 @@ export default async function VendorLayout({ children }: { children: React.React
     : [0, 0, 0];
   const nav = operating
     ? [
-        { href: "/vendor", label: "Dashboard" },
+        { href: "/vendor", label: "Overview" },
         { href: "/vendor/products", label: "Products" },
         { href: "/vendor/orders", label: "Orders", badge: toFulfill + openRefunds },
-        { href: "/vendor/earnings", label: "Earnings & payouts" },
-        { href: "/vendor/inquiries", label: "Customer inquiries", badge: openTickets },
+        { href: "/vendor/earnings", label: "Earnings" },
+        { href: "/vendor/inquiries", label: "Inquiries", badge: openTickets },
         { href: "/vendor/settings", label: "Store settings" },
       ]
     : [
-        { href: "/vendor", label: "Application status" },
+        { href: "/vendor", label: "Application" },
         ...(actor.vendorStatus !== "SUSPENDED" ? [{ href: "/vendor/settings", label: "Store settings" }] : []),
       ];
-  return <SectionShell title="Vendor" root="/vendor" nav={nav}>{children}</SectionShell>;
+  return (
+    <GlassShell title="Vendor" root="/vendor" nav={nav}>
+      {children}
+    </GlassShell>
+  );
 }

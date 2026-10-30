@@ -102,4 +102,15 @@
   .prose-plain p + p {
     @apply mt-3;
   }
+
+  /* ForiDash-inspired glass panels for admin / vendor control centers */
+  .glass-panel {
+    @apply rounded-2xl border border-white/10 bg-white/8 shadow-[0_8px_40px_rgba(0,0,0,0.25)] backdrop-blur-xl ring-1 ring-inset ring-white/10;
+  }
+  .dash-glass {
+    color: #e8eef7;
+  }
+  .dash-glass a {
+    color: inherit;
+  }
 }

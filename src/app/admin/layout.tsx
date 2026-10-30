@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { requirePageActor } from "@/lib/auth/server";
-import { SectionShell } from "@/components/client/section-nav";
+import { GlassShell } from "@/components/dashboard/glass-shell";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requirePageActor("/admin", "ADMIN");
@@ -13,11 +13,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     db.order.count({ where: { needsReview: true } }),
   ]);
   return (
-    <SectionShell
+    <GlassShell
       title="Admin"
       root="/admin"
       nav={[
-        { href: "/admin", label: "Command center" },
+        { href: "/admin", label: "Overview" },
         { href: "/admin/vendors", label: "Vendors", badge: vendors },
         { href: "/admin/products", label: "Products", badge: products },
         { href: "/admin/orders", label: "Orders", badge: flagged },
@@ -27,15 +27,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         { href: "/admin/categories", label: "Categories" },
         { href: "/admin/reviews", label: "Reviews" },
         { href: "/admin/support", label: "Support", badge: tickets },
-        { href: "/admin/recruitment", label: "Vendor recruitment" },
-        { href: "/admin/content", label: "Homepage content" },
+        { href: "/admin/recruitment", label: "Recruitment" },
+        { href: "/admin/content", label: "Homepage" },
         { href: "/admin/settings", label: "Settings" },
         { href: "/admin/reports", label: "Reports" },
-        { href: "/admin/system", label: "Notifications & jobs" },
+        { href: "/admin/system", label: "Jobs & mail" },
         { href: "/admin/audit", label: "Audit log" },
       ]}
     >
       {children}
-    </SectionShell>
+    </GlassShell>
   );
 }

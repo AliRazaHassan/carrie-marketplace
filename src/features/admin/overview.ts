@@ -65,6 +65,39 @@ export async function getAdminOverview(range: DateRange) {
     WHERE e."type" IN ('SALE','REFUND') AND e."createdAt" >= ${range.from} AND e."createdAt" <= ${range.to}
     GROUP BY v."id", v."name" ORDER BY gross DESC LIMIT 5`;
 
+  const [recentOrders, newCustomers, prevSales] = await Promise.all([
+    db.order.findMany({
+      where: { paidAt: { not: null } },
+      orderBy: { paidAt: "desc" },
+      take: 8,
+      select: {
+        id: true,
+        number: true,
+        totalCents: true,
+        refundedCents: true,
+        paidAt: true,
+        status: true,
+        customer: { select: { name: true, email: true } },
+      },
+    }),
+    db.user.findMany({
+      where: { role: "CUSTOMER", createdAt: { gte: range.from, lte: range.to } },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: { id: true, name: true, email: true, createdAt: true },
+    }),
+    (() => {
+      const span = range.to.getTime() - range.from.getTime();
+      const prevFrom = new Date(range.from.getTime() - Math.max(span, 86_400_000));
+      const prevTo = range.from;
+      return db.order.aggregate({ where: { paidAt: { gte: prevFrom, lt: prevTo } }, _sum: { totalCents: true } });
+    })(),
+  ]);
+
+  const prevGross = prevSales._sum.totalCents ?? 0;
+  const currGross = sales._sum.totalCents ?? 0;
+  const salesDeltaPct = prevGross > 0 ? Math.round(((currGross - prevGross) / prevGross) * 1000) / 10 : null;
+
   return {
     currency: settings.currency,
     grossSalesCents: sales._sum.totalCents ?? 0,
@@ -89,6 +122,9 @@ export async function getAdminOverview(range: DateRange) {
     followUpsDue,
     daily: daily.map((d) => ({ day: d.day.toISOString().slice(0, 10), salesCents: Number(d.sales), orders: Number(d.orders) })),
     topVendors: topVendors.map((t) => ({ id: t.id, name: t.name, grossCents: Number(t.gross), commissionCents: Number(t.commission) })),
+    recentOrders,
+    newCustomers,
+    salesDeltaPct,
   };
 }
 
