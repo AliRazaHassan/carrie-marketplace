@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomToken } from "@/lib/auth/tokens";
 import { AppError } from "@/lib/errors";
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const MAX_CHAT_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 const SIGNATURES: { ext: string; mime: string; test: (b: Buffer) => boolean }[] = [
   { ext: "jpg", mime: "image/jpeg", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
@@ -12,16 +14,65 @@ const SIGNATURES: { ext: string; mime: string; test: (b: Buffer) => boolean }[] 
   { ext: "gif", mime: "image/gif", test: (b) => b.subarray(0, 6).toString("ascii") === "GIF87a" || b.subarray(0, 6).toString("ascii") === "GIF89a" },
 ];
 
+const CHAT_SIGNATURES: { ext: string; mime: string; test: (b: Buffer) => boolean }[] = [
+  ...SIGNATURES.filter((s) => s.ext !== "gif"),
+  { ext: "pdf", mime: "application/pdf", test: (b) => b.subarray(0, 5).toString("ascii") === "%PDF-" },
+  {
+    ext: "doc",
+    mime: "application/msword",
+    test: (b) => b.length > 8 && b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0,
+  },
+  {
+    ext: "docx",
+    mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    test: (b) => b.subarray(0, 2).toString("ascii") === "PK" && b.includes(Buffer.from("word/")),
+  },
+];
+
 /** Identifies an image by magic bytes (never trusts the client's filename or MIME type). SVG is rejected. */
 export function sniffImage(buf: Buffer): { ext: string; mime: string } | null {
   const hit = SIGNATURES.find((s) => buf.length > 12 && s.test(buf));
   return hit ? { ext: hit.ext, mime: hit.mime } : null;
 }
 
-export const MIME_BY_EXT: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml" };
+/** Chat attachments: images + PDF/DOC/DOCX/TXT. Never trusts client MIME. Executables rejected. */
+export function sniffChatAttachment(buf: Buffer, originalName: string): { ext: string; mime: string } | null {
+  if (buf.length < 4) return null;
+  const hit = CHAT_SIGNATURES.find((s) => s.test(buf));
+  if (hit) return { ext: hit.ext, mime: hit.mime };
+  const lower = originalName.toLowerCase();
+  if (lower.endsWith(".txt") || lower.endsWith(".text")) {
+    // Plain text: reject NUL bytes and high binary ratios.
+    if (buf.includes(0)) return null;
+    const sample = buf.subarray(0, Math.min(buf.length, 4096));
+    let nonText = 0;
+    for (const byte of sample) {
+      if (byte < 9 || (byte > 13 && byte < 32)) nonText += 1;
+    }
+    if (nonText / sample.length > 0.02) return null;
+    return { ext: "txt", mime: "text/plain; charset=utf-8" };
+  }
+  return null;
+}
+
+export const MIME_BY_EXT: Record<string, string> = {
+  jpg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  svg: "image/svg+xml",
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  txt: "text/plain; charset=utf-8",
+};
 
 export function uploadRoot(): string {
   return path.resolve(process.cwd(), process.env.UPLOAD_DIR ?? ".data/uploads");
+}
+
+function assertSafeScope(scope: string) {
+  if (!/^[a-z0-9/_-]+$/i.test(scope) || scope.includes("..")) throw new Error("invalid storage scope");
 }
 
 /** Stores an uploaded image under /uploads/<scope>/ and returns its public URL path. */
@@ -30,7 +81,7 @@ export async function storeImage(scope: string, buf: Buffer): Promise<{ url: str
   if (buf.length > MAX_UPLOAD_BYTES) throw new AppError("VALIDATION_FAILED", "Images must be 5 MB or smaller");
   const kind = sniffImage(buf);
   if (!kind) throw new AppError("VALIDATION_FAILED", "Upload a JPEG, PNG, WebP or GIF image");
-  if (!/^[a-z0-9/_-]+$/i.test(scope) || scope.includes("..")) throw new Error("invalid storage scope");
+  assertSafeScope(scope);
   const dir = path.join(uploadRoot(), scope);
   await mkdir(dir, { recursive: true });
   const name = `${randomToken(12)}.${kind.ext}`;
@@ -38,14 +89,52 @@ export async function storeImage(scope: string, buf: Buffer): Promise<{ url: str
   return { url: `/uploads/${scope}/${name}`, mime: kind.mime, bytes: buf.length };
 }
 
+/**
+ * Private chat/support attachments — never exposed via public /uploads.
+ * Returns a storageKey relative to upload root (private/chat/...).
+ * Prefer S3/R2 via the storage integration in production; local disk is ephemeral on Render.
+ */
+export async function storePrivateAttachment(
+  conversationId: string,
+  buf: Buffer,
+  originalName: string,
+): Promise<{ storageKey: string; mime: string; bytes: number; sha256: string; ext: string }> {
+  if (buf.length === 0) throw new AppError("VALIDATION_FAILED", "The file is empty");
+  if (buf.length > MAX_CHAT_ATTACHMENT_BYTES) throw new AppError("VALIDATION_FAILED", "Attachments must be 10 MB or smaller");
+  const kind = sniffChatAttachment(buf, originalName);
+  if (!kind) throw new AppError("VALIDATION_FAILED", "Allowed types: JPG, PNG, WebP, PDF, DOC, DOCX, TXT");
+  if (!/^[a-z0-9_-]+$/i.test(conversationId)) throw new AppError("VALIDATION_FAILED", "Invalid conversation");
+  const relativeDir = path.posix.join("private", "chat", conversationId);
+  assertSafeScope(relativeDir);
+  const dir = path.join(uploadRoot(), ...relativeDir.split("/"));
+  await mkdir(dir, { recursive: true });
+  const name = `${randomToken(16)}.${kind.ext}`;
+  const storageKey = `${relativeDir}/${name}`;
+  await writeFile(path.join(dir, name), buf);
+  const sha256 = createHash("sha256").update(buf).digest("hex");
+  return { storageKey, mime: kind.mime, bytes: buf.length, sha256, ext: kind.ext };
+}
+
+export async function readPrivateAttachment(storageKey: string): Promise<Buffer | null> {
+  if (!storageKey.startsWith("private/") || storageKey.includes("..") || storageKey.includes("\\")) return null;
+  const root = uploadRoot();
+  const file = path.resolve(root, ...storageKey.split("/"));
+  if (!file.startsWith(root + path.sep)) return null;
+  try {
+    return await readFile(file);
+  } catch {
+    return null;
+  }
+}
+
 export async function readUpload(segments: string[]): Promise<{ data: Buffer; mime: string } | null> {
-  if (segments.some((s) => s === ".." || s.includes("\\") || s.startsWith("."))) return null;
+  if (segments.some((s) => s === ".." || s.includes("\\") || s.startsWith(".") || s === "private")) return null;
   const root = uploadRoot();
   const file = path.resolve(root, ...segments);
   if (!file.startsWith(root + path.sep)) return null;
   const ext = path.extname(file).slice(1).toLowerCase();
   const mime = MIME_BY_EXT[ext];
-  if (!mime) return null;
+  if (!mime || ext === "pdf" || ext === "doc" || ext === "docx" || ext === "txt") return null;
   try {
     return { data: await readFile(file), mime };
   } catch {

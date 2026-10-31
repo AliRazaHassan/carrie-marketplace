@@ -51,15 +51,33 @@ export function IntegrationEditor({ integration }: { integration: Integration })
     router.refresh();
   }
 
-  async function verify(pass: boolean) {
+  async function testConnection() {
+    setError(null);
+    setOk(null);
+    const res = await call<{ status: string; lastError: string | null; detail: string | null }>(
+      "POST",
+      `/api/admin/integrations/${integration.id}`,
+      { mode: "auto" },
+    );
+    if (!res.ok) return setError(res.error.message);
+    if (res.data.status === "CONNECTED") {
+      setOk(res.data.detail ? `Connected — ${res.data.detail}` : "Connected.");
+    } else {
+      setError(res.data.lastError || "Verification failed");
+    }
+    router.refresh();
+  }
+
+  async function verifyManual(pass: boolean) {
     setError(null);
     setOk(null);
     const res = await call("POST", `/api/admin/integrations/${integration.id}`, {
+      mode: "manual",
       ok: pass,
       error: pass ? undefined : "Manual verification failed — check credentials and provider dashboard.",
     });
     if (!res.ok) return setError(res.error.message);
-    setOk(pass ? "Marked Connected." : "Marked Verification failed and disabled.");
+    setOk(pass ? "Manually marked Connected." : "Marked Verification failed and disabled.");
     router.refresh();
   }
 
@@ -88,10 +106,13 @@ export function IntegrationEditor({ integration }: { integration: Integration })
         <button type="button" className={buttonClass("primary", "md")} disabled={pending} onClick={() => void save()}>
           Save
         </button>
-        <button type="button" className={buttonClass("secondary", "md")} disabled={pending} onClick={() => void verify(true)}>
+        <button type="button" className={buttonClass("secondary", "md")} disabled={pending} onClick={() => void testConnection()}>
+          Test connection
+        </button>
+        <button type="button" className={buttonClass("ghost", "md")} disabled={pending} onClick={() => void verifyManual(true)}>
           Mark verified
         </button>
-        <button type="button" className={buttonClass("ghost", "md")} disabled={pending} onClick={() => void verify(false)}>
+        <button type="button" className={buttonClass("ghost", "md")} disabled={pending} onClick={() => void verifyManual(false)}>
           Mark failed
         </button>
       </div>

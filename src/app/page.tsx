@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { HomeHero } from "@/components/client/home-hero";
+import { HeroSlides } from "@/components/client/hero-slides";
 import { VendorSpotlight } from "@/components/client/vendor-spotlight";
-import { db } from "@/lib/db";
-import { searchProducts } from "@/features/catalog/service";
 import { getPageSettings } from "@/lib/page-data";
 import { photoFor } from "@/lib/demo-imagery";
 import { formatMoney } from "@/lib/money";
 import { ProductGrid } from "@/components/product-card";
 import { ButtonLink, EmptyState } from "@/components/ui";
+import { loadStorefrontHomepage, sectionCopy } from "@/features/homepage-builder/storefront";
 
 function Section({
   title,
@@ -46,54 +46,12 @@ function Section({
 
 export default async function HomePage() {
   const settings = await getPageSettings();
-  const [bestsellers, newest, fitness, wellness, nutrition, recovery, categories, vendors, promos, testimonials, posts] =
-    await Promise.all([
-      searchProducts({ featuredOnly: true, pageSize: 8 }),
-      searchProducts({ sort: "newest", pageSize: 8 }),
-      searchProducts({ category: "fitness-equipment", pageSize: 4 }),
-      searchProducts({ q: "sleep mask posture yoga wellness compression", pageSize: 4 }),
-      searchProducts({ category: "supplements-nutrition", pageSize: 4 }),
-      searchProducts({ category: "recovery-self-care", pageSize: 4 }),
-      db.category.findMany({
-        where: { isActive: true, parentId: null },
-        orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }],
-        take: 6,
-        select: { id: true, slug: true, name: true, imageUrl: true },
-      }),
-      db.vendor.findMany({
-        where: { status: { in: ["APPROVED", "ACTIVE"] }, products: { some: { status: "PUBLISHED" } } },
-        orderBy: { approvedAt: "desc" },
-        take: 4,
-        select: {
-          id: true,
-          slug: true,
-          name: true,
-          tagline: true,
-          logoUrl: true,
-          bannerUrl: true,
-          _count: { select: { products: { where: { status: "PUBLISHED" } } } },
-          products: {
-            where: { status: "PUBLISHED" },
-            orderBy: { publishedAt: "desc" },
-            take: 4,
-            select: { id: true, slug: true, title: true, images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } } },
-          },
-        },
-      }),
-      db.promoBlock.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], take: 3 }),
-      db.testimonial.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], take: 6 }),
-      db.blogPost.findMany({
-        where: { published: true },
-        orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }],
-        take: 3,
-        select: { id: true, slug: true, title: true, excerpt: true, coverUrl: true, authorName: true, publishedAt: true },
-      }),
-    ]);
+  const data = await loadStorefrontHomepage();
 
-  const hasCatalog = newest.total > 0;
+  const hasCatalog = data.newest.total > 0 || data.bestsellers.total > 0;
   const heroImage = photoFor("wellness marketplace hero");
-  const shelf = [...bestsellers.items, ...recovery.items, ...fitness.items, ...wellness.items, ...newest.items];
-  const heroPool: typeof bestsellers.items = [];
+  const shelf = [...data.bestsellers.items, ...data.recovery.items, ...data.fitness.items, ...data.wellness.items, ...data.newest.items];
+  const heroPool: typeof data.bestsellers.items = [];
   for (const p of shelf) {
     if (heroPool.length >= 4) break;
     if (!heroPool.some((x) => x.id === p.id)) heroPool.push(p);
@@ -105,7 +63,7 @@ export default async function HomePage() {
     vendorName: p.vendorName,
     priceLabel: formatMoney(p.minPriceCents, settings.currency),
   }));
-  const spotlight = vendors.map((v) => ({
+  const spotlight = data.vendors.map((v) => ({
     id: v.id,
     slug: v.slug,
     name: v.name,
@@ -116,31 +74,45 @@ export default async function HomePage() {
     products: v.products.map((p) => ({ id: p.id, slug: p.slug, title: p.title, imageUrl: p.images[0]?.url ?? null })),
   }));
 
-  return (
-    <>
-      <HomeHero
-        brand={settings.marketplaceName}
-        tagline={settings.tagline}
-        headline={settings.heroHeadline}
-        subheadline={settings.heroSubheadline}
-        backgroundImage={heroImage}
-        products={heroProducts}
-      />
+  const blocks: Record<string, React.ReactNode> = {
+    hero: data.showHero ? (
+      data.slides.length > 0 ? (
+        <HeroSlides
+          brand={settings.marketplaceName}
+          tagline={settings.tagline}
+          slides={data.slides.map((s) => ({
+            id: s.id,
+            headline: s.headline,
+            subheadline: s.subheadline,
+            ctaLabel: s.ctaLabel,
+            ctaUrl: s.ctaUrl,
+            desktopImageUrl: s.desktopImageUrl,
+            mobileImageUrl: s.mobileImageUrl,
+            overlayIntensity: s.overlayIntensity,
+          }))}
+          fallbackImage={heroImage}
+        />
+      ) : (
+        <HomeHero
+          brand={settings.marketplaceName}
+          tagline={settings.tagline}
+          headline={settings.heroHeadline}
+          subheadline={settings.heroSubheadline}
+          backgroundImage={heroImage}
+          products={heroProducts}
+        />
+      )
+    ) : null,
 
-      {!hasCatalog && (
-        <section className="container-page py-12">
-          <EmptyState
-            title="Catalog coming soon"
-            description="Approved shops are stocking products. Apply to sell if you make fitness or wellness goods."
-            action={<ButtonLink href="/sell">Apply to sell</ButtonLink>}
-          />
-        </section>
-      )}
-
-      {categories.length > 0 && (
-        <Section title="Shop by focus" description="Fitness, yoga, nutrition, recovery and daily wellness." href="/products" linkLabel="All products">
+    categories:
+      data.categories.length > 0 ? (
+        <Section
+          {...sectionCopy(data.byKey.get("categories"), "Shop by focus", "Fitness, yoga, nutrition, recovery and daily wellness.")}
+          href={sectionCopy(data.byKey.get("categories"), "").href || "/products"}
+          linkLabel={sectionCopy(data.byKey.get("categories"), "", "").linkLabel || "All products"}
+        >
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {categories.map((c) => {
+            {data.categories.map((c) => {
               const image = c.imageUrl || photoFor(c.name);
               return (
                 <Link key={c.id} href={`/products?category=${c.slug}`} className="group block">
@@ -153,48 +125,82 @@ export default async function HomePage() {
             })}
           </div>
         </Section>
-      )}
+      ) : null,
 
-      {bestsellers.items.length > 0 && (
-        <Section title="Best sellers" description="US shoppers reorder these — recovery tools, home fitness and wellness essentials." href="/products" linkLabel="Browse all" tone="band">
-          <ProductGrid items={bestsellers.items} />
+    bestsellers:
+      data.bestsellers.items.length > 0 ? (
+        <Section
+          {...sectionCopy(data.byKey.get("bestsellers"), "Best sellers", "US shoppers reorder these — recovery tools, home fitness and wellness essentials.")}
+          href={sectionCopy(data.byKey.get("bestsellers"), "").href || "/products"}
+          linkLabel={sectionCopy(data.byKey.get("bestsellers"), "").linkLabel || "Browse all"}
+          tone="band"
+        >
+          <ProductGrid items={data.bestsellers.items} />
         </Section>
-      )}
+      ) : null,
 
-      {newest.items.length > 0 && (
-        <Section title="New arrivals" description="Fresh listings just published by our shops." href="/products?sort=newest" linkLabel="See newest">
-          <ProductGrid items={newest.items} />
+    newest:
+      data.newest.items.length > 0 ? (
+        <Section
+          {...sectionCopy(data.byKey.get("newest"), "New arrivals", "Fresh listings just published by our shops.")}
+          href={sectionCopy(data.byKey.get("newest"), "").href || "/products?sort=newest"}
+          linkLabel={sectionCopy(data.byKey.get("newest"), "").linkLabel || "See newest"}
+        >
+          <ProductGrid items={data.newest.items} />
         </Section>
-      )}
+      ) : null,
 
-      {fitness.items.length > 0 && (
-        <Section title="Home fitness" description="Bands, ropes and compact trainers for everyday movement." href="/products?category=fitness-equipment" linkLabel="Shop fitness" tone="sand">
-          <ProductGrid items={fitness.items} />
+    fitness:
+      data.fitness.items.length > 0 ? (
+        <Section
+          {...sectionCopy(data.byKey.get("fitness"), "Home fitness", "Bands, ropes and compact trainers for everyday movement.")}
+          href={sectionCopy(data.byKey.get("fitness"), "").href || "/products?category=fitness-equipment"}
+          linkLabel={sectionCopy(data.byKey.get("fitness"), "").linkLabel || "Shop fitness"}
+          tone="sand"
+        >
+          <ProductGrid items={data.fitness.items} />
         </Section>
-      )}
+      ) : null,
 
-      {wellness.items.length > 0 && (
-        <Section title="Daily wellness" description="Sleep masks, posture support and yoga essentials." href="/products?q=wellness" linkLabel="Shop wellness">
-          <ProductGrid items={wellness.items} />
+    wellness:
+      data.wellness.items.length > 0 ? (
+        <Section
+          {...sectionCopy(data.byKey.get("wellness"), "Daily wellness", "Sleep masks, posture support and yoga essentials.")}
+          href={sectionCopy(data.byKey.get("wellness"), "").href || "/products?q=wellness"}
+          linkLabel={sectionCopy(data.byKey.get("wellness"), "").linkLabel || "Shop wellness"}
+        >
+          <ProductGrid items={data.wellness.items} />
         </Section>
-      )}
+      ) : null,
 
-      {nutrition.items.length > 0 && (
-        <Section title="Fuel & hydration" description="Plant protein and electrolytes for training days." href="/products?category=supplements-nutrition" linkLabel="Shop nutrition" tone="band">
-          <ProductGrid items={nutrition.items} />
+    nutrition:
+      data.nutrition.items.length > 0 ? (
+        <Section
+          {...sectionCopy(data.byKey.get("nutrition"), "Fuel & hydration", "Plant protein and electrolytes for training days.")}
+          href={sectionCopy(data.byKey.get("nutrition"), "").href || "/products?category=supplements-nutrition"}
+          linkLabel={sectionCopy(data.byKey.get("nutrition"), "").linkLabel || "Shop nutrition"}
+          tone="band"
+        >
+          <ProductGrid items={data.nutrition.items} />
         </Section>
-      )}
+      ) : null,
 
-      {recovery.items.length > 0 && (
-        <Section title="Recover better" description="Foam rollers, massage guns, heating pads and more." href="/products?category=recovery-self-care" linkLabel="Shop recovery">
-          <ProductGrid items={recovery.items} />
+    recovery:
+      data.recovery.items.length > 0 ? (
+        <Section
+          {...sectionCopy(data.byKey.get("recovery"), "Recover better", "Foam rollers, massage guns, heating pads and more.")}
+          href={sectionCopy(data.byKey.get("recovery"), "").href || "/products?category=recovery-self-care"}
+          linkLabel={sectionCopy(data.byKey.get("recovery"), "").linkLabel || "Shop recovery"}
+        >
+          <ProductGrid items={data.recovery.items} />
         </Section>
-      )}
+      ) : null,
 
-      {promos.length > 0 && (
-        <Section title="This season" description="Campaigns and collections worth a look.">
-          <div className={`grid gap-4 ${promos.length === 1 ? "" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
-            {promos.map((p) => (
+    promos:
+      data.promos.length > 0 ? (
+        <Section {...sectionCopy(data.byKey.get("promos"), "This season", "Campaigns and collections worth a look.")}>
+          <div className={`grid gap-4 ${data.promos.length === 1 ? "" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
+            {data.promos.map((p) => (
               <div key={p.id} className="relative overflow-hidden rounded-2xl border border-line bg-sand/40 p-6 sm:p-8">
                 {p.imageUrl && <img src={p.imageUrl} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" />}
                 <div className="relative">
@@ -210,14 +216,15 @@ export default async function HomePage() {
             ))}
           </div>
         </Section>
-      )}
+      ) : null,
 
-      <VendorSpotlight vendors={spotlight} />
+    vendors: spotlight.length > 0 ? <VendorSpotlight vendors={spotlight} /> : null,
 
-      {testimonials.length > 0 && (
-        <Section title="What shoppers say" description="Feedback from buyers who train and recover with gear from our makers." tone="band">
+    testimonials:
+      data.testimonials.length > 0 ? (
+        <Section {...sectionCopy(data.byKey.get("testimonials"), "What shoppers say", "Feedback from buyers who train and recover with gear from our makers.")} tone="band">
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {testimonials.map((t) => (
+            {data.testimonials.map((t) => (
               <blockquote key={t.id} className="flex flex-col">
                 <div className="text-amber-600" aria-label={`${t.rating} out of 5 stars`}>
                   {"★".repeat(t.rating)}
@@ -239,12 +246,17 @@ export default async function HomePage() {
             ))}
           </div>
         </Section>
-      )}
+      ) : null,
 
-      {posts.length > 0 && (
-        <Section title="From the journal" description="Guides on training, recovery and shopping well." href="/blog" linkLabel="All posts">
+    blog:
+      data.posts.length > 0 ? (
+        <Section
+          {...sectionCopy(data.byKey.get("blog"), "From the journal", "Guides on training, recovery and shopping well.")}
+          href={sectionCopy(data.byKey.get("blog"), "").href || "/blog"}
+          linkLabel={sectionCopy(data.byKey.get("blog"), "").linkLabel || "All posts"}
+        >
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {posts.map((post) => {
+            {data.posts.map((post) => {
               const cover = post.coverUrl || photoFor(post.title);
               return (
                 <Link key={post.id} href={`/blog/${post.slug}`} className="group block">
@@ -262,41 +274,76 @@ export default async function HomePage() {
             })}
           </div>
         </Section>
-      )}
+      ) : null,
 
+    chat_cta: data.showChatCta ? (
       <section className="container-page py-10">
         <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-line bg-sand/50 px-6 py-8 sm:flex-row sm:items-center sm:px-8">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight">Need a product recommendation?</h2>
-            <p className="mt-1 text-sm text-muted">Ask the shopping assistant — it only suggests live listings from this marketplace.</p>
+            <h2 className="text-xl font-semibold tracking-tight">
+              {sectionCopy(data.byKey.get("chat_cta"), "Need a product recommendation?").title}
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              {sectionCopy(data.byKey.get("chat_cta"), "", "Ask the shopping assistant — it only suggests live listings from this marketplace.").description}
+            </p>
           </div>
-          <ButtonLink href="/chat" size="lg">
-            Open shopping chat
+          <ButtonLink href={sectionCopy(data.byKey.get("chat_cta"), "").href || "/chat"} size="lg">
+            {sectionCopy(data.byKey.get("chat_cta"), "").linkLabel !== "See all"
+              ? sectionCopy(data.byKey.get("chat_cta"), "").linkLabel
+              : "Open shopping chat"}
           </ButtonLink>
         </div>
       </section>
+    ) : null,
 
+    sell_cta: data.showSellCta ? (
       <section className="container-page pb-16">
         <div className="relative overflow-hidden rounded-[1.75rem]">
-          <img src={photoFor("fitness equipment")} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <img src={data.byKey.get("sell_cta")?.imageUrl || photoFor("fitness equipment")} alt="" className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-0 bg-slate-950/75" />
           <div className="relative flex flex-col items-start gap-4 p-8 text-white sm:flex-row sm:items-center sm:justify-between sm:p-12">
             <div>
-              <h2 className="text-2xl font-semibold sm:text-3xl">Sell on Abundance Exchange</h2>
+              <h2 className="text-2xl font-semibold sm:text-3xl">
+                {sectionCopy(data.byKey.get("sell_cta"), "Sell on Abundance Exchange").title}
+              </h2>
               <p className="mt-2 max-w-xl text-white/75">
-                Reach buyers looking for fitness and wellness products. Review{" "}
+                {sectionCopy(
+                  data.byKey.get("sell_cta"),
+                  "",
+                  "Reach buyers looking for fitness and wellness products. Review vendor terms before you apply.",
+                ).description}{" "}
                 <Link href="/policies/vendor-terms" className="underline underline-offset-2">
                   vendor terms
-                </Link>{" "}
-                before you apply.
+                </Link>
+                .
               </p>
             </div>
-            <ButtonLink href="/sell" size="lg" className="!bg-white !text-slate-900 hover:!bg-amber-50">
-              Apply to sell
+            <ButtonLink href={sectionCopy(data.byKey.get("sell_cta"), "").href || "/sell"} size="lg" className="!bg-white !text-slate-900 hover:!bg-amber-50">
+              {sectionCopy(data.byKey.get("sell_cta"), "").linkLabel !== "See all"
+                ? sectionCopy(data.byKey.get("sell_cta"), "").linkLabel
+                : "Apply to sell"}
             </ButtonLink>
           </div>
         </div>
       </section>
+    ) : null,
+  };
+
+  return (
+    <>
+      {data.order.map((key) => (
+        <div key={key}>{blocks[key] ?? null}</div>
+      ))}
+
+      {!hasCatalog && (
+        <section className="container-page py-12">
+          <EmptyState
+            title="Catalog coming soon"
+            description="Approved shops are stocking products. Apply to sell if you make fitness or wellness goods."
+            action={<ButtonLink href="/sell">Apply to sell</ButtonLink>}
+          />
+        </section>
+      )}
     </>
   );
 }

@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { api, parseJson } from "@/lib/http";
-import { integrationUpdateSchema, markIntegrationVerified, upsertIntegration } from "@/features/integrations/service";
+import {
+  integrationUpdateSchema,
+  markIntegrationVerified,
+  upsertIntegration,
+  verifyIntegrationConnection,
+} from "@/features/integrations/service";
 
 export const PATCH = api<{ provider: string }>(async ({ actor, params, req }) => {
   const input = await parseJson(req, integrationUpdateSchema);
@@ -19,13 +24,18 @@ export const PATCH = api<{ provider: string }>(async ({ actor, params, req }) =>
 });
 
 const verifySchema = z.object({
-  ok: z.boolean(),
+  /** When omitted, runs the automated provider probe. Manual override remains for staging. */
+  ok: z.boolean().optional(),
   error: z.string().max(500).optional(),
+  mode: z.enum(["auto", "manual"]).optional(),
 });
 
-/** Admin records a verification attempt (live provider checks are provider-specific). */
 export const POST = api<{ provider: string }>(async ({ actor, params, req }) => {
   const input = await parseJson(req, verifySchema);
-  const row = await markIntegrationVerified(actor, params.provider, input.ok, input.error);
-  return NextResponse.json({ status: row.status, lastError: row.lastError, lastVerifiedAt: row.lastVerifiedAt });
+  if (input.mode === "manual" && typeof input.ok === "boolean") {
+    const row = await markIntegrationVerified(actor, params.provider, input.ok, input.error);
+    return NextResponse.json({ status: row.status, lastError: row.lastError, lastVerifiedAt: row.lastVerifiedAt, detail: null });
+  }
+  const result = await verifyIntegrationConnection(actor, params.provider);
+  return NextResponse.json(result);
 });

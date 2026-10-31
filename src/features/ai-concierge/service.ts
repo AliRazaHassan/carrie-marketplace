@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/actor";
 import { aiConfigured, chatCompletion, type ChatMessage } from "@/lib/ai/openai";
-import { AppError } from "@/lib/errors";
+import { AppError, forbidden, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { formatMoney } from "@/lib/money";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -13,6 +13,11 @@ import { runTool, TOOL_DEFS, type ProductRef, type ToolContext } from "./tools";
 export const assistantRequestSchema = z.object({
   message: z.string().trim().min(1, "Type a question").max(600, "Please keep questions under 600 characters"),
   conversationId: z.string().max(40).optional(),
+});
+
+export const conversationPollSchema = z.object({
+  conversationId: z.string().min(1).max(40),
+  afterMessageId: z.string().max(40).optional(),
 });
 
 export type AssistantReply = {
@@ -255,4 +260,56 @@ async function runCatalogMode(history: { role: string; content: string; productI
     "\n\nAsk me “which is cheaper?” or “what sizes does it come in?” to dig deeper.";
   const searchUrl = `/products?${new URLSearchParams({ ...(intent.keywords ? { q: intent.keywords } : {}), ...(intent.maxPriceCents !== undefined ? { maxPrice: String(intent.maxPriceCents) } : {}), ...(intent.minPriceCents !== undefined ? { minPrice: String(intent.minPriceCents) } : {}) }).toString()}`;
   return { ...base, reply, links: res.total > top.length ? [{ label: `See all ${res.total} results`, url: searchUrl }] : [] };
+}
+
+/** Customer/guest poll for new assistant/agent messages (and attachment metadata). */
+export async function pollConversation(actor: Actor | null, clientKey: string, input: z.infer<typeof conversationPollSchema>) {
+  const data = conversationPollSchema.parse(input);
+  const conversation = await db.aiConversation.findUnique({
+    where: { id: data.conversationId },
+    select: { id: true, clientKey: true, userId: true, status: true, customerUnreadCount: true },
+  });
+  if (!conversation) throw notFound("Conversation");
+  if (conversation.clientKey !== clientKey && !(actor?.userId && conversation.userId === actor.userId) && actor?.role !== "ADMIN") {
+    throw forbidden();
+  }
+
+  const after = data.afterMessageId
+    ? await db.aiMessage.findFirst({ where: { id: data.afterMessageId, conversationId: conversation.id }, select: { createdAt: true } })
+    : null;
+
+  // Only agent (human) messages are polled — assistant replies are already returned by askAssistant.
+  const messages = await db.aiMessage.findMany({
+    where: {
+      conversationId: conversation.id,
+      role: "agent",
+      ...(after ? { createdAt: { gt: after.createdAt } } : {}),
+    },
+    orderBy: { createdAt: "asc" },
+    take: 50,
+    include: { attachments: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true } } },
+  });
+
+  if (conversation.customerUnreadCount > 0) {
+    await db.aiConversation.update({ where: { id: conversation.id }, data: { customerUnreadCount: 0 } });
+  }
+
+  return {
+    conversationId: conversation.id,
+    status: conversation.status,
+    messages: messages.map((m) => ({
+      id: m.id,
+      role: m.role as "assistant" | "agent",
+      text: m.content,
+      createdAt: m.createdAt.toISOString(),
+      attachments: m.attachments.map((a) => ({
+        id: a.id,
+        originalName: a.originalName,
+        mimeType: a.mimeType,
+        sizeBytes: a.sizeBytes,
+        downloadUrl: `/api/chat/attachments/${a.id}`,
+        previewable: a.mimeType.startsWith("image/"),
+      })),
+    })),
+  };
 }

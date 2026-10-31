@@ -9,11 +9,11 @@ This tracks implementation against the Carrie Marketplace master development pro
 | Phase | Status | Notes |
 | --- | --- | --- |
 | 1 Audit | In progress | Living matrix below; prior Oct 31 browser audit + source review still apply |
-| 2 Chat overhaul | Partial | Handoff + admin inbox + emoji picker shipped; attachment upload API / polling remaining |
+| 2 Chat overhaul | Partial | Handoff + inbox + emoji + attachments + agent-reply polling; conversation history list UI still open |
 | 3 Google Sign-In | Partial | OAuth start/callback + account linking; requires Connected Google integration |
-| 4 WhatsApp | Scaffold | Admin config + webhook verify/ack; messaging/inbox ingest not live |
-| 5 Homepage builder | Partial | Section enable/reorder/publish + hero slides admin; storefront not yet driven by section table |
-| 6 Integration center | Partial | Admin Integrations UI + encrypted secrets; verify is manual mark until provider-specific tests |
+| 4 WhatsApp | Scaffold | Admin config + webhook verify/ack + connection probe; messaging/inbox ingest not live |
+| 5 Homepage builder | Partial | Admin builder + storefront driven by HomepageSection/HeroSlide (enable/order/copy/slides) |
+| 6 Integration center | Partial | Encrypted secrets + automated Test connection for Google/Stripe/email/WhatsApp/AI/storage/analytics/pixel |
 | 7 P0/P1 fixes | Partial | Password reset + refund settlement recovery shipped; email/CI/503 remaining |
 | 8 UI/UX overhaul | Partial | Incremental chat/inbox polish only |
 | 9 SEO/perf | Not started | |
@@ -32,16 +32,18 @@ This tracks implementation against the Carrie Marketplace master development pro
 - **Google OAuth:** `/api/auth/google` + callback; verified-email required; links existing accounts; never elevates role; button only when integration Connected.
 - **WhatsApp webhook:** verify challenge + POST ack when Connected (no outbound sends).
 - **Homepage builder:** `/admin/homepage` section toggles/reorder/publish + hero slide CRUD; DB seed of section keys.
+- **Storefront homepage wiring:** `/` renders enabled sections in admin order; hero slides carousel when published; section titles/CTAs from builder.
+- **Chat attachments:** MIME/signature validation (JPG/PNG/WebP/PDF/DOC/DOCX/TXT), private storage keys, authenticated download for participants + admins, upload UI + admin preview/download links. Local disk until storage integration Connected (ephemeral on Render).
+- **Integration Test connection:** automated probes for Google OAuth, Stripe, Resend, WhatsApp Graph, AI provider, storage field presence, GA4/Meta Pixel format checks.
 - **Migrations:** password reset; support chat; integrations/homepage/OAuth; nullable `User.passwordHash`.
 
 ## Blocked / external
 
-- Stripe live keys, Resend/domain, Google OAuth client secrets, WhatsApp/Meta credentials, object storage (S3/R2) for durable chat attachments, CI green on GitHub, Render admin password rotation (historically disclosed), owner approval to merge/deploy.
+- Stripe live keys, Resend/domain, Google OAuth client secrets, WhatsApp/Meta credentials, object storage (S3/R2) for durable chat attachments across deploys, CI green on GitHub, Render admin password rotation (historically disclosed), owner approval to merge/deploy.
 
 ## Next implementation order
 
-1. Wire storefront homepage to `HomepageSection` / `HeroSlide` (currently admin-only data plane).
-2. Chat attachment upload + authenticated download (prefer non-ephemeral storage).
-3. Provider-specific “Test connection” for Google/WhatsApp/Stripe/email.
-4. Playwright: password reset, handoff, Google disabled/not-configured paths.
-5. SEO/perf pass + green CI; then staging deploy with owner auth.
+1. Playwright: password reset, handoff, attachments, Google disabled/not-configured paths.
+2. Chat conversation history list / search UI.
+3. SEO/perf pass + green CI; then staging deploy with owner auth.
+4. Wire S3/R2 driver when storage credentials are provided.

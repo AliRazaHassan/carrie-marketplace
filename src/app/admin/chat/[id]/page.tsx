@@ -72,8 +72,18 @@ export default async function AdminChatDetailPage({ params }: { params: Promise<
             <Card title="Attachments">
               <ul className="space-y-2 text-sm">
                 {conversation.attachments.map((a) => (
-                  <li key={a.id} className="truncate">
-                    {a.originalName} <span className="text-xs text-muted">({Math.round(a.sizeBytes / 1024)} KB)</span>
+                  <li key={a.id} className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate">
+                      {a.originalName} <span className="text-xs text-muted">({Math.round(a.sizeBytes / 1024)} KB)</span>
+                    </span>
+                    <a
+                      href={`/api/chat/attachments/${a.id}`}
+                      className="shrink-0 text-xs font-semibold text-brand-700 hover:underline"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {a.mimeType.startsWith("image/") ? "Preview" : "Download"}
+                    </a>
                   </li>
                 ))}
               </ul>

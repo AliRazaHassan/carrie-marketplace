@@ -53,8 +53,8 @@ be treated as fully shipped until that PR is merged and verified.
 ### NOT IMPLEMENTED / STILL OPEN (see also master-prompt-status.md)
 
 - Email verification (welcome mail can queue; verification flow not built).
-- Chat/support file attachments with durable object storage (schema exists; upload/serve APIs not finished).
-- Homepage builder → live storefront wiring (admin data plane exists; `/` still uses legacy CMS queries).
+- Durable object storage (S3/R2) for chat attachments across Render deploys (local private disk works; ephemeral without storage integration).
+- Chat conversation history sidebar / search UI.
 - Automated vendor payouts (e.g. Stripe Connect). Payouts are recorded manually by design.
 - Tax calculation service; object storage beyond local disk for serverless hosting.
 - Full WhatsApp outbound + inbox ingest (webhook scaffold only).
@@ -62,9 +62,9 @@ be treated as fully shipped until that PR is merged and verified.
 ### IMPLEMENTED ON `feat/production-readiness` (pending merge)
 
 - Password reset (forgot/reset tokens, rate limits, non-enumerating response).
-- Support chat human handoff + admin inbox reply/assign/resolve; emoji picker.
-- Integrations center (encrypted secrets) + Google OAuth when Connected; WhatsApp webhook verify/ack.
-- Homepage builder admin (section enable/reorder/publish + hero slides).
+- Support chat human handoff + admin inbox reply/assign/resolve; emoji picker; attachment upload/download; agent-reply polling.
+- Integrations center (encrypted secrets) + Google OAuth when Connected; WhatsApp webhook verify/ack; automated Test connection probes.
+- Homepage builder admin + storefront driven by HomepageSection/HeroSlide.
 - Refund settlement recovery (provider pending + reconcile job).
 
 ## Open decisions for the client
