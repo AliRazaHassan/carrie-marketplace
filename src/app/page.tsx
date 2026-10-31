@@ -270,8 +270,8 @@ export default async function HomePage() {
             <h2 className="text-xl font-semibold tracking-tight">Need a product recommendation?</h2>
             <p className="mt-1 text-sm text-muted">Ask Carrie — she recommends a clear winner with pros and cons from live listings only.</p>
           </div>
-          <ButtonLink href="/chat" size="lg">
-            Chat with Carrie
+          <ButtonLink href="/?carrie=1" size="lg">
+            Ask Carrie while you shop
           </ButtonLink>
         </div>
       </section>

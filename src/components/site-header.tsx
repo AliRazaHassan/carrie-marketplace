@@ -13,7 +13,7 @@ export async function SiteHeader() {
     { href: "/products", label: "Shop all" },
     { href: "/vendors", label: "Shops" },
     { href: "/blog", label: "Journal" },
-    { href: "/chat", label: "Chat" },
+    { href: "/?carrie=1", label: "Ask Carrie" },
     { href: "/sell", label: "Sell with us" },
   ];
   return (

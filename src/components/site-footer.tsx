@@ -32,8 +32,8 @@ export async function SiteFooter() {
               </Link>
             </li>
             <li>
-              <Link href="/chat" className="hover:text-ink">
-                Shopping chat
+              <Link href="/?carrie=1" className="hover:text-ink">
+                Ask Carrie
               </Link>
             </li>
             <li>

@@ -75,6 +75,17 @@
   .glass {
     @apply border border-white/70 bg-white/70 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur-xl;
   }
+  /* Carrie floating concierge — frosted glass + soft emerald/amber highlights */
+  .carrie-glass {
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    background:
+      linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(236, 253, 245, 0.62) 48%, rgba(255, 251, 235, 0.55) 100%);
+    box-shadow:
+      0 18px 50px rgba(15, 23, 42, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    backdrop-filter: blur(18px) saturate(1.35);
+    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  }
   .input {
     @apply block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/70 shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-sand;
   }

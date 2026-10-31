@@ -29,11 +29,11 @@ export default async function AdminChatPage() {
         title="Carrie chat"
         description={
           <>
-            Live Carrie concierge conversations from the storefront widget and{" "}
-            <Link href="/chat" className="underline" target="_blank">
-              /chat
+            Live Carrie concierge conversations from the in-store floating widget (
+            <Link href="/?carrie=1" className="underline" target="_blank">
+              open Carrie
             </Link>
-            . Toggle the assistant in{" "}
+            ). Toggle the assistant in{" "}
             <Link href="/admin/settings" className="underline">
               Settings
             </Link>
