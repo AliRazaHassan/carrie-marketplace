@@ -1,12 +1,12 @@
 # Delivery status and handover
 
-_Last updated 2026-10-29. Evidence for every "verified" claim is in [`qa-report.md`](qa-report.md). Storefront design audit: [`storefront-audit.md`](storefront-audit.md)._
+_Last updated 2026-10-31. Evidence for every "verified" claim is in [`qa-report.md`](qa-report.md). Storefront design audit: [`storefront-audit.md`](storefront-audit.md). Active build tracking: [`master-prompt-status.md`](master-prompt-status.md) on branch `feat/production-readiness` (PR #2)._
 
 **Summary:** the marketplace runs end to end locally on its production build: four roles, multi-vendor checkout with
 signed payment webhooks (sandbox gateway), vendor fulfilment, refunds, commission snapshots, a payout ledger with manual
 payouts, a catalog-grounded AI assistant, AI-assisted vendor recruitment with human approval, and an admin command
-center. It is **not deployed**, and nothing touches real money, real email or a paid AI model yet, because no credentials
-were provided.
+center. Live demo also exists on Render; production-readiness work continues on `feat/production-readiness` and must not
+be treated as fully shipped until that PR is merged and verified.
 
 ## Classification
 
@@ -50,11 +50,22 @@ were provided.
 | Automatic lead discovery | A web search API | Admins paste shop URLs or add leads manually |
 | Brand, policies, legal text, tax, shipping rules | Client decisions | Labeled placeholders — see [`configuration.md`](configuration.md) |
 
-### NOT IMPLEMENTED
+### NOT IMPLEMENTED / STILL OPEN (see also master-prompt-status.md)
 
-- Password reset and email verification. Both need an email provider; this is the next item once one is chosen.
+- Email verification (welcome mail can queue; verification flow not built).
+- Chat/support file attachments with durable object storage (schema exists; upload/serve APIs not finished).
+- Homepage builder → live storefront wiring (admin data plane exists; `/` still uses legacy CMS queries).
 - Automated vendor payouts (e.g. Stripe Connect). Payouts are recorded manually by design.
-- Tax calculation service, multi-currency, object storage for serverless hosting.
+- Tax calculation service; object storage beyond local disk for serverless hosting.
+- Full WhatsApp outbound + inbox ingest (webhook scaffold only).
+
+### IMPLEMENTED ON `feat/production-readiness` (pending merge)
+
+- Password reset (forgot/reset tokens, rate limits, non-enumerating response).
+- Support chat human handoff + admin inbox reply/assign/resolve; emoji picker.
+- Integrations center (encrypted secrets) + Google OAuth when Connected; WhatsApp webhook verify/ack.
+- Homepage builder admin (section enable/reorder/publish + hero slides).
+- Refund settlement recovery (provider pending + reconcile job).
 
 ## Open decisions for the client
 
