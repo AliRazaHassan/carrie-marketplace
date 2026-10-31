@@ -13,7 +13,9 @@ import { safeFetchText } from "@/lib/net/safe-fetch";
 import { appUrl } from "@/features/notifications/service";
 import { getSettings } from "@/features/settings/service";
 import { domainOf, extractSignals, type Evidence, type PageSignals } from "./extract";
-import { DEFAULT_WEIGHTS, scoreLead, type FactorKey } from "./scoring";
+import { DEFAULT_WEIGHTS, scoreLead, segmentForScore, type FactorKey } from "./scoring";
+import { assertLeadTransition, normalizeLeadStatus } from "@/features/vendor-acquisition/pipeline";
+import { assertOutreachAllowed } from "@/features/vendor-acquisition/compliance";
 
 const httpUrl = z.string().trim().url().max(500).refine((u) => /^https?:\/\//i.test(u), "Use an http(s) URL");
 
@@ -42,7 +44,7 @@ async function scoringContext() {
   return { settings, weights, marketplaceCategories: cats.map((c) => ({ name: c.name, productCount: c._count.products })) };
 }
 
-function score(ctx: Awaited<ReturnType<typeof scoringContext>>, s: PageSignals | null, lead: { category?: string | null; location?: string | null; email?: string | null; phone?: string | null; description?: string | null; name: string }) {
+function score(ctx: Awaited<ReturnType<typeof scoringContext>>, s: PageSignals | null, lead: { category?: string | null; location?: string | null; email?: string | null; phone?: string | null; description?: string | null; name: string; inbound?: boolean }) {
   return scoreLead(
     {
       text: [s?.title, s?.description, s?.textSample, lead.description, lead.name].filter(Boolean).join(" "),
@@ -61,6 +63,9 @@ function score(ctx: Awaited<ReturnType<typeof scoringContext>>, s: PageSignals |
       hasContactPage: !!s?.contactPageUrl,
       hasPhone: !!(lead.phone ?? s?.phones[0]),
       fetched: !!s,
+      hasPricingEvidence: (s?.priceMentions ?? 0) > 0,
+      websiteSellsOnline: (s?.ecommerceMarkers.length ?? 0) > 0,
+      inboundApplication: !!lead.inbound,
     },
     ctx.weights,
   );
@@ -114,6 +119,8 @@ export async function researchWebsites(actor: Actor | null, input: z.infer<typeo
           evidence: s.evidence as unknown as Prisma.InputJsonValue,
           score: sc.total,
           scoreBreakdown: sc.factors as unknown as Prisma.InputJsonValue,
+          segment: segmentForScore(sc.total),
+          status: "DISCOVERED",
           createdById: admin.userId,
           activities: { create: { type: "RESEARCHED", body: `Fetched ${page.finalUrl}; ${s.evidence.length} evidence items extracted.`, createdById: admin.userId } },
         },
@@ -149,6 +156,8 @@ export async function addManualLead(actor: Actor | null, input: z.infer<typeof m
         evidence: evidence as unknown as Prisma.InputJsonValue,
         score: sc.total,
         scoreBreakdown: sc.factors as unknown as Prisma.InputJsonValue,
+        segment: segmentForScore(sc.total),
+        status: "DISCOVERED",
         createdById: admin.userId,
         activities: { create: { type: "CREATED", body: "Lead added manually", createdById: admin.userId } },
       },
@@ -162,7 +171,29 @@ export async function addManualLead(actor: Actor | null, input: z.infer<typeof m
 }
 
 export const leadUpdateSchema = z.object({
-  status: z.enum(["NEW", "QUALIFIED", "REJECTED", "CONTACTED", "REPLIED", "ONBOARDING", "CONVERTED"]).optional(),
+  status: z
+    .enum([
+      "DISCOVERED",
+      "RESEARCHING",
+      "QUALIFIED",
+      "OUTREACH_ELIGIBLE",
+      "CONTACTED",
+      "REPLIED",
+      "INTERESTED",
+      "NEGOTIATING",
+      "CATALOG_REQUESTED",
+      "CATALOG_RECEIVED",
+      "VERIFICATION",
+      "AGREEMENT_PENDING",
+      "APPROVED",
+      "ONBOARDING",
+      "ACTIVE",
+      "REJECTED",
+      "DO_NOT_CONTACT",
+      "NEW",
+      "CONVERTED",
+    ])
+    .optional(),
   notes: z.string().trim().max(2000).nullable().optional(),
   contactEmail: z.string().trim().email().nullable().optional().or(z.literal("").transform(() => null)),
   followUpAt: z.string().datetime().nullable().optional(),
@@ -173,22 +204,19 @@ export async function updateLead(actor: Actor | null, leadId: string, input: z.i
   const data = leadUpdateSchema.parse(input);
   const lead = await db.vendorLead.findUnique({ where: { id: leadId } });
   if (!lead) throw notFound("Lead");
+  if (data.status && data.status !== lead.status) {
+    assertLeadTransition(lead.status, data.status);
+  }
   const updated = await db.vendorLead.update({ where: { id: leadId }, data: { ...data, followUpAt: data.followUpAt === undefined ? undefined : data.followUpAt ? new Date(data.followUpAt) : null } });
-  const changes = [data.status && data.status !== lead.status ? `Status ${lead.status} → ${data.status}` : null, data.followUpAt ? `Follow-up scheduled for ${data.followUpAt.slice(0, 10)}` : null, data.contactEmail !== undefined ? "Contact email updated" : null].filter(Boolean);
+  const changes = [data.status && data.status !== lead.status ? `Status ${normalizeLeadStatus(lead.status)} → ${normalizeLeadStatus(data.status)}` : null, data.followUpAt ? `Follow-up scheduled for ${data.followUpAt.slice(0, 10)}` : null, data.contactEmail !== undefined ? "Contact email updated" : null].filter(Boolean);
   if (changes.length) await db.outreachActivity.create({ data: { leadId, type: data.followUpAt ? "FOLLOW_UP_SCHEDULED" : "UPDATED", body: changes.join("; "), createdById: admin.userId } });
   await audit(db, admin, "recruitment.lead_update", "VendorLead", leadId, data as Prisma.InputJsonValue);
   return updated;
 }
 
 export async function logReply(actor: Actor | null, leadId: string, body: string) {
-  const admin = requireAdmin(actor);
-  const text = z.string().trim().min(2).max(5000).parse(body);
-  const lead = await db.vendorLead.findUnique({ where: { id: leadId } });
-  if (!lead) throw notFound("Lead");
-  await db.$transaction([
-    db.outreachActivity.create({ data: { leadId, type: "REPLY_RECEIVED", body: text, createdById: admin.userId } }),
-    db.vendorLead.update({ where: { id: leadId }, data: { status: ["CONVERTED", "ONBOARDING"].includes(lead.status) ? lead.status : "REPLIED" } }),
-  ]);
+  const { logClassifiedReply } = await import("@/features/vendor-acquisition/crm");
+  return logClassifiedReply(actor, leadId, body);
 }
 
 // ───────────── Outreach drafts ─────────────
@@ -280,7 +308,11 @@ export async function actOnDraft(actor: Actor | null, draftId: string, input: z.
     return;
   }
   if (draft.status !== "APPROVED") throw new AppError("CONFLICT", "Approve the draft before sending");
+  if (draft.lead.status === "DO_NOT_CONTACT" || draft.lead.status === "REJECTED") {
+    throw new AppError("FORBIDDEN", "This lead is marked do-not-contact or rejected");
+  }
   if (action === "send") {
+    await assertOutreachAllowed(draft.lead, draft.channel ?? "EMAIL");
     if (!draft.lead.contactEmail) throw new AppError("VALIDATION_FAILED", "This lead has no contact email. Add one found on their website first.");
     const provider = getEmailProvider();
     if (!provider.configured) throw new AppError("INTEGRATION_UNAVAILABLE", "No email provider is configured. Copy the approved draft, send it from your own mailbox, then use “Mark as sent manually”.");
@@ -295,10 +327,13 @@ export async function actOnDraft(actor: Actor | null, draftId: string, input: z.
     await db.outreachDraft.update({ where: { id: draftId }, data: { status: "SENT" } });
     await log("SENT", `Emailed ${draft.lead.contactEmail}: “${draft.subject}”`);
   } else {
+    // Manual send recording: admin attests they complied outside the platform; still block DNC.
     await db.outreachDraft.update({ where: { id: draftId }, data: { status: "SENT", sentAt: new Date() } });
     await log("SENT_MANUALLY", `Admin recorded sending “${draft.subject}” outside the platform`);
   }
-  if (["NEW", "QUALIFIED"].includes(draft.lead.status)) await db.vendorLead.update({ where: { id: draft.leadId }, data: { status: "CONTACTED" } });
+  if (["NEW", "DISCOVERED", "RESEARCHING", "QUALIFIED", "OUTREACH_ELIGIBLE"].includes(draft.lead.status)) {
+    await db.vendorLead.update({ where: { id: draft.leadId }, data: { status: "CONTACTED" } });
+  }
   await audit(db, admin, `outreach.${action}`, "OutreachDraft", draftId);
 }
 
@@ -315,8 +350,11 @@ export async function createInviteLink(actor: Actor | null, leadId: string) {
 
 /** Optional search-API discovery. Requires an authorized search provider key. */
 export function searchDiscoveryStatus() {
+  const places = !!process.env.GOOGLE_PLACES_API_KEY?.trim();
   return {
-    available: false,
-    reason: "No web search API is configured. Paste candidate shop URLs (from your own research, directories, or referrals) and the system will fetch and analyze each public page.",
+    available: places,
+    reason: places
+      ? "Google Places discovery is configured. Website URL research and inbound applications also remain available."
+      : "Automatic web search is not configured. Use Google Places (set GOOGLE_PLACES_API_KEY), paste shop URLs, inbound applications, or referrals.",
   };
 }

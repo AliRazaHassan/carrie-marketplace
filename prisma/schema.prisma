@@ -755,45 +755,492 @@ model AiMessage {
 }
 
 enum LeadStatus {
-  NEW
+  DISCOVERED
+  RESEARCHING
   QUALIFIED
-  REJECTED
+  OUTREACH_ELIGIBLE
   CONTACTED
   REPLIED
+  INTERESTED
+  NEGOTIATING
+  CATALOG_REQUESTED
+  CATALOG_RECEIVED
+  VERIFICATION
+  AGREEMENT_PENDING
+  APPROVED
   ONBOARDING
+  ACTIVE
+  REJECTED
+  DO_NOT_CONTACT
+  // Legacy values retained so older rows/tests remain readable during migration windows.
+  NEW
   CONVERTED
 }
 
-model VendorLead {
-  id             String     @id @default(cuid())
-  businessName   String
-  websiteUrl     String?
-  domain         String?    @unique
-  sourceUrl      String
-  sourceType     String
-  category       String?
-  location       String?
-  contactEmail   String?
-  contactPageUrl String?
-  phone          String?
-  description    String?
-  evidence       Json       @default("[]")
-  score          Int        @default(0)
-  scoreBreakdown Json       @default("[]")
-  status         LeadStatus @default(NEW)
-  notes          String?
-  followUpAt     DateTime?
-  convertedVendorId String?
-  convertedVendor Vendor?   @relation(fields: [convertedVendorId], references: [id], onDelete: SetNull)
-  createdById    String
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
+enum LeadSegment {
+  TIER_A
+  TIER_B
+  TIER_C
+  TIER_D
+  DISQUALIFIED
+}
 
-  drafts     OutreachDraft[]
-  activities OutreachActivity[]
-  invites    VendorInvite[]
+enum PartnershipModel {
+  MARKETPLACE_SELLER
+  SUPPLIER_FULFILLED
+  UNDECIDED
+}
+
+enum ConsentChannel {
+  EMAIL
+  WHATSAPP
+  PHONE
+  SMS
+  OTHER
+}
+
+enum CampaignStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  LIVE
+  PAUSED
+  CLOSED
+}
+
+enum DiscoveryJobStatus {
+  QUEUED
+  RUNNING
+  PAUSED
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum AgentJobKind {
+  DISCOVERY
+  RESEARCH
+  QUALIFICATION
+  CAMPAIGN
+  CONVERSATION
+  CATALOG
+  ONBOARDING
+  PERFORMANCE
+}
+
+enum AgentJobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  AWAITING_APPROVAL
+}
+
+enum CatalogImportStatus {
+  UPLOADED
+  PARSING
+  NEEDS_REVIEW
+  APPROVED
+  REJECTED
+  IMPORTED
+  FAILED
+}
+
+enum OnboardingStepKey {
+  ACCOUNT_CREATED
+  EMAIL_VERIFIED
+  BUSINESS_IDENTITY_REVIEWED
+  BUSINESS_INFO_COMPLETED
+  SELLER_AGREEMENT_ACCEPTED
+  PAYOUT_CONFIGURED
+  FULFILLMENT_SETTINGS
+  RETURN_POLICY_ACCEPTED
+  CATALOG_IMPORTED
+  PRODUCTS_REVIEWED
+  TEST_ORDER
+  VENDOR_ACTIVATED
+}
+
+enum ReferralStatus {
+  ATTRIBUTED
+  QUALIFIED
+  REWARDED
+  REJECTED
+  FRAUD_HOLD
+}
+
+model VendorLead {
+  id                String           @id @default(cuid())
+  businessName      String
+  websiteUrl        String?
+  domain            String?          @unique
+  sourceUrl         String
+  sourceType        String
+  category          String?
+  location          String?
+  country           String?          @db.VarChar(2)
+  city              String?
+  contactEmail      String?
+  contactPageUrl    String?
+  phone             String?
+  description       String?
+  evidence          Json             @default("[]")
+  score             Int              @default(0)
+  scoreBreakdown    Json             @default("[]")
+  scoreOverride     Int?
+  scoreOverrideNote String?
+  segment           LeadSegment      @default(TIER_C)
+  verificationStatus String          @default("UNVERIFIED")
+  confidenceLevel   String           @default("UNKNOWN")
+  outreachEligible  Boolean          @default(false)
+  operationalReady  Boolean          @default(false)
+  partnershipModel  PartnershipModel @default(UNDECIDED)
+  intelligence      Json             @default("{}")
+  tags              String[]         @default([])
+  ownerId           String?
+  campaignId        String?
+  campaign          RecruitmentCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  status            LeadStatus       @default(DISCOVERED)
+  notes             String?
+  followUpAt        DateTime?
+  convertedVendorId String?
+  convertedVendor   Vendor?          @relation(fields: [convertedVendorId], references: [id], onDelete: SetNull)
+  createdById       String
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  lastVerifiedAt    DateTime?
+
+  drafts           OutreachDraft[]
+  activities       OutreachActivity[]
+  invites          VendorInvite[]
+  contacts         VendorLeadContact[]
+  permissions      ContactPermission[]
+  tasks            LeadTask[]
+  attachments      LeadAttachment[]
+  catalogImports   CatalogImport[]
+  onboarding       VendorOnboarding?
+  supplierProfile  SupplierPartnership?
+  referralsMade    VendorReferral[]    @relation("ReferrerLead")
+  referralReceived VendorReferral?     @relation("ReferredLead")
+  discoveryHits    DiscoveryResult[]
+  scoreAudits      ScoreAudit[]
 
   @@index([status, score])
+  @@index([campaignId])
+  @@index([ownerId])
+  @@index([segment, status])
+  @@index([sourceType])
+}
+
+model VendorLeadContact {
+  id        String     @id @default(cuid())
+  leadId    String
+  lead      VendorLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  kind      String
+  value     String
+  label     String?
+  isPrimary Boolean    @default(false)
+  source    String?
+  createdAt DateTime   @default(now())
+
+  @@index([leadId])
+  @@index([value])
+}
+
+model ContactPermission {
+  id           String         @id @default(cuid())
+  leadId       String
+  lead         VendorLead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  channel      ConsentChannel
+  granted      Boolean        @default(false)
+  source       String
+  evidenceNote String?
+  grantedAt    DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@unique([leadId, channel])
+  @@index([channel, granted])
+}
+
+model SuppressionRecord {
+  id        String         @id @default(cuid())
+  channel   ConsentChannel
+  value     String
+  reason    String
+  source    String
+  leadId    String?
+  createdAt DateTime       @default(now())
+
+  @@unique([channel, value])
+  @@index([value])
+}
+
+model RecruitmentCampaign {
+  id                      String         @id @default(cuid())
+  slug                    String         @unique
+  name                    String
+  status                  CampaignStatus @default(DRAFT)
+  description             String?
+  vendorFacingTerms       String?
+  incentivesJson          Json           @default("[]")
+  commissionRateBps       Int?
+  promoDurationDays       Int?
+  maxAcceptedVendors      Int?
+  allowedCategories       String[]       @default([])
+  featuredPlacement       Boolean        @default(false)
+  exclusivityRequired     Boolean        @default(false)
+  commercialApproved      Boolean        @default(false)
+  commercialApprovedById  String?
+  commercialApprovedAt    DateTime?
+  startAt                 DateTime?
+  endAt                   DateTime?
+  landingEnabled          Boolean        @default(false)
+  createdById             String
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+
+  leads        VendorLead[]
+  applications SellerApplication[]
+
+  @@index([status])
+}
+
+model SellerApplication {
+  id                 String                @id @default(cuid())
+  campaignId         String?
+  campaign           RecruitmentCampaign?  @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  leadId             String?
+  businessName       String
+  contactName        String
+  contactEmail       String
+  contactPhone       String?
+  websiteUrl         String?
+  category           String?
+  country            String?               @db.VarChar(2)
+  city               String?
+  productSummary     String
+  fulfillmentModel   String?
+  partnershipInterest PartnershipModel     @default(UNDECIDED)
+  marketingConsent   Boolean               @default(false)
+  privacyAccepted    Boolean
+  status             String                @default("SUBMITTED")
+  referralCode       String?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  @@index([campaignId, createdAt])
+  @@index([contactEmail])
+}
+
+model DiscoveryJob {
+  id           String             @id @default(cuid())
+  source       String
+  status       DiscoveryJobStatus @default(QUEUED)
+  query        Json               @default("{}")
+  progressJson Json               @default("{}")
+  error        String?
+  createdById  String
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  results DiscoveryResult[]
+
+  @@index([status, createdAt])
+  @@index([source])
+}
+
+model DiscoveryResult {
+  id           String       @id @default(cuid())
+  jobId        String
+  job          DiscoveryJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  leadId       String?
+  lead         VendorLead?  @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  externalKey  String?
+  businessName String
+  payload      Json         @default("{}")
+  duplicate    Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+
+  @@index([jobId])
+  @@unique([jobId, externalKey])
+}
+
+model LeadTask {
+  id          String     @id @default(cuid())
+  leadId      String
+  lead        VendorLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  title       String
+  body        String?
+  dueAt       DateTime?
+  completedAt DateTime?
+  assigneeId  String?
+  createdById String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([leadId, completedAt])
+  @@index([dueAt])
+}
+
+model LeadAttachment {
+  id          String     @id @default(cuid())
+  leadId      String
+  lead        VendorLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  fileName    String
+  mimeType    String
+  storagePath String
+  sizeBytes   Int
+  createdById String
+  createdAt   DateTime   @default(now())
+
+  @@index([leadId])
+}
+
+model ScoreAudit {
+  id        String     @id @default(cuid())
+  leadId    String
+  lead      VendorLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  previous  Int?
+  next      Int
+  breakdown Json       @default("[]")
+  reason    String
+  actorId   String?
+  createdAt DateTime   @default(now())
+
+  @@index([leadId, createdAt])
+}
+
+model CatalogImport {
+  id              String              @id @default(cuid())
+  leadId          String?
+  lead            VendorLead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  vendorId        String?
+  status          CatalogImportStatus @default(UPLOADED)
+  sourceFormat    String
+  fileName        String?
+  storagePath     String?
+  rawRowCount     Int                 @default(0)
+  parsedJson      Json                @default("[]")
+  issuesJson      Json                @default("[]")
+  permissionGranted Boolean           @default(false)
+  reviewedById    String?
+  reviewedAt      DateTime?
+  importedProductIds String[]         @default([])
+  error           String?
+  createdById     String
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([leadId, status])
+  @@index([vendorId, status])
+}
+
+model VendorOnboarding {
+  id              String     @id @default(cuid())
+  leadId          String     @unique
+  lead            VendorLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  vendorId        String?
+  partnershipModel PartnershipModel @default(UNDECIDED)
+  checklistJson   Json       @default("[]")
+  currentStep     OnboardingStepKey @default(ACCOUNT_CREATED)
+  startedAt       DateTime   @default(now())
+  completedAt     DateTime?
+  updatedAt       DateTime   @updatedAt
+}
+
+model SupplierPartnership {
+  id                    String           @id @default(cuid())
+  leadId                String           @unique
+  lead                  VendorLead       @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  vendorId              String?
+  status                String           @default("DRAFT")
+  contractAccepted      Boolean          @default(false)
+  pricingAgreementJson  Json             @default("{}")
+  minimumMarginBps      Int?
+  orderAcceptHours      Int?
+  shippingCostPolicy    String?
+  handlingTimeHours     Int?
+  inventoryUpdateHours  Int?
+  returnPolicy          String?
+  cancellationPolicy    String?
+  damageResponsibility  String?
+  refundAllocation      String?
+  outOfStockPolicy      String?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+}
+
+model VendorReferral {
+  id              String         @id @default(cuid())
+  code            String         @unique
+  referrerLeadId  String?
+  referrerLead    VendorLead?    @relation("ReferrerLead", fields: [referrerLeadId], references: [id], onDelete: SetNull)
+  referrerVendorId String?
+  referredLeadId  String?        @unique
+  referredLead    VendorLead?    @relation("ReferredLead", fields: [referredLeadId], references: [id], onDelete: SetNull)
+  status          ReferralStatus @default(ATTRIBUTED)
+  incentiveNote   String?
+  approvedById    String?
+  approvedAt      DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([referrerVendorId])
+  @@index([code])
+}
+
+model AgentJob {
+  id             String         @id @default(cuid())
+  kind           AgentJobKind
+  status         AgentJobStatus @default(QUEUED)
+  payload        Json           @default("{}")
+  result         Json           @default("{}")
+  error          String?
+  idempotencyKey String?        @unique
+  attempts       Int            @default(0)
+  maxAttempts    Int            @default(5)
+  nextAttemptAt  DateTime       @default(now())
+  lockedAt       DateTime?
+  createdById    String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  actions AgentActionLog[]
+
+  @@index([status, nextAttemptAt])
+  @@index([kind, status])
+}
+
+model AgentActionLog {
+  id        String   @id @default(cuid())
+  jobId     String?
+  job       AgentJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  agent     String
+  action    String
+  entityType String?
+  entityId  String?
+  detail    Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([jobId, createdAt])
+  @@index([agent, createdAt])
+}
+
+model OutreachTemplate {
+  id          String         @id @default(cuid())
+  name        String
+  channel     ConsentChannel @default(EMAIL)
+  subject     String?
+  body        String
+  approved    Boolean        @default(false)
+  createdById String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
 }
 
 enum DraftStatus {
@@ -804,20 +1251,24 @@ enum DraftStatus {
 }
 
 model OutreachDraft {
-  id           String      @id @default(cuid())
+  id           String         @id @default(cuid())
   leadId       String
-  lead         VendorLead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  lead         VendorLead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  channel      ConsentChannel @default(EMAIL)
   subject      String
   body         String
-  status       DraftStatus @default(DRAFT)
+  status       DraftStatus    @default(DRAFT)
   generatedBy  String
+  templateId   String?
   approvedById String?
   approvedAt   DateTime?
   sentAt       DateTime?
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  replyClass   String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
 
   @@index([leadId])
+  @@index([status, channel])
 }
 
 model OutreachActivity {
@@ -826,6 +1277,7 @@ model OutreachActivity {
   lead        VendorLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
   type        String
   body        String
+  metadata    Json       @default("{}")
   createdById String?
   createdAt   DateTime   @default(now())
 
@@ -877,6 +1329,7 @@ model MarketplaceSettings {
   recruitmentCategories      String[]
   recruitmentTargetLocation  String?
   recruitmentWeights         Json     @default("{}")
+  acquisitionConfig          Json     @default("{}")
   updatedAt                  DateTime @updatedAt
 }
 

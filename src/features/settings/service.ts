@@ -36,6 +36,7 @@ export const DEFAULT_SETTINGS = {
   aiSystemNote: null,
   recruitmentCategories: [] as string[],
   recruitmentTargetLocation: null,
+  acquisitionConfig: {},
 } satisfies Omit<MarketplaceSettings, "updatedAt" | "recruitmentWeights">;
 
 export async function getSettings(client: DbClient = db): Promise<MarketplaceSettings> {
@@ -68,7 +69,24 @@ export const settingsUpdateSchema = z
     aiSystemNote: z.string().trim().max(1000).nullable(),
     recruitmentCategories: z.array(z.string().trim().min(2).max(60)).max(30),
     recruitmentTargetLocation: z.string().trim().max(120).nullable(),
-    recruitmentWeights: z.record(z.enum(["category", "productFit", "websiteQuality", "catalog", "location", "contact", "differentiation"]), z.number().int().min(0).max(100)),
+    recruitmentWeights: z.record(
+      z.enum([
+        "category",
+        "productFit",
+        "websiteQuality",
+        "catalog",
+        "location",
+        "contact",
+        "differentiation",
+        "productDemand",
+        "marginPotential",
+        "inventoryFulfillment",
+        "partnershipReadiness",
+        "catalogQuality",
+        "digitalDistribution",
+      ]),
+      z.number().int().min(0).max(100),
+    ),
   })
   .partial();
 

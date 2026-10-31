@@ -42,6 +42,7 @@ const ICONS: Record<string, LucideIcon> = {
   reviews: Star,
   support: LifeBuoy,
   recruitment: UserPlus,
+  acquisition: UserPlus,
   content: PanelsTopLeft,
   settings: Settings,
   reports: BarChart3,
