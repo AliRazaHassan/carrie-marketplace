@@ -2,7 +2,9 @@
 
 _Branch: `feat/production-readiness` · Updated 2026-10-31_
 
-This tracks implementation against the Carrie Marketplace master development prompt. Claims below are code-complete on this branch unless marked **blocked** or **not started**. Automated E2E against a live DB was not run in this environment (local Postgres test port unavailable).
+This tracks implementation against the Carrie Marketplace master development prompt. Claims below are code-complete on this branch unless marked **blocked** or **not started**.
+
+**Verified this session:** `tsc --noEmit` pass; `npm run build` pass; unit tests **45/45** pass; Playwright desktop smoke: SEO robots/sitemap, forgot-password, Google hidden when disconnected, human handoff, executable attachment rejection — all pass after Chromium install + local embedded Postgres.
 
 ## Phase progress
 
