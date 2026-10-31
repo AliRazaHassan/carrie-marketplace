@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0f172a;
+  --color-ink-soft: #334155;
+  --color-muted: #64748b;
+  --color-paper: #f6f5f2;
+  --color-card: #ffffff;
+  --color-line: #e7e5e4;
+  --color-sand: #f1efe9;
+  --color-brand-50: #f8fafc;
+  --color-brand-100: #e2e8f0;
+  --color-brand-200: #cbd5e1;
+  --color-brand-500: #334155;
+  --color-brand-600: #1e293b;
+  --color-brand-700: #0f172a;
+  --color-accent-100: #f8f1e7;
+  --color-accent-500: #a16207;
+  --color-accent-600: #854d0e;
+  --color-danger-50: #fdf0ef;
+  --color-danger-600: #b42318;
+  --color-warn-50: #fff8e6;
+  --color-warn-700: #8a5a00;
+  --color-ok-50: #ecf8f1;
+  --color-ok-700: #1f6b45;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  .grid > * { min-width: 0; }
+  body {
+    @apply text-ink antialiased;
+    font-family: var(--font-sans);
+    background:
+      radial-gradient(900px 420px at 8% -10%, rgba(161, 98, 7, 0.12), transparent 55%),
+      radial-gradient(800px 480px at 100% 0%, rgba(148, 163, 184, 0.28), transparent 50%),
+      var(--color-paper);
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+}
+
+@layer components {
+  .container-page { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
+  .card { @apply rounded-2xl border border-white/70 bg-white/75 shadow-[0_10px_40px_rgba(15,23,42,0.05)] backdrop-blur-xl; }
+  .input {
+    @apply block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/70 shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-sand;
+  }
+  .table-wrap { @apply -mx-4 overflow-x-auto sm:mx-0; }
+  .table { @apply w-full min-w-[640px] text-left text-sm; }
+  .table th { @apply border-b border-line bg-sand/60 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted; }
+  .table td { @apply border-b border-line px-4 py-3 align-top; }
+}
