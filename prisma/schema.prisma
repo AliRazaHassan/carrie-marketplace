@@ -26,7 +26,7 @@ enum UserStatus {
 model User {
   id               String     @id @default(cuid())
   email            String     @unique
-  passwordHash     String
+  passwordHash     String? // null when the account uses OAuth only
   name             String
   phone            String?
   role             Role       @default(CUSTOMER)
@@ -47,11 +47,12 @@ model User {
   notifications  Notification[]
   supportTickets SupportTicket[]
   ticketMessages SupportMessage[]
-  aiConversations     AiConversation[]
+  aiConversations      AiConversation[]
   assignedSupportChats AiConversation[] @relation("SupportAssignee")
-  shopConversations   ShopConversation[] @relation("ShopBuyer")
-  shopMessages        ShopMessage[]      @relation("ShopMessageAuthor")
-  auditLogs           AuditLog[]         @relation("AuditActor")
+  oauthAccounts        OAuthAccount[]
+  shopConversations    ShopConversation[] @relation("ShopBuyer")
+  shopMessages         ShopMessage[]      @relation("ShopMessageAuthor")
+  auditLogs            AuditLog[]         @relation("AuditActor")
 
   @@index([role])
 }
@@ -990,6 +991,99 @@ model BlogPost {
   updatedAt   DateTime  @updatedAt
 
   @@index([published, publishedAt])
+}
+
+// ───────────────────────────── Integrations & homepage builder ─────────────────────────────
+
+enum IntegrationStatus {
+  NOT_CONFIGURED
+  CONFIGURED
+  VERIFICATION_FAILED
+  CONNECTED
+  DISABLED
+  DEGRADED
+}
+
+model IntegrationSetting {
+  id               String            @id @default(cuid())
+  provider         String            @unique
+  enabled          Boolean           @default(false)
+  status           IntegrationStatus @default(NOT_CONFIGURED)
+  publicConfig     Json              @default("{}")
+  secretCiphertext String?
+  secretNonce      String?
+  lastVerifiedAt   DateTime?
+  lastError        String?
+  updatedById      String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([status])
+}
+
+model HomepageSection {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  title       String
+  subtitle    String?
+  description String?
+  ctaLabel    String?
+  ctaUrl      String?
+  imageUrl    String?
+  enabled     Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  config      Json     @default("{}")
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([enabled, sortOrder])
+}
+
+model HeroSlide {
+  id              String   @id @default(cuid())
+  headline        String
+  subheadline     String?
+  ctaLabel        String?
+  ctaUrl          String?
+  desktopImageUrl String?
+  mobileImageUrl  String?
+  overlayIntensity Int     @default(50)
+  sortOrder       Int      @default(0)
+  enabled         Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([enabled, sortOrder])
+}
+
+model MediaAsset {
+  id           String   @id @default(cuid())
+  url          String
+  storageKey   String
+  altText      String?
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model OAuthAccount {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          String
+  providerAccountId String
+  email             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 // ───────────────────────────── Shop chat (buyer ↔ vendor) ─────────────────────────────

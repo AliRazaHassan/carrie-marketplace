@@ -9,11 +9,11 @@ This tracks implementation against the Carrie Marketplace master development pro
 | Phase | Status | Notes |
 | --- | --- | --- |
 | 1 Audit | In progress | Living matrix below; prior Oct 31 browser audit + source review still apply |
-| 2 Chat overhaul | Partial | Handoff + admin inbox + emoji picker shipped; attachments/storage/polling remaining |
-| 3 Google Sign-In | Not started | Needs Integration Center + OAuth models |
-| 4 WhatsApp | Not started | Credential-gated; scaffold next |
-| 5 Homepage builder | Not started | Current CMS: promos/testimonials/blogs only |
-| 6 Integration center | Not started | |
+| 2 Chat overhaul | Partial | Handoff + admin inbox + emoji picker shipped; attachment upload API / polling remaining |
+| 3 Google Sign-In | Partial | OAuth start/callback + account linking; requires Connected Google integration |
+| 4 WhatsApp | Scaffold | Admin config + webhook verify/ack; messaging/inbox ingest not live |
+| 5 Homepage builder | Partial | Section enable/reorder/publish + hero slides admin; storefront not yet driven by section table |
+| 6 Integration center | Partial | Admin Integrations UI + encrypted secrets; verify is manual mark until provider-specific tests |
 | 7 P0/P1 fixes | Partial | Password reset + refund settlement recovery shipped; email/CI/503 remaining |
 | 8 UI/UX overhaul | Partial | Incremental chat/inbox polish only |
 | 9 SEO/perf | Not started | |
@@ -28,16 +28,20 @@ This tracks implementation against the Carrie Marketplace master development pro
 - **Refund recovery (G02/G03):** settlement plan + processing lease before provider I/O; pending Stripe refunds not marked PROCESSED; `reconcileRefunds` job; provider status polling hook.
 - **Support chat handoff:** conversation statuses, human-request detection, admin inbox with filters/search, conversation detail, agent reply, assign/resolve/close APIs.
 - **Emoji picker:** lightweight categorized picker on customer chat (no heavy dependency).
-- **Migrations:** `PasswordResetToken`, support chat status/assignment/attachments schema (attachment upload API not wired yet).
+- **Integrations center:** `/admin/integrations` with encrypted secrets, statuses, Google/WhatsApp/Stripe/email/AI/storage fields.
+- **Google OAuth:** `/api/auth/google` + callback; verified-email required; links existing accounts; never elevates role; button only when integration Connected.
+- **WhatsApp webhook:** verify challenge + POST ack when Connected (no outbound sends).
+- **Homepage builder:** `/admin/homepage` section toggles/reorder/publish + hero slide CRUD; DB seed of section keys.
+- **Migrations:** password reset; support chat; integrations/homepage/OAuth; nullable `User.passwordHash`.
 
 ## Blocked / external
 
-- Stripe live keys, Resend/domain, Google OAuth client, WhatsApp/Meta credentials, object storage (S3/R2) for durable chat attachments, CI green on GitHub, Render admin password rotation (already disclosed historically).
+- Stripe live keys, Resend/domain, Google OAuth client secrets, WhatsApp/Meta credentials, object storage (S3/R2) for durable chat attachments, CI green on GitHub, Render admin password rotation (historically disclosed), owner approval to merge/deploy.
 
 ## Next implementation order
 
-1. Chat attachment upload + signed download (requires persistent storage driver config).
-2. Integration Center + Google OAuth (mockable without live credentials).
-3. Homepage builder (sections + hero slides) on top of existing CMS.
-4. WhatsApp scaffolding (disabled until verified).
-5. Playwright coverage for password reset + handoff; restore CI.
+1. Wire storefront homepage to `HomepageSection` / `HeroSlide` (currently admin-only data plane).
+2. Chat attachment upload + authenticated download (prefer non-ephemeral storage).
+3. Provider-specific “Test connection” for Google/WhatsApp/Stripe/email.
+4. Playwright: password reset, handoff, Google disabled/not-configured paths.
+5. SEO/perf pass + green CI; then staging deploy with owner auth.

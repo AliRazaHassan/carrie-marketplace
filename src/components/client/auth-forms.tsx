@@ -12,7 +12,7 @@ function safeNext(next: string | undefined, fallback: string) {
 
 type DemoAccount = { role: string; email: string; password: string; note?: string };
 
-export function LoginForm({ next, demoAccounts }: { next?: string; demoAccounts?: DemoAccount[] }) {
+export function LoginForm({ next, demoAccounts, googleEnabled }: { next?: string; demoAccounts?: DemoAccount[]; googleEnabled?: boolean }) {
   const router = useRouter();
   const { call, pending } = useApi();
   const [email, setEmail] = useState("");
@@ -42,6 +42,14 @@ export function LoginForm({ next, demoAccounts }: { next?: string; demoAccounts?
 
   return (
     <div className="space-y-6">
+      {googleEnabled && (
+        <div className="space-y-3">
+          <a href="/api/auth/google" className={buttonClass("secondary", "lg", "w-full")}>
+            Continue with Google
+          </a>
+          <p className="text-center text-xs text-muted">or sign in with email</p>
+        </div>
+      )}
       <form onSubmit={submit} className="space-y-4" noValidate>
         {error && <Notice tone="danger">{error}</Notice>}
         <Field label="Email" htmlFor="email" error={errors.email}><input id="email" type="email" className="input" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>

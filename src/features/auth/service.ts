@@ -72,6 +72,10 @@ export async function login(input: z.infer<typeof loginSchema>, meta: { ip?: str
   if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
     throw new AppError("RATE_LIMITED", "Too many failed attempts. Try again in a few minutes.");
   }
+  if (!user.passwordHash) {
+    await verifyAgainstDummy(data.password);
+    throw new AppError("UNAUTHENTICATED", "This account uses Google Sign-In. Continue with Google, or set a password from account recovery once available.");
+  }
   const ok = await verifyPassword(data.password, user.passwordHash);
   if (!ok) {
     const failed = user.failedLoginCount + 1;
@@ -101,6 +105,7 @@ export const changePasswordSchema = z.object({ currentPassword: z.string().min(1
 export async function changePassword(userId: string, input: z.infer<typeof changePasswordSchema>, keepSessionId?: string) {
   const data = changePasswordSchema.parse(input);
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
+  if (!user.passwordHash) throw new AppError("VALIDATION_FAILED", "This account has no password yet. Use forgot password after linking email sign-in.");
   if (!(await verifyPassword(data.currentPassword, user.passwordHash))) throw new AppError("VALIDATION_FAILED", "Current password is incorrect");
   await db.$transaction([
     db.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(data.newPassword) } }),
