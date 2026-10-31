@@ -54,7 +54,7 @@ be treated as fully shipped until that PR is merged and verified.
 
 - Email verification (welcome mail can queue; verification flow not built).
 - Durable object storage (S3/R2) for chat attachments across Render deploys (local private disk works; ephemeral without storage integration).
-- Chat conversation history sidebar / search UI.
+- Full Playwright CI green on GitHub Actions (suite expanded; run evidence still needed in CI).
 - Automated vendor payouts (e.g. Stripe Connect). Payouts are recorded manually by design.
 - Tax calculation service; object storage beyond local disk for serverless hosting.
 - Full WhatsApp outbound + inbox ingest (webhook scaffold only).

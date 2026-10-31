@@ -29,18 +29,38 @@ const SUGGESTIONS = [
 
 const ACCEPT = ".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,image/jpeg,image/png,image/webp,application/pdf,text/plain";
 
-export function ChatPanel({ currency, embedded = false, onNavigate }: { currency: string; embedded?: boolean; onNavigate?: () => void }) {
+export function ChatPanel({
+  currency,
+  embedded = false,
+  onNavigate,
+  initialConversationId,
+  initialStatus,
+  initialMessages,
+  onConversationChange,
+}: {
+  currency: string;
+  embedded?: boolean;
+  onNavigate?: () => void;
+  initialConversationId?: string;
+  initialStatus?: string;
+  initialMessages?: Msg[];
+  onConversationChange?: () => void;
+}) {
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<Msg[]>([]);
-  const [conversationId, setConversationId] = useState<string | undefined>();
-  const [mode, setMode] = useState<Reply["mode"] | null>(null);
+  const [messages, setMessages] = useState<Msg[]>(initialMessages ?? []);
+  const [conversationId, setConversationId] = useState<string | undefined>(initialConversationId);
+  const [mode, setMode] = useState<Reply["mode"] | null>(
+    initialStatus && ["WAITING_AGENT", "ASSIGNED", "WAITING_CUSTOMER"].includes(initialStatus) ? "human" : null,
+  );
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const { call, pending } = useApi();
   const scroller = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const dropZone = useRef<HTMLElement>(null);
-  const lastPolledId = useRef<string | undefined>(undefined);
+  const lastPolledId = useRef<string | undefined>(
+    initialMessages?.filter((m) => m.role === "agent" && m.id).at(-1)?.id,
+  );
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
@@ -119,6 +139,7 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
     setConversationId(res.data.conversationId);
     setMode(res.data.mode);
     setMessages((m) => [...m, { role: "assistant", text: res.data.reply, products: res.data.products, links: res.data.links }]);
+    onConversationChange?.();
   }
 
   async function uploadFile(file: File) {
@@ -147,6 +168,7 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
           attachment: res.data.attachment,
         },
       ]);
+      onConversationChange?.();
     } finally {
       setUploading(false);
       if (fileInput.current) fileInput.current.value = "";

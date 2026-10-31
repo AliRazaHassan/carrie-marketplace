@@ -262,6 +262,76 @@ async function runCatalogMode(history: { role: string; content: string; productI
   return { ...base, reply, links: res.total > top.length ? [{ label: `See all ${res.total} results`, url: searchUrl }] : [] };
 }
 
+/** Lists recent shopping-support conversations for the signed-in user or guest cookie. */
+export async function listMyConversations(actor: Actor | null, clientKey: string) {
+  const where = actor?.userId
+    ? { OR: [{ userId: actor.userId }, { clientKey }] }
+    : { clientKey };
+  return db.aiConversation.findMany({
+    where,
+    orderBy: { updatedAt: "desc" },
+    take: 30,
+    select: {
+      id: true,
+      subject: true,
+      status: true,
+      lastMessageText: true,
+      customerUnreadCount: true,
+      updatedAt: true,
+      createdAt: true,
+    },
+  });
+}
+
+export const loadConversationSchema = z.object({
+  conversationId: z.string().min(1).max(40),
+});
+
+/** Loads a prior conversation thread for the owning customer/guest. */
+export async function loadMyConversation(actor: Actor | null, clientKey: string, input: z.infer<typeof loadConversationSchema>) {
+  const data = loadConversationSchema.parse(input);
+  const conversation = await db.aiConversation.findUnique({
+    where: { id: data.conversationId },
+    include: {
+      messages: {
+        orderBy: { createdAt: "asc" },
+        take: 200,
+        include: { attachments: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true } } },
+      },
+    },
+  });
+  if (!conversation) throw notFound("Conversation");
+  const owns =
+    conversation.clientKey === clientKey ||
+    (actor?.userId && conversation.userId === actor.userId) ||
+    actor?.role === "ADMIN";
+  if (!owns) throw forbidden();
+
+  if (conversation.customerUnreadCount > 0) {
+    await db.aiConversation.update({ where: { id: conversation.id }, data: { customerUnreadCount: 0 } });
+  }
+
+  return {
+    id: conversation.id,
+    status: conversation.status,
+    subject: conversation.subject,
+    messages: conversation.messages.map((m) => ({
+      id: m.id,
+      role: m.role,
+      text: m.content,
+      createdAt: m.createdAt.toISOString(),
+      attachments: m.attachments.map((a) => ({
+        id: a.id,
+        originalName: a.originalName,
+        mimeType: a.mimeType,
+        sizeBytes: a.sizeBytes,
+        downloadUrl: `/api/chat/attachments/${a.id}`,
+        previewable: a.mimeType.startsWith("image/"),
+      })),
+    })),
+  };
+}
+
 /** Customer/guest poll for new assistant/agent messages (and attachment metadata). */
 export async function pollConversation(actor: Actor | null, clientKey: string, input: z.infer<typeof conversationPollSchema>) {
   const data = conversationPollSchema.parse(input);

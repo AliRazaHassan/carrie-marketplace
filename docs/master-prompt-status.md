@@ -9,7 +9,7 @@ This tracks implementation against the Carrie Marketplace master development pro
 | Phase | Status | Notes |
 | --- | --- | --- |
 | 1 Audit | In progress | Living matrix below; prior Oct 31 browser audit + source review still apply |
-| 2 Chat overhaul | Partial | Handoff + inbox + emoji + attachments + agent-reply polling; conversation history list UI still open |
+| 2 Chat overhaul | Partial | Handoff + inbox + emoji + attachments + agent-reply polling + conversation history/search on `/chat` |
 | 3 Google Sign-In | Partial | OAuth start/callback + account linking; requires Connected Google integration |
 | 4 WhatsApp | Scaffold | Admin config + webhook verify/ack + connection probe; messaging/inbox ingest not live |
 | 5 Homepage builder | Partial | Admin builder + storefront driven by HomepageSection/HeroSlide (enable/order/copy/slides) |
@@ -43,7 +43,7 @@ This tracks implementation against the Carrie Marketplace master development pro
 
 ## Next implementation order
 
-1. Playwright: password reset, handoff, attachments, Google disabled/not-configured paths.
-2. Chat conversation history list / search UI.
-3. SEO/perf pass + green CI; then staging deploy with owner auth.
+1. Run full Playwright suite in CI (browsers installed locally; suite not fully green-reported this session).
+2. Core Web Vitals measurement + further UI polish.
+3. Staging deploy with owner auth after PR review.
 4. Wire S3/R2 driver when storage credentials are provided.
