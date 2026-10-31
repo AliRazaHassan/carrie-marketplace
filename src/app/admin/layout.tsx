@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { requirePageActor } from "@/lib/auth/server";
 import { GlassShell } from "@/components/dashboard/glass-shell";
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requirePageActor("/admin", "ADMIN");

@@ -15,7 +15,18 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getPageSettings();
-  return { title: { default: s.marketplaceName, template: `%s · ${s.marketplaceName}` }, description: s.tagline };
+  return {
+    title: { default: s.marketplaceName, template: `%s · ${s.marketplaceName}` },
+    description: s.tagline,
+    metadataBase: new URL(process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:3000"),
+    openGraph: {
+      title: s.marketplaceName,
+      description: s.tagline,
+      siteName: s.marketplaceName,
+      type: "website",
+    },
+    twitter: { card: "summary_large_image", title: s.marketplaceName, description: s.tagline },
+  };
 }
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0f172a" };

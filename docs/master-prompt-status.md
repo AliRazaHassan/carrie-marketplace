@@ -16,7 +16,7 @@ This tracks implementation against the Carrie Marketplace master development pro
 | 6 Integration center | Partial | Encrypted secrets + automated Test connection for Google/Stripe/email/WhatsApp/AI/storage/analytics/pixel |
 | 7 P0/P1 fixes | Partial | Password reset + refund settlement recovery shipped; email/CI/503 remaining |
 | 8 UI/UX overhaul | Partial | Incremental chat/inbox polish only |
-| 9 SEO/perf | Not started | |
+| 9 SEO/perf | Partial | robots.txt + sitemap.xml + OG defaults + noindex private layouts; Core Web Vitals not measured |
 | 10 Security | Ongoing | Follow existing authz patterns for new APIs |
 | 11 E2E | Not started this branch | Suite exists; needs DB |
 | 12 Deploy | Blocked | Do not merge to production until checks pass + owner auth |
