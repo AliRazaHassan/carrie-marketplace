@@ -30,7 +30,7 @@ export function ChatWorkspace({ currency }: { currency: string }) {
   const [q, setQ] = useState("");
   const [activeId, setActiveId] = useState<string | undefined>();
   const [seed, setSeed] = useState<{ conversationId: string; status: string; messages: LoadedMsg[] } | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [panelKey, setPanelKey] = useState(0);
 
   const loadList = useCallback(async () => {
     const res = await apiCall<{ conversations: ConversationSummary[] }>("GET", "/api/ai/shop-assistant/conversations");
@@ -39,7 +39,7 @@ export function ChatWorkspace({ currency }: { currency: string }) {
 
   useEffect(() => {
     void loadList();
-  }, [loadList, refreshKey]);
+  }, [loadList]);
 
   async function openConversation(id: string) {
     const res = await apiCall<{ conversation: { id: string; status: string; messages: LoadedMsg[] } }>(
@@ -54,12 +54,14 @@ export function ChatWorkspace({ currency }: { currency: string }) {
       status: res.data.conversation.status,
       messages: res.data.conversation.messages,
     });
+    setPanelKey((k) => k + 1);
   }
 
   function startNew() {
     setActiveId(undefined);
     setSeed(null);
-    setRefreshKey((k) => k + 1);
+    setPanelKey((k) => k + 1);
+    void loadList();
   }
 
   const filtered = conversations.filter((c) => {
@@ -115,7 +117,7 @@ export function ChatWorkspace({ currency }: { currency: string }) {
         </ul>
       </aside>
       <ChatPanel
-        key={seed?.conversationId ?? `new-${refreshKey}`}
+        key={seed?.conversationId ?? `new-${panelKey}`}
         currency={currency}
         embedded
         initialConversationId={seed?.conversationId}
@@ -128,7 +130,7 @@ export function ChatWorkspace({ currency }: { currency: string }) {
             attachment: m.attachments[0],
           })) ?? undefined
         }
-        onConversationChange={() => setRefreshKey((k) => k + 1)}
+        onConversationChange={() => void loadList()}
       />
     </div>
   );
