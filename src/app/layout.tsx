@@ -35,7 +35,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               {children}
             </main>
             <SiteFooter />
-            {settings.aiAssistantEnabled && <AiWidget currency={settings.currency} />}
+            {settings.aiAssistantEnabled && <AiWidget currency={settings.currency} marketplaceName={settings.marketplaceName} />}
           </StorefrontProvider>
         </ToastProvider>
       </body>

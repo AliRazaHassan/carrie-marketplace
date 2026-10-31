@@ -6,7 +6,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
 
-export function AiWidget({ currency }: { currency: string }) {
+export function AiWidget({ currency, marketplaceName = "Abundance Exchange" }: { currency: string; marketplaceName?: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const reduce = useReducedMotion();
@@ -20,7 +20,7 @@ export function AiWidget({ currency }: { currency: string }) {
           <motion.button
             type="button"
             onClick={() => setOpen(true)}
-            className="inline-flex h-11 items-center justify-center gap-2 border border-line bg-white px-4 text-sm font-medium text-ink shadow-sm hover:bg-sand"
+            className="inline-flex h-11 items-center justify-center gap-2 border border-line bg-white px-4 text-sm font-medium text-ink hover:bg-sand"
             data-testid="ai-open"
             initial={reduce ? false : { opacity: 0, y: 8 }}
             animate={reduce ? undefined : { opacity: 1, y: 0 }}
@@ -33,16 +33,16 @@ export function AiWidget({ currency }: { currency: string }) {
       )}
       {open && (
         <div className="fixed inset-x-2 bottom-2 z-50 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[24rem]">
-          <div className="relative">
+          <div className="relative bg-white">
             <button
               type="button"
               aria-label="Close assistant"
               onClick={() => setOpen(false)}
-              className="absolute right-2 top-2 z-10 rounded-md p-1.5 text-muted hover:bg-sand hover:text-ink"
+              className="absolute right-2 top-2 z-10 rounded-md border border-transparent bg-white p-1.5 text-muted hover:border-line hover:text-ink"
             >
               <X className="h-4 w-4" />
             </button>
-            <ChatPanel currency={currency} onNavigate={() => setOpen(false)} />
+            <ChatPanel currency={currency} marketplaceName={marketplaceName} onNavigate={() => setOpen(false)} />
           </div>
         </div>
       )}

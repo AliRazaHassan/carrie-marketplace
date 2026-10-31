@@ -44,7 +44,17 @@ const SUGGESTIONS = [
   "Where is my order?",
 ];
 
-export function ChatPanel({ currency, embedded = false, onNavigate }: { currency: string; embedded?: boolean; onNavigate?: () => void }) {
+export function ChatPanel({
+  currency,
+  marketplaceName = "Abundance Exchange",
+  embedded = false,
+  onNavigate,
+}: {
+  currency: string;
+  marketplaceName?: string;
+  embedded?: boolean;
+  onNavigate?: () => void;
+}) {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>();
@@ -133,14 +143,11 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
 
   return (
     <section
-      aria-label="Carrie shopping concierge"
-      className={clsx(
-        "flex flex-col overflow-hidden border border-line bg-white",
-        embedded ? "min-h-[34rem] rounded-2xl" : "max-h-[85dvh] rounded-2xl shadow-sm",
-      )}
+      aria-label={`${marketplaceName} shopping concierge`}
+      className={clsx("flex flex-col overflow-hidden border border-line bg-white", embedded ? "min-h-[34rem] rounded-2xl" : "max-h-[85dvh] rounded-2xl")}
       data-testid="ai-panel"
     >
-      <header className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+      <header className="border-b border-line bg-white px-4 py-3 sm:px-5">
         <div className="min-w-0">
           {!embedded && (
             <motion.p
@@ -154,25 +161,23 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
             </motion.p>
           )}
           <p className={clsx("text-xs text-muted", !embedded && "mt-0.5")}>
-            {mode === "catalog-search" ? "Catalog search mode · live listings" : "Shopping concierge"}
+            {mode === "catalog-search"
+              ? `Catalog search mode · ${marketplaceName} listings`
+              : `${marketplaceName} shopping concierge`}
           </p>
         </div>
       </header>
 
-      <div ref={scroller} className="min-h-48 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5" aria-live="polite">
+      <div ref={scroller} className="min-h-48 flex-1 space-y-4 overflow-y-auto bg-white px-4 py-4 sm:px-5" aria-live="polite">
         {messages.length === 0 && (
           <motion.div initial={reduce ? false : { opacity: 0, y: 8 }} animate={reduce ? undefined : { opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
             <p className="max-w-md text-sm leading-relaxed text-ink-soft">
-              I’ll recommend a clear winner with pros and cons from live listings, then guide you to checkout.
+              I’m Carrie for {marketplaceName}. I’ll recommend a clear winner with pros and cons from live listings, then guide you to checkout.
             </p>
             <ul className="mt-4 space-y-2">
               {SUGGESTIONS.map((s) => (
                 <li key={s}>
-                  <button
-                    type="button"
-                    onClick={() => send(s)}
-                    className="text-left text-sm text-brand-700 underline-offset-2 hover:underline"
-                  >
+                  <button type="button" onClick={() => send(s)} className="text-left text-sm text-ink underline-offset-2 hover:underline">
                     {s}
                   </button>
                 </li>
@@ -192,7 +197,7 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
             <div
               className={clsx(
                 m.role === "user"
-                  ? "max-w-[85%] rounded-2xl rounded-br-md bg-brand-700 px-3.5 py-2.5 text-sm text-white"
+                  ? "max-w-[85%] rounded-2xl rounded-br-md border border-line bg-sand px-3.5 py-2.5 text-sm text-ink"
                   : `max-w-[95%] text-sm ${m.error ? "text-danger-600" : "text-ink"}`,
               )}
             >
@@ -201,7 +206,7 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
                 {m.role === "assistant" && !m.error && ttsAvailable && (
                   <button
                     type="button"
-                    className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-sand hover:text-ink"
+                    className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-white text-muted hover:bg-sand hover:text-ink"
                     aria-label={speakingId === i ? "Stop reading aloud" : "Listen to reply"}
                     onClick={() => void speak(i, m.text)}
                   >
@@ -243,7 +248,7 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
               {!!m.links?.length && (
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
                   {m.links.map((l) => (
-                    <Link key={l.url} href={l.url} onClick={onNavigate} className="text-xs font-medium text-brand-700 underline-offset-2 hover:underline">
+                    <Link key={l.url} href={l.url} onClick={onNavigate} className="text-xs font-medium text-ink underline-offset-2 hover:underline">
                       {l.label}
                     </Link>
                   ))}
@@ -257,7 +262,7 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
       </div>
 
       <form
-        className="flex gap-2 border-t border-line p-3"
+        className="flex gap-2 border-t border-line bg-white p-3"
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);
@@ -268,18 +273,18 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
         </label>
         <input
           id={embedded ? "chat-input" : "ai-input"}
-          className="input"
+          className="input bg-white"
           maxLength={600}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask for a recommendation…"
+          placeholder={`Ask Carrie on ${marketplaceName}…`}
           autoComplete="off"
         />
         <button
           type="submit"
           disabled={pending || !input.trim()}
           aria-label="Send"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-white transition hover:bg-brand-800 disabled:opacity-40"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-white text-ink transition hover:bg-sand disabled:opacity-40"
         >
           <Send className="h-4 w-4" aria-hidden />
         </button>

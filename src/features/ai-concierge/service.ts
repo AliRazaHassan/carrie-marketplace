@@ -77,11 +77,11 @@ export async function askAssistant(actor: Actor | null, clientKey: string, input
   };
   let result: RunResult;
   try {
-    result = aiConfigured() ? await runLlm(conversation.messages, data.message, ctx, settings) : await runCatalogMode(conversation.messages, data.message, ctx);
+    result = aiConfigured() ? await runLlm(conversation.messages, data.message, ctx, settings) : await runCatalogMode(conversation.messages, data.message, ctx, settings.marketplaceName);
   } catch (err) {
     logger.error("ai_assistant_failed", { message: err instanceof Error ? err.message : String(err) });
     // Graceful fallback: deterministic catalog mode never depends on the external provider.
-    result = { ...(await runCatalogMode(conversation.messages, data.message, ctx)), error: err instanceof Error ? err.message.slice(0, 300) : "llm_failed" };
+    result = { ...(await runCatalogMode(conversation.messages, data.message, ctx, settings.marketplaceName)), error: err instanceof Error ? err.message.slice(0, 300) : "llm_failed" };
   }
 
   const products = groundedProducts(result.reply, ctx.seen);
@@ -164,7 +164,12 @@ async function runLlm(history: { role: string; content: string }[], message: str
 }
 
 /** Deterministic, catalog-grounded salesman used when no LLM is configured or it fails. */
-async function runCatalogMode(history: { role: string; content: string; productIds?: string[] }[], message: string, ctx: ToolContext) {
+async function runCatalogMode(
+  history: { role: string; content: string; productIds?: string[] }[],
+  message: string,
+  ctx: ToolContext,
+  marketplaceName: string,
+) {
   const intent = parseIntent(message);
   const toolLog: unknown[] = [{ intent }];
   const base = { mode: "catalog-search" as const, tokensIn: 0, tokensOut: 0, toolLog, winnerProductId: null as string | null };
@@ -173,8 +178,7 @@ async function runCatalogMode(history: { role: string; content: string; productI
   if (intent.kind === "greeting") {
     return {
       ...base,
-      reply:
-        "Hi — I'm Carrie, your shopping concierge. Tell me what you need (budget, recovery, training, nutrition) and I'll pick a clear winner with honest pros and cons from live listings.",
+      reply: `Hi — I'm Carrie, the shopping concierge for ${marketplaceName}. Tell me what you need (budget, recovery, training, nutrition) and I'll pick a clear winner with honest pros and cons from live listings.`,
       links: [{ label: "Browse bestsellers", url: "/products?sort=rating" }],
     };
   }
