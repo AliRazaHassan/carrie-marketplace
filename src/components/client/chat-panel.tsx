@@ -140,14 +140,16 @@ export function ChatPanel({
   }
 
   const fmt = (c: number) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(c / 100);
+  const white = { backgroundColor: "#ffffff" as const };
 
   return (
     <section
       aria-label={`${marketplaceName} shopping concierge`}
-      className={clsx("flex flex-col overflow-hidden border border-line bg-white", embedded ? "min-h-[34rem] rounded-2xl" : "max-h-[85dvh] rounded-2xl")}
+      className={clsx("flex flex-col overflow-hidden border border-line bg-[#ffffff]", embedded ? "min-h-[34rem] rounded-2xl" : "max-h-[85dvh] rounded-2xl")}
+      style={white}
       data-testid="ai-panel"
     >
-      <header className="border-b border-line bg-white px-4 py-3 sm:px-5">
+      <header className="border-b border-line bg-[#ffffff] px-4 py-3 sm:px-5" style={white}>
         <div className="min-w-0">
           {!embedded && (
             <motion.p
@@ -168,7 +170,7 @@ export function ChatPanel({
         </div>
       </header>
 
-      <div ref={scroller} className="min-h-48 flex-1 space-y-4 overflow-y-auto bg-white px-4 py-4 sm:px-5" aria-live="polite">
+      <div ref={scroller} className="min-h-48 flex-1 space-y-4 overflow-y-auto bg-[#ffffff] px-4 py-4 sm:px-5" style={white} aria-live="polite">
         {messages.length === 0 && (
           <motion.div initial={reduce ? false : { opacity: 0, y: 8 }} animate={reduce ? undefined : { opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
             <p className="max-w-md text-sm leading-relaxed text-ink-soft">
@@ -197,16 +199,18 @@ export function ChatPanel({
             <div
               className={clsx(
                 m.role === "user"
-                  ? "max-w-[85%] rounded-2xl rounded-br-md border border-line bg-sand px-3.5 py-2.5 text-sm text-ink"
-                  : `max-w-[95%] text-sm ${m.error ? "text-danger-600" : "text-ink"}`,
+                  ? "max-w-[85%] rounded-2xl rounded-br-md border border-line bg-[#ffffff] px-3.5 py-2.5 text-sm text-ink"
+                  : `max-w-[95%] bg-[#ffffff] text-sm ${m.error ? "text-danger-600" : "text-ink"}`,
               )}
+              style={white}
             >
               <div className="flex items-start gap-2">
                 <p className="min-w-0 flex-1 whitespace-pre-wrap leading-relaxed">{m.text}</p>
                 {m.role === "assistant" && !m.error && ttsAvailable && (
                   <button
                     type="button"
-                    className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-white text-muted hover:bg-sand hover:text-ink"
+                    className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-[#ffffff] text-muted hover:text-ink"
+                    style={white}
                     aria-label={speakingId === i ? "Stop reading aloud" : "Listen to reply"}
                     onClick={() => void speak(i, m.text)}
                   >
@@ -225,7 +229,7 @@ export function ChatPanel({
                           {p.imageUrl ? (
                             <img src={p.imageUrl} alt="" className="h-11 w-11 shrink-0 rounded object-cover" />
                           ) : (
-                            <div className="h-11 w-11 shrink-0 rounded bg-sand" />
+                            <div className="h-11 w-11 shrink-0 rounded border border-line bg-[#ffffff]" style={white} />
                           )}
                           <div className="min-w-0 flex-1">
                             <div className="truncate text-sm font-medium text-ink group-hover:underline">
@@ -262,7 +266,8 @@ export function ChatPanel({
       </div>
 
       <form
-        className="flex gap-2 border-t border-line bg-white p-3"
+        className="flex gap-2 border-t border-line bg-[#ffffff] p-3"
+        style={white}
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);
@@ -273,7 +278,8 @@ export function ChatPanel({
         </label>
         <input
           id={embedded ? "chat-input" : "ai-input"}
-          className="input bg-white"
+          className="input !bg-[#ffffff]"
+          style={white}
           maxLength={600}
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -284,7 +290,8 @@ export function ChatPanel({
           type="submit"
           disabled={pending || !input.trim()}
           aria-label="Send"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-white text-ink transition hover:bg-sand disabled:opacity-40"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-[#ffffff] text-ink transition disabled:opacity-40"
+          style={white}
         >
           <Send className="h-4 w-4" aria-hidden />
         </button>
