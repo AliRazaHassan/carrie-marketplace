@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { HomeHero } from "@/components/client/home-hero";
-import { HeroSlides } from "@/components/client/hero-slides";
 import { VendorSpotlight } from "@/components/client/vendor-spotlight";
 import { getPageSettings } from "@/lib/page-data";
 import { photoFor } from "@/lib/demo-imagery";
@@ -15,20 +14,26 @@ export default async function HomePage() {
   const data = await loadStorefrontHomepage();
 
   const hasCatalog = data.newest.total > 0 || data.bestsellers.total > 0;
-  const heroImage = photoFor("wellness marketplace hero");
-  const shelf = [...data.bestsellers.items, ...data.recovery.items, ...data.fitness.items, ...data.wellness.items, ...data.newest.items];
+  const heroImage = data.slides[0]?.desktopImageUrl || data.slides[0]?.mobileImageUrl || photoFor("wellness marketplace hero");
+  const shelf = [...data.bestsellers.items, ...data.newest.items, ...data.recovery.items, ...data.fitness.items, ...data.wellness.items];
   const heroPool: typeof data.bestsellers.items = [];
   for (const p of shelf) {
-    if (heroPool.length >= 4) break;
+    if (heroPool.length >= 6) break;
     if (!heroPool.some((x) => x.id === p.id)) heroPool.push(p);
   }
-  const heroProducts = heroPool.slice(0, 4).map((p) => ({
+  const heroProducts = heroPool.map((p) => ({
     slug: p.slug,
     title: p.title,
     imageUrl: p.imageUrl || photoFor(p.title),
     vendorName: p.vendorName,
     priceLabel: formatMoney(p.minPriceCents, settings.currency),
   }));
+  const heroSlide = data.slides[0];
+  const heroHeadline = heroSlide?.headline || settings.heroHeadline;
+  const heroSubheadline = heroSlide?.subheadline || settings.heroSubheadline;
+  const heroPrimaryHref = heroSlide?.ctaUrl || "/products";
+  const heroPrimaryLabel = heroSlide?.ctaLabel || "Shop bestsellers";
+  const heroCategories = data.categories.map((c) => ({ name: c.name, slug: c.slug }));
   const spotlight = data.vendors.map((v) => ({
     id: v.id,
     slug: v.slug,
@@ -48,32 +53,17 @@ export default async function HomePage() {
   const blocks: Record<string, React.ReactNode> = {
     hero: data.showHero ? (
       <>
-        {data.slides.length > 0 ? (
-          <HeroSlides
-            brand={settings.marketplaceName}
-            tagline={settings.tagline}
-            slides={data.slides.map((s) => ({
-              id: s.id,
-              headline: s.headline,
-              subheadline: s.subheadline,
-              ctaLabel: s.ctaLabel,
-              ctaUrl: s.ctaUrl,
-              desktopImageUrl: s.desktopImageUrl,
-              mobileImageUrl: s.mobileImageUrl,
-              overlayIntensity: s.overlayIntensity,
-            }))}
-            fallbackImage={heroImage}
-          />
-        ) : (
-          <HomeHero
-            brand={settings.marketplaceName}
-            tagline={settings.tagline}
-            headline={settings.heroHeadline}
-            subheadline={settings.heroSubheadline}
-            backgroundImage={heroImage}
-            products={heroProducts}
-          />
-        )}
+        <HomeHero
+          brand={settings.marketplaceName}
+          tagline={settings.tagline}
+          headline={heroHeadline}
+          subheadline={heroSubheadline}
+          backgroundImage={heroImage}
+          products={heroProducts}
+          categories={heroCategories}
+          primaryHref={heroPrimaryHref}
+          primaryLabel={heroPrimaryLabel}
+        />
         <MarketTrustBar freeShippingLabel={shipLabel} />
       </>
     ) : null,
