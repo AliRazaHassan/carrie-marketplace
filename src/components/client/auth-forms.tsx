@@ -46,6 +46,9 @@ export function LoginForm({ next, demoAccounts }: { next?: string; demoAccounts?
         {error && <Notice tone="danger">{error}</Notice>}
         <Field label="Email" htmlFor="email" error={errors.email}><input id="email" type="email" className="input" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
         <Field label="Password" htmlFor="password" error={errors.password}><input id="password" type="password" className="input" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
+        <div className="flex justify-end">
+          <Link href="/forgot-password" className="text-sm font-medium text-brand-700 hover:underline">Forgot password?</Link>
+        </div>
         <button type="submit" className={buttonClass("primary", "lg", "w-full")} disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
         <p className="text-center text-sm text-muted">New here? <Link href={`/register${next ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-medium text-brand-700 hover:underline">Create an account</Link></p>
       </form>
@@ -75,6 +78,79 @@ export function LoginForm({ next, demoAccounts }: { next?: string; demoAccounts?
         </div>
       )}
     </div>
+  );
+}
+
+export function ForgotPasswordForm() {
+  const { call, pending } = useApi();
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [done, setDone] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setErrors({});
+    setDone(null);
+    const res = await call<{ message: string }>("POST", "/api/auth/forgot-password", { email });
+    if (!res.ok) {
+      setErrors(fieldErrors(res.error));
+      return setError(res.error.message);
+    }
+    setDone(res.data.message);
+  }
+
+  if (done) return <Notice tone="ok">{done}</Notice>;
+
+  return (
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <Field label="Email" htmlFor="forgot-email" error={errors.email}>
+        <input id="forgot-email" type="email" className="input" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      </Field>
+      <button type="submit" className={buttonClass("primary", "lg", "w-full")} disabled={pending}>
+        {pending ? "Sending…" : "Send reset link"}
+      </button>
+    </form>
+  );
+}
+
+export function ResetPasswordForm({ token }: { token: string }) {
+  const router = useRouter();
+  const { call, pending } = useApi();
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setErrors({});
+    if (password !== confirm) return setError("Passwords do not match");
+    const res = await call<{ message: string }>("POST", "/api/auth/reset-password", { token, password });
+    if (!res.ok) {
+      setErrors(fieldErrors(res.error));
+      return setError(res.error.message);
+    }
+    router.push("/login");
+    router.refresh();
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <Field label="New password" htmlFor="new-password" error={errors.password} hint="At least 10 characters, with letters and numbers.">
+        <input id="new-password" type="password" className="input" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      </Field>
+      <Field label="Confirm password" htmlFor="confirm-password">
+        <input id="confirm-password" type="password" className="input" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+      </Field>
+      <button type="submit" className={buttonClass("primary", "lg", "w-full")} disabled={pending}>
+        {pending ? "Updating…" : "Update password"}
+      </button>
+    </form>
   );
 }
 

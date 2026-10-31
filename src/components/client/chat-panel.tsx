@@ -4,15 +4,17 @@ import Link from "next/link";
 import { Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "./use-api";
+import { EmojiPicker } from "./emoji-picker";
 
 type ProductRef = { id: string; slug: string; title: string; vendorName: string; priceCents: number; inStock: boolean; imageUrl: string | null; url: string };
-type Reply = { conversationId: string; reply: string; products: ProductRef[]; mode: "llm" | "catalog-search"; links: { label: string; url: string }[] };
+type Reply = { conversationId: string; reply: string; products: ProductRef[]; mode: "llm" | "catalog-search" | "human"; links: { label: string; url: string }[]; status?: string };
 type Msg = { role: "user" | "assistant"; text: string; products?: ProductRef[]; links?: Reply["links"]; error?: boolean };
 
 const SUGGESTIONS = [
   "Yoga mats under $100",
   "Best plant protein?",
   "Recovery tools for sore legs",
+  "Speak to a human agent",
   "Where is my order?",
 ];
 
@@ -59,7 +61,7 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
         <div>
           <div className="text-sm font-semibold">Shopping assistant</div>
           <div className="text-xs text-brand-100">
-            {mode === "catalog-search" ? "Catalog search — answers from live listings" : "Ask about fitness, wellness or your order"}
+            {mode === "human" ? "Human support queue — an agent will reply here" : mode === "catalog-search" ? "Catalog search — answers from live listings" : "Ask about fitness, wellness or your order"}
           </div>
         </div>
       </header>
@@ -112,12 +114,13 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
         {pending && <div className="text-sm text-muted">Looking through the catalog…</div>}
       </div>
       <form
-        className="flex gap-2 border-t border-line p-3"
+        className="flex items-end gap-2 border-t border-line p-3"
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);
         }}
       >
+        <EmojiPicker disabled={pending} onPick={(emoji) => setInput((v) => `${v}${emoji}`.slice(0, 600))} />
         <label htmlFor={embedded ? "chat-input" : "ai-input"} className="sr-only">
           Message
         </label>
@@ -127,7 +130,7 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
           maxLength={600}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="e.g. foam roller for desk workers"
+          placeholder="Ask a question or request a human agent"
           autoComplete="off"
         />
         <button type="submit" disabled={pending || !input.trim()} aria-label="Send" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-white disabled:opacity-50">
