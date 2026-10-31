@@ -268,10 +268,10 @@ export default async function HomePage() {
         <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-line bg-sand/50 px-6 py-8 sm:flex-row sm:items-center sm:px-8">
           <div>
             <h2 className="text-xl font-semibold tracking-tight">Need a product recommendation?</h2>
-            <p className="mt-1 text-sm text-muted">Ask the shopping assistant — it only suggests live listings from this marketplace.</p>
+            <p className="mt-1 text-sm text-muted">Ask Carrie — she recommends a clear winner with pros and cons from live listings only.</p>
           </div>
           <ButtonLink href="/chat" size="lg">
-            Open shopping chat
+            Chat with Carrie
           </ButtonLink>
         </div>
       </section>

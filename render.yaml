@@ -36,6 +36,11 @@ services:
         value: "true"
       - key: AI_PROVIDER
         value: none
+      # Optional: set in Dashboard for Carrie chat TTS (playback only — not phone calling)
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: ELEVENLABS_VOICE_ID
+        sync: false
       - key: EMAIL_PROVIDER
         value: log
       - key: STORAGE_DRIVER

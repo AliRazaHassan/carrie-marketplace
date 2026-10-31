@@ -9,14 +9,15 @@ test.describe("UC-13 AI shopping assistant (catalog-grounded)", () => {
     await expect(panel).toBeVisible();
     await panel.getByLabel("Message").fill("yoga mat under $100");
     await panel.getByRole("button", { name: "Send" }).click();
-    const card = panel.getByRole("link", { name: /Cork Yoga Mat/ });
+    const card = panel.getByRole("link", { name: /Yoga Mat/i }).first();
     await expect(card).toBeVisible();
-    await expect(panel.getByText("Catalog search mode")).toBeVisible();
+    await expect(panel.getByText(/Catalog search mode/i)).toBeVisible();
+    await expect(panel.getByText(/Winner/i).first()).toBeVisible();
     await expect(panel.getByRole("link", { name: /Plant Protein Powder/ })).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await snap(page, testInfo, "ai-assistant");
     await card.click();
-    await expect(page).toHaveURL(/\/products\/cork-yoga-mat/);
+    await expect(page).toHaveURL(/\/products\/.*yoga-mat/);
   });
 
   test("does not invent products that are not in the catalog", async ({ page }) => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractKeywords, parseIntent, parsePrice } from "@/features/ai-concierge/intent";
+import { formatComparePitch, formatSalesPitch, pickWinner } from "@/features/ai-concierge/sales";
 import { groundedProducts, stripUngroundedLinks } from "@/features/ai-concierge/service";
 import { extractSignals } from "@/features/vendor-recruitment/extract";
 import { scoreLead } from "@/features/vendor-recruitment/scoring";
@@ -36,6 +37,32 @@ describe("AI concierge intent parsing", () => {
     expect(stripUngroundedLinks("See /products/real-mug and /products/fake-thing", seen)).toBe("See /products/real-mug and [link removed]");
     expect(groundedProducts("I recommend the Real Mug", seen).map((p) => p.slug)).toEqual(["real-mug"]);
     expect(groundedProducts("Nothing matched", new Map())).toEqual([]);
+  });
+
+  it("classifies salesman recommend intents", () => {
+    expect(parseIntent("Recommend a foam roller").kind).toBe("recommend");
+    expect(parseIntent("best sellers for recovery").kind).toBe("recommend");
+    expect(parseIntent("pros and cons of these").kind).toBe("compare");
+  });
+});
+
+describe("Carrie salesman pitch formatting", () => {
+  const products = [
+    { id: "a", slug: "a", title: "Alpha Mat", vendorName: "Peak", priceCents: 7900, inStock: true, imageUrl: null, url: "/products/a", rating: 4.8, onSale: false, fromPrice: "$79.00" },
+    { id: "b", slug: "b", title: "Budget Mat", vendorName: "Vital", priceCents: 3900, inStock: true, imageUrl: null, url: "/products/b", rating: 4.1, onSale: true, fromPrice: "$39.00" },
+  ];
+
+  it("names a winner with pros, cons, and a purchase nudge", () => {
+    const pitch = formatSalesPitch({ products, currency: "USD", queryLabel: "yoga mat", priceNote: " under $100" });
+    expect(pitch.winner?.id).toBe(pickWinner(products)?.id);
+    expect(pitch.reply).toMatch(/Winner:/);
+    expect(pitch.reply).toMatch(/Pros:/);
+    expect(pitch.reply).toMatch(/Cons:/);
+    expect(pitch.reply).toMatch(/Ready to buy/);
+  });
+
+  it("compare pitch calls out the most affordable option", () => {
+    expect(formatComparePitch(products, "USD")).toMatch(/most affordable/);
   });
 });
 

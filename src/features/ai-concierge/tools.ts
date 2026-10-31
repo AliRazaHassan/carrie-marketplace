@@ -7,7 +7,19 @@ import { effectivePrice } from "@/features/checkout/pricing";
 import { ORDER_STATUS_LABEL, VENDOR_ORDER_STATUS_LABEL } from "@/features/orders/states";
 import type { ToolDef } from "@/lib/ai/openai";
 
-export type ProductRef = { id: string; slug: string; title: string; vendorName: string; priceCents: number; inStock: boolean; imageUrl: string | null; url: string };
+export type ProductRef = {
+  id: string;
+  slug: string;
+  title: string;
+  vendorName: string;
+  priceCents: number;
+  inStock: boolean;
+  imageUrl: string | null;
+  url: string;
+  rating?: number | null;
+  onSale?: boolean;
+  fromPrice?: string;
+};
 
 export const TOOL_DEFS: ToolDef[] = [
   {
@@ -72,9 +84,34 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolContext):
         }
       }
       const items = res.items.map((p) => {
-        const ref: ProductRef = { id: p.id, slug: p.slug, title: p.title, vendorName: p.vendorName, priceCents: p.minPriceCents, inStock: p.totalStock > 0, imageUrl: p.imageUrl, url: `/products/${p.slug}` };
+        const fromPrice = formatMoney(p.minPriceCents, ctx.currency);
+        const ref: ProductRef = {
+          id: p.id,
+          slug: p.slug,
+          title: p.title,
+          vendorName: p.vendorName,
+          priceCents: p.minPriceCents,
+          inStock: p.totalStock > 0,
+          imageUrl: p.imageUrl,
+          url: `/products/${p.slug}`,
+          rating: p.rating,
+          onSale: p.onSale,
+          fromPrice,
+        };
         ctx.seen.set(p.slug, ref);
-        return { slug: p.slug, title: p.title, vendor: p.vendorName, category: p.categoryName, from_price: formatMoney(p.minPriceCents, ctx.currency), price_cents: p.minPriceCents, on_sale: p.onSale, in_stock: p.totalStock > 0, rating: p.rating, url: ref.url };
+        return {
+          slug: p.slug,
+          title: p.title,
+          vendor: p.vendorName,
+          category: p.categoryName,
+          from_price: fromPrice,
+          price_cents: p.minPriceCents,
+          on_sale: p.onSale,
+          in_stock: p.totalStock > 0,
+          rating: p.rating,
+          url: ref.url,
+          sales_note: p.onSale ? "on sale" : p.rating != null && p.rating >= 4.5 ? "top rated" : p.rating != null ? "well reviewed" : "indie listing",
+        };
       });
       return { total: res.total, items };
     }
@@ -83,7 +120,21 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolContext):
       const p = await getPublicProduct(slug);
       if (!p) return { error: "Product not found or not available" };
       const prices = p.variants.map((v) => effectivePrice(v));
-      const ref: ProductRef = { id: p.id, slug: p.slug, title: p.title, vendorName: p.vendor.name, priceCents: Math.min(...prices), inStock: p.variants.some((v) => v.stock > 0), imageUrl: p.images[0]?.url ?? null, url: `/products/${p.slug}` };
+      const rating = p.reviews.length ? p.reviews.reduce((s, r) => s + r.rating, 0) / p.reviews.length : null;
+      const fromPrice = formatMoney(Math.min(...prices), ctx.currency);
+      const ref: ProductRef = {
+        id: p.id,
+        slug: p.slug,
+        title: p.title,
+        vendorName: p.vendor.name,
+        priceCents: Math.min(...prices),
+        inStock: p.variants.some((v) => v.stock > 0),
+        imageUrl: p.images[0]?.url ?? null,
+        url: `/products/${p.slug}`,
+        rating,
+        onSale: p.variants.some((v) => v.salePriceCents !== null),
+        fromPrice,
+      };
       ctx.seen.set(p.slug, ref);
       return {
         slug: p.slug,
@@ -94,7 +145,7 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolContext):
         shipping_info: p.shippingInfo,
         return_info: p.returnInfo,
         variants: p.variants.map((v) => ({ name: v.name, options: v.options, price: formatMoney(effectivePrice(v), ctx.currency), regular_price: formatMoney(v.priceCents, ctx.currency), on_sale: v.salePriceCents !== null, in_stock: v.stock > 0, stock_note: v.stock === 0 ? "out of stock" : v.stock <= 5 ? `only ${v.stock} left` : "in stock" })),
-        rating: p.reviews.length ? p.reviews.reduce((s, r) => s + r.rating, 0) / p.reviews.length : null,
+        rating,
         review_count: p.reviews.length,
         url: ref.url,
       };

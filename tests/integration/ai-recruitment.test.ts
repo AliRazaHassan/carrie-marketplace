@@ -27,6 +27,9 @@ describe("UC-13 AI product discovery (catalog-grounded)", () => {
     expect(r.products.map((p) => p.title)).toEqual(["Soy candle gift set"]);
     expect(r.products.every((p) => p.priceCents <= 5000 && p.inStock)).toBe(true);
     expect(r.reply).toContain("Soy candle gift set");
+    expect(r.reply).toMatch(/Winner:/);
+    expect(r.reply).toMatch(/Pros:/);
+    expect(r.winnerProductId).toBe(r.products[0]?.id);
     expect(r.reply).not.toContain("Sold out vase");
 
     const follow = await askAssistant(null, "client-1", { message: "Which option is cheaper?", conversationId: r.conversationId });
