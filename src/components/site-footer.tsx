@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandLogo } from "@/components/brand-logo";
 import { getPageSettings } from "@/lib/page-data";
 import { FooterShell } from "./client/footer-shell";
 
@@ -8,10 +9,8 @@ export async function SiteFooter() {
     <FooterShell>
       <div className="container-page grid gap-8 py-10 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <div className="text-base font-semibold text-brand-800" style={{ fontFamily: "var(--font-display)" }}>
-            {s.marketplaceName}
-          </div>
-          <p className="mt-2 text-muted">{s.tagline}</p>
+          <BrandLogo size="footer" />
+          <p className="mt-3 text-muted">{s.tagline}</p>
         </div>
         <div>
           <div className="font-semibold">Shop</div>
