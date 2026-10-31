@@ -11,7 +11,8 @@ export function photoFor(label: string): string {
   if (/desk-day|recovery kit that fits/.test(l)) return "/demo/foam-roller.jpg";
 
   // Dropship bestsellers (specific first)
-  if (/sleep mask|contoured sleep|blackout sleep|3d sleep/.test(l)) return "/demo/sleep-mask.jpg";
+  // Prefer dedicated sleep product shot over lifestyle bed photos that read as pets/bedding.
+  if (/sleep mask|contoured sleep|blackout sleep|3d sleep/.test(l)) return "/demo/sleep.jpg";
   if (/posture corrector|back brace|posture/.test(l)) return "/demo/posture.jpg";
   if (/compression sock|copper sock/.test(l)) return "/demo/compression-socks.jpg";
   if (/neck.?shoulder massager|neck massager|shiatsu/.test(l)) return "/demo/neck-massager.jpg";

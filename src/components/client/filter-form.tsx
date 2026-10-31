@@ -1,18 +1,25 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { buttonClass } from "@/components/ui";
 
 type Opt = { value: string; label: string };
 type Initial = { q: string; category: string; vendor: string; min: string; max: string; inStock: boolean; sort: string };
 
+const EMPTY: Initial = { q: "", category: "", vendor: "", min: "", max: "", inStock: false, sort: "relevance" };
+
 export function FilterForm({ categories, vendors, initial }: { categories: Opt[]; vendors: Opt[]; initial: Initial }) {
   const router = useRouter();
   const [f, setF] = useState(initial);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Keep controls in sync with URL (back/forward and Reset navigation).
+  useEffect(() => {
+    setF(initial);
+  }, [initial.q, initial.category, initial.vendor, initial.min, initial.max, initial.inStock, initial.sort]);
 
   function apply(next = f) {
     const min = next.min.trim();
@@ -90,7 +97,17 @@ export function FilterForm({ categories, vendors, initial }: { categories: Opt[]
         {error && <p className="text-sm text-danger-600" role="alert">{error}</p>}
         <div className="flex gap-2">
           <button type="submit" className={buttonClass("primary", "md", "flex-1")}>Apply</button>
-          <button type="button" className={buttonClass("ghost", "md")} onClick={() => router.push("/products")}>Reset</button>
+          <button
+            type="button"
+            className={buttonClass("ghost", "md")}
+            onClick={() => {
+              setF(EMPTY);
+              setError(null);
+              router.push("/products");
+            }}
+          >
+            Reset
+          </button>
         </div>
       </form>
     </div>

@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Minus, Plus, Star } from "lucide-react";
 import clsx from "clsx";
 import { buttonClass } from "@/components/ui";
+import { MAX_LINE_QTY } from "@/lib/commerce";
 import { useApi } from "./use-api";
 import { useToast } from "./toast";
+import { useStorefront } from "./storefront-provider";
 import { plural } from "@/lib/text";
 
 type Variant = { id: string; name: string; sku: string; options: Record<string, string>; priceCents: number; salePriceCents: number | null; stock: number };
@@ -19,10 +20,10 @@ type Props = {
 };
 
 export function ProductPurchase({ product, currency, lowStockThreshold }: Props) {
-  const router = useRouter();
   const { push } = useToast();
   const { call, pending } = useApi();
-  const fmt = (c: number) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(c / 100);
+  const { format, approximate, baseCurrency, currency: displayCurrency } = useStorefront();
+  const fmt = format;
   const firstInStock = product.variants.find((v) => v.stock > 0) ?? product.variants[0];
   const [variantId, setVariantId] = useState(firstInStock?.id);
   const [qty, setQty] = useState(1);
@@ -52,9 +53,12 @@ export function ProductPurchase({ product, currency, lowStockThreshold }: Props)
     if (!variant) return;
     const res = await call("POST", "/api/cart/items", { variantId: variant.id, quantity: qty });
     if (!res.ok) return push("error", res.error.message);
-    router.refresh();
-    if (buyNow) router.push("/cart");
-    else push("success", `Added ${qty} × ${product.title} to your cart`);
+    // Hard navigate so /cart does not render a stale RSC cache (audit L05).
+    if (buyNow) {
+      window.location.assign("/cart");
+      return;
+    }
+    push("success", `Added ${qty} × ${product.title} to your cart`);
   }
 
   const price = variant ? variant.salePriceCents ?? variant.priceCents : null;
@@ -89,6 +93,12 @@ export function ProductPurchase({ product, currency, lowStockThreshold }: Props)
           {price !== null && <span className="text-2xl font-semibold tabular-nums">{fmt(price)}</span>}
           {variant?.salePriceCents != null && <span className="text-muted line-through">{fmt(variant.priceCents)}</span>}
         </div>
+        {approximate && (
+          <p className="mt-1 text-xs text-muted">
+            Approximate {displayCurrency}. Checkout charges {baseCurrency}
+            {currency !== baseCurrency ? ` (store: ${currency})` : ""}.
+          </p>
+        )}
 
         {product.variants.length > 1 && (
           <div className="mt-6 space-y-4">
@@ -132,7 +142,7 @@ export function ProductPurchase({ product, currency, lowStockThreshold }: Props)
           <div className="flex h-12 items-center rounded-lg border border-line bg-white">
             <button type="button" aria-label="Decrease quantity" className="h-full px-3 disabled:opacity-40" disabled={qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))}><Minus className="h-4 w-4" aria-hidden /></button>
             <span className="w-8 text-center tabular-nums" aria-live="polite" aria-label={`Quantity ${qty}`}>{qty}</span>
-            <button type="button" aria-label="Increase quantity" className="h-full px-3 disabled:opacity-40" disabled={!variant || qty >= Math.min(99, variant.stock)} onClick={() => setQty((q) => q + 1)}><Plus className="h-4 w-4" aria-hidden /></button>
+            <button type="button" aria-label="Increase quantity" className="h-full px-3 disabled:opacity-40" disabled={!variant || qty >= Math.min(MAX_LINE_QTY, variant.stock)} onClick={() => setQty((q) => q + 1)}><Plus className="h-4 w-4" aria-hidden /></button>
           </div>
           <button type="button" className={buttonClass("primary", "lg", "flex-1 min-w-40")} disabled={out || pending} onClick={() => add(false)} data-testid="add-to-cart">
             {pending ? "Adding…" : out ? "Sold out" : "Add to cart"}
@@ -141,7 +151,7 @@ export function ProductPurchase({ product, currency, lowStockThreshold }: Props)
             Buy now
           </button>
         </div>
-        <p className="mt-4 text-xs text-muted">Prices, stock and shipping are confirmed again at checkout.</p>
+        <p className="mt-4 text-xs text-muted">Prices, stock and shipping are confirmed again at checkout. Checkout always charges {baseCurrency}.</p>
       </div>
     </div>
   );

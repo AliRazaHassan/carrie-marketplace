@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Minus, Plus, ShieldCheck, X } from "lucide-react";
 import type { CartView } from "@/features/cart/service";
+import { MAX_LINE_QTY } from "@/lib/commerce";
 import { buttonClass } from "@/components/ui";
 import { apiCall } from "./use-api";
 import { useToast } from "./toast";
@@ -85,6 +86,23 @@ export function StorefrontProvider({
       /* ignore a corrupt wishlist */
     }
   }, []);
+
+  useEffect(() => {
+    if (!cartOpen && !quickSlug) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setQuickSlug(null);
+        setCartOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [cartOpen, quickSlug]);
 
   const setCurrency = useCallback((c: DisplayCurrency) => {
     setCurrencyState(c);
@@ -203,6 +221,7 @@ export function StorefrontProvider({
             <motion.button type="button" aria-label="Close bag" className="fixed inset-0 z-[60] bg-slate-950/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setCartOpen(false)} />
             <motion.aside
               role="dialog"
+              aria-modal="true"
               aria-label="Your bag"
               className="glass fixed inset-y-0 right-0 z-[70] flex w-full max-w-md flex-col"
               initial={reduce ? false : { x: 40, opacity: 0 }}
@@ -243,7 +262,7 @@ export function StorefrontProvider({
                             <div className="mt-1 flex items-center gap-2">
                               <button type="button" aria-label={`Decrease ${l.title}`} className="rounded-md border border-line p-1" disabled={l.quantity <= 1} onClick={() => setLineQty(l.id, l.quantity - 1)}><Minus className="h-3 w-3" /></button>
                               <span className="w-5 text-center text-sm tabular-nums">{l.quantity}</span>
-                              <button type="button" aria-label={`Increase ${l.title}`} className="rounded-md border border-line p-1" disabled={l.quantity >= l.stock} onClick={() => setLineQty(l.id, l.quantity + 1)}><Plus className="h-3 w-3" /></button>
+                              <button type="button" aria-label={`Increase ${l.title}`} className="rounded-md border border-line p-1" disabled={l.quantity >= Math.min(MAX_LINE_QTY, l.stock)} onClick={() => setLineQty(l.id, l.quantity + 1)}><Plus className="h-3 w-3" /></button>
                               <button type="button" className="text-xs text-muted hover:text-danger-600" onClick={() => removeLine(l.id)}>Remove</button>
                             </div>
                           </div>
@@ -324,7 +343,7 @@ export function StorefrontProvider({
                     <div className="mt-4 flex items-center gap-2">
                       <button type="button" aria-label="Decrease quantity" className="rounded-lg border border-line p-2" disabled={qty <= 1} onClick={() => setQty((q) => q - 1)}><Minus className="h-4 w-4" /></button>
                       <span className="w-6 text-center tabular-nums">{qty}</span>
-                      <button type="button" aria-label="Increase quantity" className="rounded-lg border border-line p-2" disabled={!variant || qty >= variant.stock} onClick={() => setQty((q) => q + 1)}><Plus className="h-4 w-4" /></button>
+                      <button type="button" aria-label="Increase quantity" className="rounded-lg border border-line p-2" disabled={!variant || qty >= Math.min(MAX_LINE_QTY, variant.stock)} onClick={() => setQty((q) => q + 1)}><Plus className="h-4 w-4" /></button>
                     </div>
                     <button type="button" className={buttonClass("primary", "lg", "mt-4 w-full")} disabled={!variant?.inStock || pending} onClick={() => variant && addVariant(variant.id, qty, quick.title)}>
                       {variant?.inStock ? "Add to bag" : "Sold out"}

@@ -15,7 +15,15 @@ import { computeRefund } from "./calc";
 
 export const refundRequestSchema = z.object({
   vendorOrderId: z.string().min(1),
-  items: z.array(z.object({ orderItemId: z.string().min(1), quantity: z.number().int().min(1).max(99) })).min(1, "Select at least one item"),
+  items: z
+    .array(z.object({ orderItemId: z.string().min(1), quantity: z.number().int().min(1).max(99) }))
+    .min(1, "Select at least one item")
+    .superRefine((items, ctx) => {
+      const ids = items.map((i) => i.orderItemId);
+      if (new Set(ids).size !== ids.length) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Each order item can only appear once in a refund request" });
+      }
+    }),
   reason: z.string().trim().min(5, "Tell us why (5+ characters)").max(1000),
 });
 

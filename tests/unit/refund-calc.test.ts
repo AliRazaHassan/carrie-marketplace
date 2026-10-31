@@ -48,4 +48,21 @@ describe("refund computation", () => {
     expect(() => computeRefund({ ...base, items, selections: [{ orderItemId: "zzz", quantity: 1 }], vendorSubtotalCents: 1000, vendorTaxCents: 0 })).toThrow(/does not belong/);
     expect(() => computeRefund({ ...base, items, selections: [], vendorSubtotalCents: 1000, vendorTaxCents: 0 })).toThrow();
   });
+
+  it("rejects duplicate order item selections so quotes cannot be inflated", () => {
+    const items = [item("a", 2, 1000, 1000)];
+    expect(() =>
+      computeRefund({
+        ...base,
+        items,
+        selections: [
+          { orderItemId: "a", quantity: 2 },
+          { orderItemId: "a", quantity: 2 },
+        ],
+        vendorSubtotalCents: 2000,
+        vendorTaxCents: 0,
+      }),
+    ).toThrow(/Duplicate/);
+  });
 });
+

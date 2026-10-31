@@ -21,7 +21,8 @@ export function HeaderChrome({
   actor: Actor;
 }) {
   const pathname = usePathname();
-  const onDash = pathname.startsWith("/admin") || pathname.startsWith("/vendor");
+  // Match /vendor dashboard only — not public /vendors/... shop pages (audit L06).
+  const onDash = pathname.startsWith("/admin") || pathname === "/vendor" || pathname.startsWith("/vendor/");
   const links = onDash
     ? [
         { href: "/", label: "Storefront" },

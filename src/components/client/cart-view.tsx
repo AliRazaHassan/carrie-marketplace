@@ -4,15 +4,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import type { CartView as Cart } from "@/features/cart/service";
+import { MAX_LINE_QTY } from "@/lib/commerce";
 import { ButtonLink, buttonClass, EmptyState, Notice } from "@/components/ui";
 import { useApi } from "./use-api";
 import { useToast } from "./toast";
+import { useStorefront } from "./storefront-provider";
 
 export function CartView({ cart, signedIn }: { cart: Cart; signedIn: boolean }) {
   const router = useRouter();
   const { call, pending } = useApi();
   const { push } = useToast();
-  const fmt = (c: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: cart.currency }).format(c / 100);
+  const { format, approximate, currency: displayCurrency, baseCurrency } = useStorefront();
+  const fmt = (c: number) => format(c);
 
   async function setQty(id: string, quantity: number) {
     const res = await call("PATCH", `/api/cart/items/${id}`, { quantity });
@@ -52,7 +55,7 @@ export function CartView({ cart, signedIn }: { cart: Cart; signedIn: boolean }) 
                     <div className="mt-2 flex flex-wrap items-center gap-3">
                       <label className="sr-only" htmlFor={`qty-${l.id}`}>Quantity for {l.title}</label>
                       <select id={`qty-${l.id}`} className="input h-9 w-20 py-1" value={l.quantity} disabled={pending || l.stock <= 0} onChange={(e) => setQty(l.id, Number(e.target.value))}>
-                        {Array.from({ length: Math.max(l.quantity, Math.min(99, l.stock)) }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+                        {Array.from({ length: Math.max(l.quantity, Math.min(MAX_LINE_QTY, l.stock)) }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
                       </select>
                       <button type="button" onClick={() => remove(l.id)} disabled={pending} className="inline-flex items-center gap-1 text-sm text-muted hover:text-danger-600" aria-label={`Remove ${l.title}`}>
                         <Trash2 className="h-4 w-4" aria-hidden /> Remove
@@ -90,7 +93,12 @@ export function CartView({ cart, signedIn }: { cart: Cart; signedIn: boolean }) 
             <p className="text-center text-xs text-muted">Your cart is saved and will be kept when you sign in or <Link href="/register?next=/checkout" className="underline">create an account</Link>.</p>
           </>
         )}
-        <p className="text-xs text-muted">Each shop ships its items separately. Final prices and stock are confirmed at checkout.</p>
+        {approximate && (
+          <p className="text-xs text-muted">
+            Totals shown in {displayCurrency} are estimates. Checkout charges {baseCurrency} ({new Intl.NumberFormat("en-US", { style: "currency", currency: cart.currency }).format(cart.totalCents / 100)}).
+          </p>
+        )}
+        <p className="text-xs text-muted">Each shop ships its items separately. Final prices and stock are confirmed at checkout in {baseCurrency}.</p>
       </aside>
     </div>
   );

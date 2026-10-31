@@ -1,5 +1,6 @@
-# Render Blueprint — staging DEMO (free plans, sandbox payments, demo seed).
-# Not a production configuration: no real payments, email or AI; uploads live on an ephemeral disk.
+# Render Blueprint — staging DEMO only (free plans, sandbox payments, demo seed).
+# Not production: no real payments/email/AI; uploads live on ephemeral disk.
+# Startup seed uses --if-empty and will NOT truncate existing user data; use SEED_FORCE=1 for an intentional wipe.
 databases:
   - name: carrie-marketplace-db
     plan: free

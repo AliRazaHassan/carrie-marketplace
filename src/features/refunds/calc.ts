@@ -45,8 +45,11 @@ export function computeRefund(input: {
   vendorTaxAlreadyRefundedCents: number;
 }): RefundComputation {
   const byId = new Map(input.items.map((i) => [i.id, i]));
+  const seen = new Set<string>();
   const lines: RefundLine[] = [];
   for (const sel of input.selections) {
+    if (seen.has(sel.orderItemId)) throw new Error("Duplicate refund item selection");
+    seen.add(sel.orderItemId);
     const item = byId.get(sel.orderItemId);
     if (!item) throw new Error("Refund item does not belong to this vendor order");
     if (!Number.isInteger(sel.quantity) || sel.quantity < 1) throw new Error("Refund quantity must be a positive integer");

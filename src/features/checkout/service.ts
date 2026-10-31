@@ -53,8 +53,22 @@ export async function createCheckout(actor: Actor | null, input: z.infer<typeof 
   const prior = await db.order.findUnique({ where: { idempotencyKey: data.idempotencyKey }, include: { payments: { orderBy: { createdAt: "desc" }, take: 1 } } });
   if (prior) {
     if (prior.customerId !== user.userId) throw new AppError("CONFLICT", "Duplicate checkout request");
+    if (prior.status === "CANCELLED" || prior.paymentStatus === "CANCELLED") {
+      throw new AppError("CONFLICT", "This checkout was cancelled. Start checkout again from your cart.", { orderNumber: prior.number });
+    }
+    if (["PAID", "PARTIALLY_REFUNDED", "REFUNDED"].includes(prior.paymentStatus)) {
+      throw new AppError("CONFLICT", "This order is already paid. Open your orders to view it.", { orderNumber: prior.number });
+    }
+    if (prior.status !== "PENDING_PAYMENT") {
+      throw new AppError("CONFLICT", "This checkout can no longer be paid. Check your orders.", { orderNumber: prior.number });
+    }
+    if (prior.reservationExpiresAt.getTime() <= Date.now()) {
+      throw new AppError("CONFLICT", "This checkout reservation expired. Start checkout again from your cart.", { orderNumber: prior.number });
+    }
     const pay = prior.payments[0];
-    if (!pay?.checkoutUrl) throw new AppError("CONFLICT", "This checkout is already being processed. Check your orders.");
+    if (!pay?.checkoutUrl || pay.status !== "CREATED") {
+      throw new AppError("CONFLICT", "This checkout is no longer available. Open the order to retry payment, or start again from your cart.", { orderNumber: prior.number });
+    }
     return { orderId: prior.id, orderNumber: prior.number, checkoutUrl: pay.checkoutUrl, totalCents: prior.totalCents, reused: true };
   }
 
@@ -189,9 +203,9 @@ export async function createCheckout(actor: Actor | null, input: z.infer<typeof 
         }
 
         if (data.saveAddress && data.address) await saveAddressForUser(tx, user.userId, data.address);
-        await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+        // Keep cart until payment session starts successfully so a provider failure can restore the bag (audit F02).
         await audit(tx, user, "order.create", "Order", created.id, { number, totalCents: priced.totalCents });
-        return { ...created, priced, lines };
+        return { ...created, priced, lines, cartId: cart.id };
       },
       { timeout: 20_000 },
     );
@@ -205,12 +219,13 @@ export async function createCheckout(actor: Actor | null, input: z.infer<typeof 
 
   try {
     const session = await startPaymentSession(order.id, 1);
+    await db.cartItem.deleteMany({ where: { cartId: order.cartId } });
     return { orderId: order.id, orderNumber: order.number, checkoutUrl: session.checkoutUrl, totalCents: order.totalCents, reused: false };
   } catch (err) {
     logger.error("checkout_payment_session_failed", { orderId: order.id, provider: provider.name, message: err instanceof Error ? err.message : String(err) });
     await cancelPendingOrder(order.id, "Payment provider unavailable at checkout", null);
     if (err instanceof AppError) throw err;
-    throw new AppError("PAYMENT_ERROR", "We couldn't start payment. Your items were released and you were not charged. Please try again.");
+    throw new AppError("PAYMENT_ERROR", "We couldn't start payment. Your cart is unchanged and you were not charged. Please try again.");
   }
 }
 

@@ -60,6 +60,11 @@ async function apply(tx: Tx, provider: string, e: NormalizedPaymentEvent): Promi
   }
 
   if (e.type === "payment.failed") {
+    // Do not downgrade a succeeded payment from a late/reordered failure event (audit G05).
+    if (payment.status === "SUCCEEDED") {
+      logger.warn("webhook_ignored_stale_payment_failed", { paymentId: payment.id, status: payment.status, eventId: e.eventId });
+      return "ignored";
+    }
     await tx.payment.update({ where: { id: payment.id }, data: { status: "FAILED", failureReason: e.failureReason?.slice(0, 300) ?? "Payment failed" } });
     if (order.paymentStatus === "PENDING") {
       await tx.order.update({ where: { id: order.id }, data: { paymentStatus: "FAILED" } });

@@ -35,6 +35,7 @@ import { createTicket, replyToTicket } from "@/features/support/service";
 import { addManualLead, generateDraft, updateLead } from "@/features/vendor-recruitment/service";
 import { saveAddress } from "@/features/account/service";
 import { photoFor } from "@/lib/demo-imagery";
+import { uniqueSlug } from "@/lib/slug";
 
 const DEMO_PASSWORD = "DemoPass-2026!";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "AdminPass-2026!";
@@ -62,13 +63,10 @@ async function guard(): Promise<boolean> {
   }
   if (process.argv.includes("--if-empty")) {
     if (products > 0) return false;
-    // A prior deploy may have created users then failed mid-seed; wipe so demo data can load.
-    if (users > 0 && process.env.SEED_ALLOW_PRODUCTION) {
-      const tables = await db.$queryRaw<{ tablename: string }[]>`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
-      if (tables.length) {
-        await db.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`);
-        console.log("Incomplete demo seed cleared; reseeding.");
-      }
+    // Refuse silent TRUNCATE when users already exist (audit G04). Use SEED_FORCE=1 for an intentional wipe.
+    if (users > 0) {
+      console.warn("Users exist but catalog is empty; refusing automatic truncate. Set SEED_FORCE=1 (with SEED_ALLOW_PRODUCTION) to wipe and reseed.");
+      return false;
     }
     return true;
   }
@@ -84,7 +82,10 @@ async function guard(): Promise<boolean> {
 }
 
 /** US dropship H&W/fitness bestsellers — retitle + reprice by SKU without a full wipe. */
-const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; tags: string[]; price: number; sale?: number; featured?: boolean }> = {
+const BESTSELLER_BY_SKU: Record<
+  string,
+  { title: string; description: string; tags: string[]; price: number; sale?: number; featured?: boolean; categorySlug: string; variantName: string; options?: Record<string, string> }
+> = {
   "PFC-DB-25": {
     title: "Foldable Push-Up Board",
     description: "Colour-coded push-up board with multiple grip positions for chest, shoulders and triceps. Folds flat for travel — a top US home-fitness seller.",
@@ -92,6 +93,9 @@ const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; ta
     price: 2999,
     sale: 2499,
     featured: true,
+    categorySlug: "fitness-equipment",
+    variantName: "Standard",
+    options: { kit: "Standard" },
   },
   "PFC-DB-50": {
     title: "Foldable Push-Up Board",
@@ -99,6 +103,9 @@ const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; ta
     tags: ["push-up board", "home fitness", "bestseller"],
     price: 4199,
     sale: 3499,
+    categorySlug: "fitness-equipment",
+    variantName: "Pro kit",
+    options: { kit: "Pro" },
   },
   "PFC-BAND-5": {
     title: "Resistance Band Set",
@@ -107,42 +114,62 @@ const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; ta
     price: 2499,
     sale: 1999,
     featured: true,
+    categorySlug: "fitness-equipment",
+    variantName: "5-pack",
   },
   "PFC-ROPE-BK": {
     title: "Adjustable Speed Jump Rope",
     description: "Ball-bearing speed rope with adjustable cable. Ideal for HIIT, warm-ups and cardio at home.",
     tags: ["jump rope", "cardio", "bestseller"],
     price: 1299,
+    categorySlug: "fitness-equipment",
+    variantName: "Black",
+    options: { color: "Black" },
   },
   "PFC-ROPE-TL": {
     title: "Adjustable Speed Jump Rope",
     description: "Ball-bearing speed rope with adjustable cable. Ideal for HIIT, warm-ups and cardio at home.",
     tags: ["jump rope", "cardio", "bestseller"],
     price: 1299,
+    categorySlug: "fitness-equipment",
+    variantName: "Teal",
+    options: { color: "Teal" },
   },
   "PFC-BTL-SL": {
     title: "Insulated Training Bottle",
     description: "24 oz stainless bottle that keeps drinks cold for hours. Leak-proof lid and wide mouth for ice.",
     tags: ["hydration", "bottle", "fitness"],
     price: 2299,
+    categorySlug: "fitness-equipment",
+    variantName: "Slate",
+    options: { color: "Slate" },
   },
   "PFC-SH-S": {
     title: "Training Shorts",
     description: "Lightweight 7-inch training shorts with zip pocket and four-way stretch. Quick-dry knit.",
     tags: ["shorts", "activewear"],
     price: 3299,
+    categorySlug: "activewear",
+    variantName: "S",
+    options: { size: "S" },
   },
   "PFC-SH-M": {
     title: "Training Shorts",
     description: "Lightweight 7-inch training shorts with zip pocket and four-way stretch. Quick-dry knit.",
     tags: ["shorts", "activewear"],
     price: 3299,
+    categorySlug: "activewear",
+    variantName: "M",
+    options: { size: "M" },
   },
   "PFC-SH-L": {
     title: "Training Shorts",
     description: "Lightweight 7-inch training shorts with zip pocket and four-way stretch. Quick-dry knit.",
     tags: ["shorts", "activewear"],
     price: 3299,
+    categorySlug: "activewear",
+    variantName: "L",
+    options: { size: "L" },
   },
   "VR-PRO-CH": {
     title: "Plant Protein Powder",
@@ -150,12 +177,18 @@ const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; ta
     tags: ["protein", "vegan", "nutrition", "bestseller"],
     price: 3899,
     featured: true,
+    categorySlug: "supplements-nutrition",
+    variantName: "Chocolate 1 lb",
+    options: { flavor: "Chocolate" },
   },
   "VR-PRO-VN": {
     title: "Plant Protein Powder",
     description: "Pea and rice protein blend with 20g protein per serving. Vanilla option. Clean nutrition shoppers reorder.",
     tags: ["protein", "vegan", "nutrition", "bestseller"],
     price: 3899,
+    categorySlug: "supplements-nutrition",
+    variantName: "Vanilla 1 lb",
+    options: { flavor: "Vanilla" },
   },
   "VR-TEA-20": {
     title: "3D Contoured Sleep Mask",
@@ -164,6 +197,9 @@ const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; ta
     price: 1499,
     sale: 1299,
     featured: true,
+    categorySlug: "wellness-essentials",
+    variantName: "Black",
+    options: { color: "Black" },
   },
   "VR-GREEN-30": {
     title: "Copper Compression Socks",
@@ -171,18 +207,24 @@ const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; ta
     tags: ["compression socks", "recovery", "bestseller"],
     price: 1699,
     featured: true,
+    categorySlug: "recovery-self-care",
+    variantName: "Pair",
   },
   "VR-ELEC-20": {
     title: "Electrolyte Training Packs",
     description: "Single-serve electrolyte sachets for long sessions. Sodium, potassium and magnesium.",
     tags: ["electrolyte", "hydration", "training"],
     price: 2499,
+    categorySlug: "supplements-nutrition",
+    variantName: "20 packs",
   },
   "VR-MULTI-60": {
     title: "Electrolyte Training Packs",
     description: "Single-serve electrolyte sachets for long sessions. Sodium, potassium and magnesium.",
     tags: ["electrolyte", "hydration", "training"],
     price: 2499,
+    categorySlug: "supplements-nutrition",
+    variantName: "20 packs",
   },
   "VR-CREAT-300": {
     title: "Creatine Monohydrate",
@@ -190,12 +232,17 @@ const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; ta
     tags: ["creatine", "strength", "supplements"],
     price: 2499,
     sale: 2199,
+    categorySlug: "supplements-nutrition",
+    variantName: "300 g",
   },
   "VR-SHK-BK": {
     title: "Protein Shaker Bottle",
     description: "Leak-proof 28 oz shaker with mixing ball and wide mouth. Fits most gym-bag side pockets.",
     tags: ["shaker", "protein", "fitness"],
     price: 1499,
+    categorySlug: "fitness-equipment",
+    variantName: "Black",
+    options: { color: "Black" },
   },
   "LB-MAT-68": {
     title: "Extra-Thick Yoga Mat",
@@ -204,12 +251,18 @@ const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; ta
     price: 3499,
     sale: 2999,
     featured: true,
+    categorySlug: "yoga-mindfulness",
+    variantName: '68"',
+    options: { length: '68"' },
   },
   "LB-MAT-74": {
     title: "Extra-Thick Yoga Mat",
     description: "Non-slip ½\" yoga mat with alignment markers. Extra cushion for joints — perennial US yoga bestseller.",
     tags: ["yoga mat", "yoga", "bestseller"],
     price: 3999,
+    categorySlug: "yoga-mindfulness",
+    variantName: '74"',
+    options: { length: '74"' },
   },
   "LB-CUSH-IN": {
     title: "Adjustable Posture Corrector",
@@ -218,24 +271,36 @@ const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; ta
     price: 1999,
     sale: 1699,
     featured: true,
+    categorySlug: "wellness-essentials",
+    variantName: "S/M",
+    options: { size: "S/M" },
   },
   "LB-CUSH-SD": {
     title: "Adjustable Posture Corrector",
     description: "Breathable posture brace with adjustable straps for desk days and light activity. Top wellness search item.",
     tags: ["posture corrector", "wellness", "bestseller"],
     price: 2199,
+    categorySlug: "wellness-essentials",
+    variantName: "L/XL",
+    options: { size: "L/XL" },
   },
   "LB-BAND-L": {
     title: "Pull-Up Assist Band",
     description: "Heavy-duty latex band for assisted pull-ups, mobility and warm-ups. Colour-coded resistance.",
     tags: ["pull-up band", "bands", "fitness"],
     price: 2299,
+    categorySlug: "fitness-equipment",
+    variantName: "Light",
+    options: { resistance: "Light" },
   },
   "LB-BAND-H": {
     title: "Pull-Up Assist Band",
     description: "Heavy-duty latex band for assisted pull-ups, mobility and warm-ups. Colour-coded resistance.",
     tags: ["pull-up band", "bands", "fitness"],
     price: 2899,
+    categorySlug: "fitness-equipment",
+    variantName: "Heavy",
+    options: { resistance: "Heavy" },
   },
   "LB-WRAP-1": {
     title: "Electric Heating Pad",
@@ -244,6 +309,8 @@ const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; ta
     price: 2499,
     sale: 2199,
     featured: true,
+    categorySlug: "recovery-self-care",
+    variantName: "Standard",
   },
   "LB-STRAP-1": {
     title: "Neck & Shoulder Massager",
@@ -252,18 +319,26 @@ const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; ta
     price: 3999,
     sale: 3499,
     featured: true,
+    categorySlug: "recovery-self-care",
+    variantName: "Standard",
   },
   "LB-GLV-M": {
     title: "Non-Slip Yoga Socks",
     description: "Grip-sole yoga and Pilates socks with silicone dots. Studio and home practice favourite.",
     tags: ["yoga socks", "yoga", "bestseller"],
     price: 1299,
+    categorySlug: "yoga-mindfulness",
+    variantName: "M",
+    options: { size: "M" },
   },
   "LB-GLV-L": {
     title: "Non-Slip Yoga Socks",
     description: "Grip-sole yoga and Pilates socks with silicone dots. Studio and home practice favourite.",
     tags: ["yoga socks", "yoga", "bestseller"],
     price: 1299,
+    categorySlug: "yoga-mindfulness",
+    variantName: "L",
+    options: { size: "L" },
   },
   "RL-ROLL-F": {
     title: "High-Density Foam Roller",
@@ -272,6 +347,8 @@ const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; ta
     price: 2299,
     sale: 1899,
     featured: true,
+    categorySlug: "recovery-self-care",
+    variantName: 'Firm 18"',
   },
   "RL-GUN-1": {
     title: "Deep Tissue Massage Gun",
@@ -280,18 +357,24 @@ const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; ta
     price: 4999,
     sale: 3999,
     featured: true,
+    categorySlug: "recovery-self-care",
+    variantName: "Standard kit",
   },
   "RL-KB-16": {
     title: "Electric Heating Pad",
     description: "Large heating pad with multiple heat settings and auto shut-off for sore backs and tight hips.",
     tags: ["heating pad", "recovery", "bestseller"],
     price: 2799,
+    categorySlug: "recovery-self-care",
+    variantName: "Standard",
   },
   "RL-KB-24": {
     title: "Electric Heating Pad",
     description: "XL heating pad with multiple heat settings and auto shut-off for full-back coverage.",
     tags: ["heating pad", "recovery", "bestseller"],
     price: 3499,
+    categorySlug: "recovery-self-care",
+    variantName: "XL",
   },
   "RL-SLEEP-7": {
     title: "Blackout Sleep Mask Pack",
@@ -299,32 +382,53 @@ const BESTSELLER_BY_SKU: Record<string, { title: string; description: string; ta
     tags: ["sleep mask", "wellness", "bestseller"],
     price: 1299,
     featured: true,
+    categorySlug: "wellness-essentials",
+    variantName: "2-pack",
   },
   "RL-AB-1": {
     title: "Ab Roller Wheel",
     description: "Dual-wheel ab roller with non-slip grips. Compact core tool for home floors.",
     tags: ["ab roller", "core", "fitness"],
     price: 1899,
+    categorySlug: "fitness-equipment",
+    variantName: "Dual wheel",
   },
 };
 
 async function refreshDropshipBestsellers() {
+  const categories = await db.category.findMany({ select: { id: true, slug: true } });
+  const catId = new Map(categories.map((c) => [c.slug, c.id]));
   const updatedProducts = new Set<string>();
+
   for (const [sku, meta] of Object.entries(BESTSELLER_BY_SKU)) {
     const variant = await db.productVariant.findFirst({ where: { sku }, select: { id: true, productId: true } });
     if (!variant) continue;
     await db.productVariant.update({
       where: { id: variant.id },
-      data: { priceCents: meta.price, salePriceCents: meta.sale ?? null },
+      data: {
+        name: meta.variantName,
+        options: meta.options ?? {},
+        priceCents: meta.price,
+        salePriceCents: meta.sale ?? null,
+      },
     });
+
     if (!updatedProducts.has(variant.productId)) {
+      const categoryId = catId.get(meta.categorySlug);
+      const slug = await uniqueSlug(meta.title, async (s) => {
+        const clash = await db.product.findFirst({ where: { slug: s, NOT: { id: variant.productId } }, select: { id: true } });
+        return !!clash;
+      });
       await db.product.update({
         where: { id: variant.productId },
         data: {
           title: meta.title,
+          slug,
           description: meta.description,
           tags: meta.tags,
+          shippingInfo: "Ships within 3 business days.",
           isFeatured: meta.featured ?? false,
+          ...(categoryId ? { categoryId } : {}),
         },
       });
       updatedProducts.add(variant.productId);
@@ -406,8 +510,8 @@ async function ensureCmsContent() {
   if ((await db.promoBlock.count()) === 0) {
     await db.promoBlock.createMany({
       data: [
-        { title: "Shop US bestsellers", body: "Massage guns, foam rollers, yoga mats, sleep masks and resistance bands from reviewed makers — one cart, one checkout. (Demo promo — edit in Admin → Homepage.)", ctaLabel: "Browse shops", ctaUrl: "/vendors", sortOrder: 0, isActive: true },
-        { title: "Recovery week essentials", body: "Foam rollers, massage guns, heating pads and sleep support from makers who obsess over rest days. (Demo promo.)", ctaLabel: "Shop recovery", ctaUrl: "/products?category=recovery-self-care", sortOrder: 1, isActive: true },
+        { title: "Shop US bestsellers", body: "Massage guns, foam rollers, yoga mats, sleep masks and resistance bands from reviewed makers — one cart, one checkout.", ctaLabel: "Browse shops", ctaUrl: "/vendors", sortOrder: 0, isActive: true },
+        { title: "Recovery week essentials", body: "Foam rollers, massage guns, heating pads and sleep support from makers who obsess over rest days.", ctaLabel: "Shop recovery", ctaUrl: "/products?category=recovery-self-care", sortOrder: 1, isActive: true },
       ],
     });
   }
@@ -470,6 +574,12 @@ async function ensureCmsContent() {
         data: { coverUrl },
       });
     }
+  }
+  // Strip internal editing instructions from public promo copy (audit L07).
+  const promos = await db.promoBlock.findMany({ select: { id: true, body: true } });
+  for (const p of promos) {
+    const cleaned = p.body.replace(/\s*\(Demo promo[^)]*\)\.?/gi, "").replace(/\s*\(demo[^)]*\)\.?/gi, "").trim();
+    if (cleaned !== p.body) await db.promoBlock.update({ where: { id: p.id }, data: { body: cleaned } });
   }
 }
 
@@ -614,7 +724,7 @@ async function main() {
     for (const p of v.products) {
       const input: ProductInput = {
         title: p.title, description: p.description, categoryId: catIds.get(p.cat)!, tags: p.tags,
-        shippingInfo: "Ships within 3 business days (demo text).",
+        shippingInfo: "Ships within 3 business days.",
         returnInfo: p.returnInfo ?? "Follows marketplace return window unless marked final sale.",
         variants: p.variants.map((x) => ({ name: x.name, sku: x.sku, options: x.options ?? {}, priceCents: x.price, salePriceCents: x.sale ?? null, stock: x.stock, isActive: true })),
         images: [{ url: placeholder(p.title), alt: p.title, variantSku: null }],

@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { AppError, notFound } from "@/lib/errors";
+import { MAX_LINE_QTY } from "@/lib/commerce";
 import { effectivePrice, priceOrder } from "@/features/checkout/pricing";
 import { getSettings } from "@/features/settings/service";
 
 export const CART_COOKIE = "mp_cart";
-export const MAX_LINE_QTY = 99;
+export { MAX_LINE_QTY };
 
 export type CartOwner = { userId: string } | { guestToken: string };
 
