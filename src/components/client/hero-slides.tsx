@@ -25,7 +25,6 @@ type Props = {
   intervalMs?: number;
 };
 
-/** Admin-managed hero slides — logo first, one active slide. */
 export function HeroSlides({ brand, tagline, slides, fallbackImage, intervalMs = 6500 }: Props) {
   const reduce = useReducedMotion();
   const [index, setIndex] = useState(0);
@@ -43,22 +42,22 @@ export function HeroSlides({ brand, tagline, slides, fallbackImage, intervalMs =
   const image = slide.desktopImageUrl || slide.mobileImageUrl || fallbackImage;
 
   return (
-    <section className="relative isolate min-h-[min(88vh,48rem)] w-full overflow-hidden bg-[#061428]">
+    <section className="relative isolate min-h-[min(78vh,42rem)] w-full overflow-hidden bg-[#061428] sm:min-h-[min(82vh,46rem)]">
       <motion.img
         key={slide.id}
         src={image}
         alt=""
         decoding="async"
-        className="absolute inset-0 h-full w-full object-cover object-[center_28%]"
+        className="absolute inset-0 h-full w-full object-cover object-[center_35%]"
         initial={reduce ? false : { opacity: 0.55, scale: 1.05 }}
         animate={reduce ? undefined : { opacity: 1, scale: 1 }}
         transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
       />
-      <div className="absolute inset-0 bg-[#04101f]" style={{ opacity: 0.28 + overlay * 0.4 }} />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#04101f]/96 via-[#0a2344]/72 to-transparent" />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#04101f] via-transparent to-[#04101f]/40" />
+      <div className="absolute inset-0 bg-[#04101f]" style={{ opacity: 0.22 + overlay * 0.35 }} />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#04101f]/92 via-[#0a2344]/55 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#04101f] via-[#04101f]/20 to-transparent" />
 
-      <div className="relative z-10 mx-auto flex min-h-[min(88vh,48rem)] w-full max-w-[1440px] flex-col justify-end px-4 pb-12 pt-28 sm:px-6 sm:pb-16 lg:px-10">
+      <div className="relative z-10 mx-auto flex min-h-[min(78vh,42rem)] w-full max-w-[1440px] flex-col justify-end px-4 pb-10 pt-24 sm:min-h-[min(82vh,46rem)] sm:px-6 sm:pb-14 lg:px-10">
         <motion.div
           key={`${slide.id}-copy`}
           className="max-w-2xl"
@@ -66,35 +65,30 @@ export function HeroSlides({ brand, tagline, slides, fallbackImage, intervalMs =
           animate={reduce ? undefined : { opacity: 1, y: 0 }}
           transition={{ duration: 0.45 }}
         >
-          <div className="inline-flex rounded-2xl bg-white px-3 py-2 shadow-[0_18px_50px_-20px_rgba(4,16,31,0.65)] sm:px-4 sm:py-2.5">
-            <BrandLogo size="hero" href={null} priority className="!max-w-[min(100%,20rem)] sm:!max-w-[24rem] md:!max-w-[28rem]" />
+          <div className="inline-flex max-w-full rounded-xl bg-white/95 p-2.5 shadow-2xl shadow-black/30 ring-1 ring-white/80 sm:p-3">
+            <BrandLogo size="hero" href={null} priority className="!h-14 !max-w-[min(100%,18rem)] sm:!h-16 sm:!max-w-[22rem] md:!h-[4.5rem] md:!max-w-[26rem]" />
             <span className="sr-only">{brand}</span>
           </div>
-
-          <p className="mt-5 text-[0.68rem] font-semibold uppercase tracking-[0.3em] text-sky-200/90 sm:text-xs">{tagline}</p>
-          <h1
-            className="mt-4 max-w-xl text-[1.65rem] font-semibold leading-[1.15] tracking-tight text-white sm:text-3xl md:text-[2.35rem]"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
+          <p className="mt-5 text-[0.65rem] font-bold uppercase tracking-[0.32em] text-sky-200 sm:text-[0.7rem]">{tagline}</p>
+          <h1 className="mt-3 max-w-xl font-display text-[1.85rem] font-semibold leading-[1.12] tracking-tight text-white sm:text-4xl md:text-[2.65rem]">
             {slide.headline}
           </h1>
-          {slide.subheadline && <p className="mt-3 max-w-md text-sm leading-relaxed text-white/72 sm:text-base">{slide.subheadline}</p>}
-
-          <div className="mt-8 flex flex-wrap gap-3">
+          {slide.subheadline && <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/75 sm:text-base">{slide.subheadline}</p>}
+          <div className="mt-7 flex flex-wrap gap-3">
             <Link
               href={slide.ctaUrl || "/products"}
               className={clsx(
-                "inline-flex h-12 items-center justify-center rounded-full bg-sky-400 px-7 text-sm font-semibold text-[#04101f]",
-                "transition hover:bg-sky-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200",
+                "inline-flex h-12 min-w-[10.5rem] items-center justify-center rounded-full bg-sky-400 px-8 text-sm font-bold text-[#04101f]",
+                "transition hover:bg-sky-300",
               )}
             >
               {slide.ctaLabel || "Shop bestsellers"}
             </Link>
             <Link
               href="/vendors"
-              className="inline-flex h-12 items-center justify-center rounded-full border border-white/30 bg-white/5 px-7 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/10"
+              className="inline-flex h-12 items-center justify-center rounded-full border border-white/40 bg-white/10 px-7 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/18"
             >
-              Browse makers
+              Browse shops
             </Link>
           </div>
         </motion.div>

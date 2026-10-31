@@ -32,20 +32,20 @@ export function HeaderChrome({
     : storeLinks;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/70 bg-white/75 backdrop-blur-xl">
-      <div className="container-page flex h-16 items-center gap-3">
+    <header className="sticky top-0 z-40 border-b border-line bg-white/95 shadow-[0_1px_0_rgba(15,23,42,0.04)] backdrop-blur-md">
+      <div className="container-page flex h-[4.25rem] items-center gap-3">
         <MobileMenu links={[...links, ...(onDash ? [] : categories.map((c) => ({ href: `/products?category=${c.slug}`, label: c.name })))]} />
         <BrandLogo size="nav" />
         <span className="sr-only">{brand}</span>
-        <nav aria-label="Main" className="ml-4 hidden items-center gap-1 lg:flex">
+        <nav aria-label="Main" className="ml-3 hidden items-center gap-0.5 lg:flex">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className="rounded-lg px-3 py-2 text-sm text-ink-soft hover:bg-sand">
+            <Link key={l.href} href={l.href} className="rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:bg-sand hover:text-brand-800">
               {l.label}
             </Link>
           ))}
         </nav>
         {!onDash && (
-          <div className="ml-auto hidden max-w-sm flex-1 md:block">
+          <div className="ml-auto hidden max-w-md flex-1 md:block">
             <Suspense>
               <SearchBox />
             </Suspense>
@@ -65,10 +65,14 @@ export function HeaderChrome({
         </div>
       )}
       {!onDash && categories.length > 0 && (
-        <nav aria-label="Categories" className="hidden border-t border-line lg:block">
-          <div className="container-page flex gap-1 overflow-x-auto py-1.5">
+        <nav aria-label="Categories" className="hidden border-t border-line bg-sand/50 lg:block">
+          <div className="container-page flex gap-1 overflow-x-auto py-2">
             {categories.map((c) => (
-              <Link key={c.slug} href={`/products?category=${c.slug}`} className="shrink-0 rounded-full px-3 py-1 text-sm text-muted hover:bg-sand hover:text-ink">
+              <Link
+                key={c.slug}
+                href={`/products?category=${c.slug}`}
+                className="shrink-0 rounded-full border border-transparent px-3.5 py-1.5 text-sm font-semibold text-ink-soft hover:border-line hover:bg-white hover:text-brand-800"
+              >
                 {c.name}
               </Link>
             ))}
