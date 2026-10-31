@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getPageSettings } from "@/lib/page-data";
-import { ChatPanel } from "@/components/client/chat-panel";
+import { ChatWorkspace } from "@/components/client/chat-workspace";
 import { PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Shopping chat" };
@@ -13,9 +13,9 @@ export default async function ChatPage() {
         title="Shopping chat"
         description={`Ask ${settings.marketplaceName} about products, recovery gear, nutrition, or your order — answers use live catalog data.`}
       />
-      <div className="mx-auto mt-6 max-w-2xl">
+      <div className="mt-6">
         {settings.aiAssistantEnabled ? (
-          <ChatPanel currency={settings.currency} embedded />
+          <ChatWorkspace currency={settings.currency} />
         ) : (
           <p className="rounded-2xl border border-line bg-white p-6 text-sm text-muted">The shopping assistant is currently turned off by the marketplace admin.</p>
         )}

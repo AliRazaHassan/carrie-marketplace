@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
+import { BrandLogo } from "@/components/brand-logo";
 import { AccountMenu, CartButton, CurrencySwitch, MobileMenu, SearchBox } from "./header-parts";
 
 type Actor = { name: string; role: "CUSTOMER" | "VENDOR" | "ADMIN"; vendorStatus: string | null } | null;
@@ -34,9 +35,8 @@ export function HeaderChrome({
     <header className="sticky top-0 z-40 border-b border-white/70 bg-white/75 backdrop-blur-xl">
       <div className="container-page flex h-16 items-center gap-3">
         <MobileMenu links={[...links, ...(onDash ? [] : categories.map((c) => ({ href: `/products?category=${c.slug}`, label: c.name })))]} />
-        <Link href="/" className="min-w-0 shrink truncate text-lg font-semibold text-brand-800 sm:text-xl" style={{ fontFamily: "var(--font-display)" }}>
-          {brand}
-        </Link>
+        <BrandLogo size="nav" />
+        <span className="sr-only">{brand}</span>
         <nav aria-label="Main" className="ml-4 hidden items-center gap-1 lg:flex">
           {links.map((l) => (
             <Link key={l.href} href={l.href} className="rounded-lg px-3 py-2 text-sm text-ink-soft hover:bg-sand">

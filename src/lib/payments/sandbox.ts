@@ -74,6 +74,10 @@ export class SandboxPaymentProvider implements PaymentProvider {
   }
 
   async refund() {
-    return { providerRef: `sbx_re_${randomToken(10)}` };
+    return { providerRef: `sbx_re_${randomToken(10)}`, status: "succeeded" as const };
+  }
+
+  async getRefundStatus() {
+    return "succeeded" as const;
   }
 }

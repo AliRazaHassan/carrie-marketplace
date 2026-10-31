@@ -1,6 +1,22 @@
 import { expect, test } from "@playwright/test";
 import { expectNoHorizontalOverflow, snap } from "./helpers";
 
+test.describe("SEO surfaces", () => {
+  test("robots.txt and sitemap.xml are publicly reachable", async ({ request }) => {
+    const robots = await request.get("/robots.txt");
+    expect(robots.ok()).toBeTruthy();
+    const robotsBody = await robots.text();
+    expect(robotsBody).toMatch(/Disallow:\s*\/admin\//i);
+    expect(robotsBody).toMatch(/sitemap\.xml/i);
+
+    const sitemap = await request.get("/sitemap.xml");
+    expect(sitemap.ok()).toBeTruthy();
+    const xml = await sitemap.text();
+    expect(xml).toContain("<urlset");
+    expect(xml).toContain("/products");
+  });
+});
+
 test.describe("UC-05 browse, search and filter the catalog", () => {
   test("guest searches and filters; unpublished products stay private", async ({ page }, testInfo) => {
     await page.goto("/");

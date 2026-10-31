@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { requirePageActor } from "@/lib/auth/server";
 import { GlassShell } from "@/components/dashboard/glass-shell";
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requirePageActor("/admin", "ADMIN");
@@ -28,8 +31,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         { href: "/admin/reviews", label: "Reviews" },
         { href: "/admin/support", label: "Support", badge: tickets },
         { href: "/admin/recruitment", label: "Recruitment" },
-        { href: "/admin/content", label: "Homepage" },
+        { href: "/admin/content", label: "Content" },
+        { href: "/admin/homepage", label: "Homepage" },
         { href: "/admin/chat", label: "Chat" },
+        { href: "/admin/integrations", label: "Integrations" },
         { href: "/admin/settings", label: "Settings" },
         { href: "/admin/reports", label: "Reports" },
         { href: "/admin/system", label: "Jobs & mail" },

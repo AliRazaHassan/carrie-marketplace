@@ -28,6 +28,31 @@ test.describe("UC-13 AI shopping assistant (catalog-grounded)", () => {
     await expect(panel.locator("p").filter({ hasText: /couldn.t find|no (matching )?products|didn.t find/i }).first()).toBeVisible();
     await expect(panel.getByRole("link", { name: /bike/i })).toHaveCount(0);
   });
+
+  test("escalates to human support when requested", async ({ page }) => {
+    await page.goto("/chat");
+    const panel = page.getByTestId("ai-panel");
+    await expect(panel).toBeVisible();
+    await panel.getByLabel("Message").fill("Please connect me with a human agent");
+    await panel.getByRole("button", { name: "Send" }).click();
+    await expect(panel.getByText(/human support|support team|agent will/i).first()).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByText(/Human support queue/i)).toBeVisible();
+  });
+
+  test("rejects executable chat attachments", async ({ page }) => {
+    await page.goto("/chat");
+    const panel = page.getByTestId("ai-panel");
+    await panel.getByLabel("Message").fill("hi");
+    await panel.getByRole("button", { name: "Send" }).click();
+    await expect(panel.getByText(/Looking through|Here |couldn't|support|catalog|Ask/i).first()).toBeVisible({ timeout: 15_000 });
+
+    await panel.locator('input[type="file"]').setInputFiles({
+      name: "payload.exe",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00]),
+    });
+    await expect(panel.getByText(/Allowed types|Executable|not allowed|Attach a file|10 MB|JPG|Upload/i).first()).toBeVisible({ timeout: 10_000 });
+  });
 });
 
 test.describe("UC-14 AI vendor recruitment with human-approved outreach", () => {

@@ -81,7 +81,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
           title="Revenue & sales"
           action={<span className="text-xs text-emerald-300/90">{delta ? `${delta} vs prior period` : "Compared to prior period"}</span>}
         >
-          <SalesAreaChart data={o.daily} format={fmt} />
+          <SalesAreaChart data={o.daily} currency={o.currency} />
         </GlassCard>
         <GlassCard title="Order volume">
           <OrdersBarChart data={o.daily} />

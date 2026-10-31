@@ -34,5 +34,10 @@ export interface PaymentProvider {
   cancelCheckout(providerRef: string): Promise<void>;
   /** Verifies the webhook signature and normalizes the event. Throws on invalid signatures. */
   parseWebhook(rawBody: string, headers: Headers): Promise<NormalizedPaymentEvent>;
-  refund(input: { providerPaymentRef: string; amountCents: number; idempotencyKey: string; reason?: string }): Promise<{ providerRef: string }>;
+  refund(input: { providerPaymentRef: string; amountCents: number; idempotencyKey: string; reason?: string }): Promise<{
+    providerRef: string;
+    status: "succeeded" | "pending" | "failed";
+  }>;
+  /** Optional poll for async refund settlement (Stripe). */
+  getRefundStatus?(providerRef: string): Promise<"succeeded" | "pending" | "failed">;
 }

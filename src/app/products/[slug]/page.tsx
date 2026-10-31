@@ -10,8 +10,23 @@ import { ProductPurchase } from "@/components/client/product-purchase";
 type Params = Promise<{ slug: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const p = await getPublicProduct((await params).slug);
-  return p ? { title: p.title, description: p.description.slice(0, 160) } : { title: "Product not found" };
+  const slug = (await params).slug;
+  const p = await getPublicProduct(slug);
+  if (!p) return { title: "Product not found", robots: { index: false } };
+  const description = p.description.slice(0, 160);
+  const image = p.images[0]?.url;
+  return {
+    title: p.title,
+    description,
+    alternates: { canonical: `/products/${p.slug}` },
+    openGraph: {
+      title: p.title,
+      description,
+      type: "website",
+      url: `/products/${p.slug}`,
+      ...(image ? { images: [{ url: image }] } : {}),
+    },
+  };
 }
 
 export default async function ProductPage({ params }: { params: Params }) {

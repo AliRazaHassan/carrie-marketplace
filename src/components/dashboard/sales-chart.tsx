@@ -13,7 +13,9 @@ function tipStyle() {
   };
 }
 
-export function SalesAreaChart({ data, format }: { data: Point[]; format: (cents: number) => string }) {
+export function SalesAreaChart({ data, currency = "USD" }: { data: Point[]; currency?: string }) {
+  const format = (cents: number) =>
+    new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
   const rows = data.map((d) => ({
     label: d.day.slice(5),
     sales: Math.round(d.salesCents / 100),
