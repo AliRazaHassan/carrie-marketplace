@@ -18,6 +18,11 @@ const schema = z
     OPENAI_BASE_URL: z.string().url().default("https://api.openai.com/v1"),
     OPENAI_MODEL: z.string().default("gpt-4o-mini"),
 
+    // Optional chat TTS (ElevenLabs) — never used for phone calling in this product surface
+    ELEVENLABS_API_KEY: z.string().optional(),
+    ELEVENLABS_VOICE_ID: z.string().optional(),
+    ELEVENLABS_TTS_MODEL: z.string().optional(),
+
     EMAIL_PROVIDER: z.enum(["log", "resend"]).default("log"),
     RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().default("Marketplace <no-reply@example.com>"),

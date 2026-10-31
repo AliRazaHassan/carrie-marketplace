@@ -8,6 +8,7 @@ export type ParsedIntent =
   | { kind: "compare" }
   | { kind: "variants"; attribute: string | null }
   | { kind: "greeting" }
+  | { kind: "recommend"; keywords: string; minPriceCents?: number; maxPriceCents?: number; sort?: "price_asc" | "price_desc" | "rating" | "newest" }
   | { kind: "search"; keywords: string; minPriceCents?: number; maxPriceCents?: number; sort?: "price_asc" | "price_desc" | "rating" | "newest" };
 
 const STOPWORDS = new Set(
@@ -23,6 +24,10 @@ const SYNONYMS: [RegExp, string][] = [
   [/cook(ing)?|chef|kitchen/i, "kitchen"],
   [/plant lover|gardener|garden(ing)?/i, "plant"],
   [/jewel(ry|lery)|necklace|earrings?|bracelet/i, "jewelry"],
+  [/sore (legs?|muscles?)|recovery|foam roll/i, "recovery foam roller"],
+  [/desk (job|worker)|back pain|posture/i, "recovery posture"],
+  [/protein|whey|plant protein/i, "protein"],
+  [/yoga mats?|pilates mats?/i, "yoga mat"],
 ];
 
 function toCents(s: string): number {
@@ -76,7 +81,7 @@ export function parseIntent(message: string): ParsedIntent {
     return { kind: "order_status", orderNumber: orderNo };
   }
   if (/^(hi|hello|hey|good (morning|afternoon|evening))\b[!. ]*$/.test(lower)) return { kind: "greeting" };
-  if (/\b(which|what)\b.{0,30}\b(cheaper|cheapest|better|more expensive|difference)\b|\bcompare\b|\bvs\.?\b|difference between/.test(lower)) {
+  if (/\b(which|what)\b.{0,30}\b(cheaper|cheapest|better|more expensive|difference)\b|\bcompare\b|\bvs\.?\b|difference between|pros?\s*(and|&)\s*cons?/.test(lower)) {
     return { kind: "compare" };
   }
   if (/another (size|color|colour)|other (sizes|colors|colours|options)|(in|come in) (a )?(different|other|another|small|medium|large|xl|size)|what sizes|which sizes|what colou?rs/.test(lower)) {
@@ -87,7 +92,12 @@ export function parseIntent(message: string): ParsedIntent {
   let sort: "price_asc" | "price_desc" | "rating" | "newest" | undefined;
   if (/cheapest|lowest price|least expensive/.test(lower)) sort = "price_asc";
   else if (/most expensive|premium|luxury|high[- ]end/.test(lower)) sort = "price_desc";
-  else if (/best rated|top rated|highest rated|most popular/.test(lower)) sort = "rating";
+  else if (/best rated|top rated|highest rated|most popular|best[- ]?seller|top seller/.test(lower)) sort = "rating";
   else if (/newest|new arrivals|latest/.test(lower)) sort = "newest";
-  return { kind: "search", keywords: extractKeywords(m), ...price, sort };
+  const keywords = extractKeywords(m);
+  // Sales-led recommend phrasing → same catalog search, salesman reply formatting.
+  if (/\b(recommend|suggest|what should i (get|buy)|help me (choose|pick)|best (option|pick|for)|push me|convince)\b/.test(lower) || sort === "rating") {
+    return { kind: "recommend", keywords, ...price, sort: sort ?? "rating" };
+  }
+  return { kind: "search", keywords, ...price, sort };
 }

@@ -1,18 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { Send } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { Volume2, VolumeX, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import clsx from "clsx";
 import { useApi } from "./use-api";
 
-type ProductRef = { id: string; slug: string; title: string; vendorName: string; priceCents: number; inStock: boolean; imageUrl: string | null; url: string };
-type Reply = { conversationId: string; reply: string; products: ProductRef[]; mode: "llm" | "catalog-search"; links: { label: string; url: string }[] };
-type Msg = { role: "user" | "assistant"; text: string; products?: ProductRef[]; links?: Reply["links"]; error?: boolean };
+type ProductRef = {
+  id: string;
+  slug: string;
+  title: string;
+  vendorName: string;
+  priceCents: number;
+  inStock: boolean;
+  imageUrl: string | null;
+  url: string;
+  rating?: number | null;
+  onSale?: boolean;
+};
+type Reply = {
+  conversationId: string;
+  reply: string;
+  products: ProductRef[];
+  mode: "llm" | "catalog-search";
+  links: { label: string; url: string }[];
+  ttsAvailable?: boolean;
+  winnerProductId?: string | null;
+};
+type Msg = {
+  role: "user" | "assistant";
+  text: string;
+  products?: ProductRef[];
+  links?: Reply["links"];
+  winnerProductId?: string | null;
+  error?: boolean;
+};
 
 const SUGGESTIONS = [
-  "Yoga mats under $100",
-  "Best plant protein?",
-  "Recovery tools for sore legs",
+  "Recommend a yoga mat under $100",
+  "Best plant protein for recovery?",
+  "Pros and cons of foam rollers",
   "Where is my order?",
 ];
 
@@ -21,12 +49,27 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
   const [messages, setMessages] = useState<Msg[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [mode, setMode] = useState<Reply["mode"] | null>(null);
+  const [ttsAvailable, setTtsAvailable] = useState(false);
+  const [speakingId, setSpeakingId] = useState<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const { call, pending } = useApi();
   const scroller = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [messages, pending]);
+
+  useEffect(() => {
+    void fetch("/api/ai/tts")
+      .then((r) => r.json())
+      .then((d: { available?: boolean }) => setTtsAvailable(Boolean(d.available)))
+      .catch(() => setTtsAvailable(false));
+    return () => {
+      audioRef.current?.pause();
+      audioRef.current = null;
+    };
+  }, []);
 
   async function send(text: string) {
     const message = text.trim();
@@ -40,77 +83,179 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
     }
     setConversationId(res.data.conversationId);
     setMode(res.data.mode);
-    setMessages((m) => [...m, { role: "assistant", text: res.data.reply, products: res.data.products, links: res.data.links }]);
+    if (typeof res.data.ttsAvailable === "boolean") setTtsAvailable(res.data.ttsAvailable);
+    setMessages((m) => [
+      ...m,
+      {
+        role: "assistant",
+        text: res.data.reply,
+        products: res.data.products,
+        links: res.data.links,
+        winnerProductId: res.data.winnerProductId,
+      },
+    ]);
+  }
+
+  async function speak(index: number, text: string) {
+    if (!ttsAvailable) return;
+    if (speakingId === index) {
+      audioRef.current?.pause();
+      setSpeakingId(null);
+      return;
+    }
+    audioRef.current?.pause();
+    setSpeakingId(index);
+    const res = await fetch("/api/ai/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    if (!res.ok) {
+      setSpeakingId(null);
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audioRef.current = audio;
+    audio.onended = () => {
+      setSpeakingId(null);
+      URL.revokeObjectURL(url);
+    };
+    audio.onerror = () => {
+      setSpeakingId(null);
+      URL.revokeObjectURL(url);
+    };
+    await audio.play().catch(() => setSpeakingId(null));
   }
 
   const fmt = (c: number) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(c / 100);
 
   return (
     <section
-      aria-label="Shopping assistant"
-      className={
-        embedded
-          ? "flex min-h-[32rem] flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-sm"
-          : "flex max-h-[85dvh] flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl"
-      }
+      aria-label="Carrie shopping concierge"
+      className={clsx(
+        "flex flex-col overflow-hidden border border-line bg-white",
+        embedded ? "min-h-[34rem] rounded-2xl" : "max-h-[85dvh] rounded-2xl shadow-sm",
+      )}
       data-testid="ai-panel"
     >
-      <header className="flex items-center justify-between border-b border-line bg-brand-800 px-4 py-3 text-white">
-        <div>
-          <div className="text-sm font-semibold">Shopping assistant</div>
-          <div className="text-xs text-brand-100">
-            {mode === "catalog-search" ? "Catalog search — answers from live listings" : "Ask about fitness, wellness or your order"}
-          </div>
+      <header className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+        <div className="min-w-0">
+          {!embedded && (
+            <motion.p
+              className="text-lg font-semibold tracking-tight text-ink"
+              style={{ fontFamily: "var(--font-display)" }}
+              initial={reduce ? false : { opacity: 0, y: 6 }}
+              animate={reduce ? undefined : { opacity: 1, y: 0 }}
+              transition={{ duration: 0.35 }}
+            >
+              Carrie
+            </motion.p>
+          )}
+          <p className={clsx("text-xs text-muted", !embedded && "mt-0.5")}>
+            {mode === "catalog-search" ? "Catalog search mode · live listings" : "Shopping concierge"}
+          </p>
         </div>
       </header>
-      <div ref={scroller} className="min-h-48 flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
+
+      <div ref={scroller} className="min-h-48 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5" aria-live="polite">
         {messages.length === 0 && (
-          <div>
-            <p className="text-sm text-muted">Find gear, supplements, yoga tools, or check an order. I only use real listings from this marketplace.</p>
-            <div className="mt-3 flex flex-wrap gap-2">
+          <motion.div initial={reduce ? false : { opacity: 0, y: 8 }} animate={reduce ? undefined : { opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+            <p className="max-w-md text-sm leading-relaxed text-ink-soft">
+              I’ll recommend a clear winner with pros and cons from live listings, then guide you to checkout.
+            </p>
+            <ul className="mt-4 space-y-2">
               {SUGGESTIONS.map((s) => (
-                <button key={s} type="button" onClick={() => send(s)} className="rounded-full border border-line px-3 py-1 text-xs hover:bg-sand">
-                  {s}
-                </button>
+                <li key={s}>
+                  <button
+                    type="button"
+                    onClick={() => send(s)}
+                    className="text-left text-sm text-brand-700 underline-offset-2 hover:underline"
+                  >
+                    {s}
+                  </button>
+                </li>
               ))}
-            </div>
-          </div>
+            </ul>
+          </motion.div>
         )}
+
         {messages.map((m, i) => (
-          <div key={i} className={m.role === "user" ? "flex justify-end" : ""}>
-            <div className={m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-sm bg-brand-700 px-3 py-2 text-sm text-white" : `max-w-[95%] text-sm ${m.error ? "text-danger-600" : "text-ink"}`}>
-              <p className="whitespace-pre-wrap">{m.text}</p>
+          <motion.div
+            key={i}
+            className={m.role === "user" ? "flex justify-end" : ""}
+            initial={reduce ? false : { opacity: 0, y: 6 }}
+            animate={reduce ? undefined : { opacity: 1, y: 0 }}
+            transition={{ duration: 0.25 }}
+          >
+            <div
+              className={clsx(
+                m.role === "user"
+                  ? "max-w-[85%] rounded-2xl rounded-br-md bg-brand-700 px-3.5 py-2.5 text-sm text-white"
+                  : `max-w-[95%] text-sm ${m.error ? "text-danger-600" : "text-ink"}`,
+              )}
+            >
+              <div className="flex items-start gap-2">
+                <p className="min-w-0 flex-1 whitespace-pre-wrap leading-relaxed">{m.text}</p>
+                {m.role === "assistant" && !m.error && ttsAvailable && (
+                  <button
+                    type="button"
+                    className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-sand hover:text-ink"
+                    aria-label={speakingId === i ? "Stop reading aloud" : "Listen to reply"}
+                    onClick={() => void speak(i, m.text)}
+                  >
+                    {speakingId === i ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                  </button>
+                )}
+              </div>
+
               {!!m.products?.length && (
-                <ul className="mt-2 space-y-2">
-                  {m.products.map((p) => (
-                    <li key={p.id}>
-                      <Link href={p.url} className="flex items-center gap-3 rounded-xl border border-line p-2 hover:bg-sand" onClick={onNavigate}>
-                        {p.imageUrl ? <img src={p.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" /> : <div className="h-12 w-12 shrink-0 rounded-lg bg-sand" />}
-                        <div className="min-w-0">
-                          <div className="truncate font-medium">{p.title}</div>
-                          <div className="text-xs text-muted">
-                            {p.vendorName} · {fmt(p.priceCents)} · {p.inStock ? "In stock" : "Out of stock"}
+                <ul className="mt-3 space-y-3">
+                  {m.products.map((p) => {
+                    const isWinner = m.winnerProductId === p.id || (!m.winnerProductId && p.id === m.products?.[0]?.id);
+                    return (
+                      <li key={p.id}>
+                        <Link href={p.url} onClick={onNavigate} className="group flex items-center gap-3">
+                          {p.imageUrl ? (
+                            <img src={p.imageUrl} alt="" className="h-11 w-11 shrink-0 rounded object-cover" />
+                          ) : (
+                            <div className="h-11 w-11 shrink-0 rounded bg-sand" />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-medium text-ink group-hover:underline">
+                              {p.title}
+                              {isWinner ? <span className="ml-2 text-xs font-normal text-muted">Winner</span> : null}
+                            </div>
+                            <div className="mt-0.5 text-xs text-muted">
+                              {p.vendorName} · {fmt(p.priceCents)}
+                              {p.rating != null ? ` · ${p.rating.toFixed(1)}/5` : ""}
+                              {p.onSale ? " · Sale" : ""} · {p.inStock ? "In stock" : "Out of stock"}
+                            </div>
                           </div>
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
+
               {!!m.links?.length && (
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
                   {m.links.map((l) => (
-                    <Link key={l.url} href={l.url} className="text-xs font-medium text-brand-700 underline" onClick={onNavigate}>
+                    <Link key={l.url} href={l.url} onClick={onNavigate} className="text-xs font-medium text-brand-700 underline-offset-2 hover:underline">
                       {l.label}
                     </Link>
                   ))}
                 </div>
               )}
             </div>
-          </div>
+          </motion.div>
         ))}
-        {pending && <div className="text-sm text-muted">Looking through the catalog…</div>}
+
+        {pending && <p className="text-sm text-muted">Looking through the catalog…</p>}
       </div>
+
       <form
         className="flex gap-2 border-t border-line p-3"
         onSubmit={(e) => {
@@ -127,10 +272,15 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
           maxLength={600}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="e.g. foam roller for desk workers"
+          placeholder="Ask for a recommendation…"
           autoComplete="off"
         />
-        <button type="submit" disabled={pending || !input.trim()} aria-label="Send" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-white disabled:opacity-50">
+        <button
+          type="submit"
+          disabled={pending || !input.trim()}
+          aria-label="Send"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-white transition hover:bg-brand-800 disabled:opacity-40"
+        >
           <Send className="h-4 w-4" aria-hidden />
         </button>
       </form>

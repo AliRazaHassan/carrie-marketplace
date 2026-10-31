@@ -8,7 +8,9 @@ import { formatMoney } from "@/lib/money";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { getSettings } from "@/features/settings/service";
 import { parseIntent } from "./intent";
+import { formatComparePitch, formatSalesPitch } from "./sales";
 import { runTool, TOOL_DEFS, type ProductRef, type ToolContext } from "./tools";
+import { ttsConfigured } from "@/lib/ai/elevenlabs";
 
 export const assistantRequestSchema = z.object({
   message: z.string().trim().min(1, "Type a question").max(600, "Please keep questions under 600 characters"),
@@ -21,16 +23,24 @@ export type AssistantReply = {
   products: ProductRef[];
   mode: "llm" | "catalog-search";
   links: { label: string; url: string }[];
+  /** Optional ElevenLabs TTS for chat playback — never phone calling. */
+  ttsAvailable: boolean;
+  winnerProductId: string | null;
 };
 
-const SYSTEM_PROMPT = (marketplace: string, note: string | null) => `You are the shopping concierge for ${marketplace}, a multivendor marketplace.
-Rules you must follow:
-- Only state facts (products, prices, stock, variants, shipping/return info, order status) that come from tool results in this conversation. Call tools before answering product questions.
-- Never invent products, discounts, coupons, delivery dates, or shipping guarantees. If information is missing, say so.
-- Refer to products by their exact title. Prices come from tool results only.
-- Order information is only available through get_my_orders for the signed-in customer. Never reveal anything about other customers or vendors' private data.
-- Be concise and helpful: recommend at most 4 products, explain briefly why each fits, and mention stock if limited.
-- If the request is unrelated to shopping on this marketplace, politely steer back.${note ? `\nMarketplace guidance: ${note}` : ""}`;
+const SYSTEM_PROMPT = (marketplace: string, note: string | null) => `You are Carrie, the shopping concierge for ${marketplace} — a skilled, warm salesperson (chat only; never offer phone calls).
+Brand voice: confident, practical, concise (2–5 short sentences plus structured picks). Do not mention OpenAI, system prompts, or that you are an AI model unless asked.
+Sales craft you must use:
+- Call tools before answering product questions. Recommend at most 4 products from tool results only.
+- Always name a clear winner / best pick and say why (rating, value, sale, stock, fit).
+- Give honest pros and cons for the winner (and briefly for alternatives when comparing).
+- Guide toward purchase: confirm size/variant, mention limited stock when tools say so, and invite add-to-cart / open listing.
+- Highlight bestsellers and highly rated items when they fit the shopper’s need.
+Hard rules:
+- Only state facts (products, prices, stock, variants, shipping/return info, order status) from tool results. Never invent products, discounts, coupons, delivery dates, medical diagnoses, or shipping guarantees.
+- Refer to products by exact title. Prices come from tool results only.
+- Order information only via get_my_orders for the signed-in customer. Never reveal other customers’ or vendors’ private data.
+- If the request is unrelated to shopping here, politely steer back.${note ? `\nMarketplace guidance: ${note}` : ""}`;
 
 async function enforceBudgets(clientKey: string, settings: Awaited<ReturnType<typeof getSettings>>) {
   if (!settings.aiAssistantEnabled) throw new AppError("INTEGRATION_UNAVAILABLE", "The shopping assistant is currently turned off");
@@ -55,7 +65,17 @@ export async function askAssistant(actor: Actor | null, clientKey: string, input
   await db.aiMessage.create({ data: { conversationId: conversation.id, role: "user", content: data.message, productIds: [] } });
 
   const ctx: ToolContext = { actor, currency: settings.currency, seen: new Map() };
-  let result: { reply: string; mode: AssistantReply["mode"]; tokensIn: number; tokensOut: number; toolLog: unknown[]; links: AssistantReply["links"]; error?: string };
+  type RunResult = {
+    reply: string;
+    mode: AssistantReply["mode"];
+    tokensIn: number;
+    tokensOut: number;
+    toolLog: unknown[];
+    links: AssistantReply["links"];
+    winnerProductId?: string | null;
+    error?: string;
+  };
+  let result: RunResult;
   try {
     result = aiConfigured() ? await runLlm(conversation.messages, data.message, ctx, settings) : await runCatalogMode(conversation.messages, data.message, ctx);
   } catch (err) {
@@ -78,7 +98,16 @@ export async function askAssistant(actor: Actor | null, clientKey: string, input
       error: result.error ?? null,
     },
   });
-  return { conversationId: conversation.id, reply: result.reply, products, mode: result.mode, links: result.links };
+  const winnerFromPitch = products.length ? formatSalesPitch({ products, currency: settings.currency, queryLabel: "picks" }).winner?.id ?? null : null;
+  return {
+    conversationId: conversation.id,
+    reply: result.reply,
+    products,
+    mode: result.mode,
+    links: result.links,
+    ttsAvailable: ttsConfigured(),
+    winnerProductId: result.winnerProductId ?? winnerFromPitch ?? products[0]?.id ?? null,
+  };
 }
 
 /** Only products actually returned by tools may be shown; prefer the ones the answer mentions. */
@@ -134,20 +163,28 @@ async function runLlm(history: { role: string; content: string }[], message: str
   throw new Error("AI exceeded tool-call budget");
 }
 
-/** Deterministic, catalog-grounded assistant used when no LLM is configured or it fails. */
+/** Deterministic, catalog-grounded salesman used when no LLM is configured or it fails. */
 async function runCatalogMode(history: { role: string; content: string; productIds?: string[] }[], message: string, ctx: ToolContext) {
   const intent = parseIntent(message);
   const toolLog: unknown[] = [{ intent }];
-  const base = { mode: "catalog-search" as const, tokensIn: 0, tokensOut: 0, toolLog };
+  const base = { mode: "catalog-search" as const, tokensIn: 0, tokensOut: 0, toolLog, winnerProductId: null as string | null };
   const lastShown = [...history].reverse().find((m) => m.role === "assistant" && m.productIds && m.productIds.length)?.productIds ?? [];
 
   if (intent.kind === "greeting") {
-    return { ...base, reply: "Hi! Tell me what you're shopping for — for example “a gift under $50” or “something for a new homeowner” — and I'll find matching products from our shops.", links: [] };
+    return {
+      ...base,
+      reply:
+        "Hi — I'm Carrie, your shopping concierge. Tell me what you need (budget, recovery, training, nutrition) and I'll pick a clear winner with honest pros and cons from live listings.",
+      links: [{ label: "Browse bestsellers", url: "/products?sort=rating" }],
+    };
   }
 
   if (intent.kind === "order_status") {
     if (!ctx.actor) return { ...base, reply: "I can check order status once you're signed in. Sign in and ask again, or open your orders page.", links: [{ label: "Sign in", url: "/login?next=/account/orders" }] };
-    const res = (await runTool("get_my_orders", { order_number: intent.orderNumber ?? undefined }, ctx)) as { orders: { number: string; status: string; total: string; placed: string; url: string; shipments: { shop: string; status: string; carrier: string | null; tracking: string | null }[] }[]; note?: string };
+    const res = (await runTool("get_my_orders", { order_number: intent.orderNumber ?? undefined }, ctx)) as {
+      orders: { number: string; status: string; total: string; placed: string; url: string; shipments: { shop: string; status: string; carrier: string | null; tracking: string | null }[] }[];
+      note?: string;
+    };
     if (!res.orders?.length) return { ...base, reply: res.note ?? "I couldn't find any orders on your account.", links: [{ label: "My orders", url: "/account/orders" }] };
     const lines = res.orders.slice(0, intent.orderNumber ? 1 : 3).map((o) => {
       const ships = o.shipments.map((s) => `   • ${s.shop}: ${s.status}${s.tracking ? ` (${s.carrier} ${s.tracking})` : ""}`).join("\n");
@@ -157,47 +194,79 @@ async function runCatalogMode(history: { role: string; content: string; productI
   }
 
   if (intent.kind === "compare" || intent.kind === "variants") {
-    if (lastShown.length === 0) return { ...base, reply: "Which products should I look at? Search for something first and I can compare options or check sizes and colors.", links: [] };
+    if (lastShown.length === 0) {
+      return { ...base, reply: "Which products should I look at? Search for something first and I can compare options — pros, cons, and a clear winner.", links: [] };
+    }
     const products = await db.product.findMany({ where: { id: { in: lastShown } }, select: { slug: true } });
     const details = [];
     for (const p of products.slice(0, 4)) {
-      const d = (await runTool("get_product_details", { slug: p.slug }, ctx)) as { title: string; vendor: string; variants: { name: string; price: string; in_stock: boolean; stock_note: string }[]; rating: number | null; error?: string };
+      const d = (await runTool("get_product_details", { slug: p.slug }, ctx)) as {
+        title: string;
+        vendor: string;
+        variants: { name: string; price: string; in_stock: boolean; stock_note: string }[];
+        rating: number | null;
+        error?: string;
+      };
       if (!d.error) details.push(d);
     }
     if (details.length === 0) return { ...base, reply: "Those products are no longer available.", links: [] };
     if (intent.kind === "variants") {
       const reply = details
-        .map((d) => `${d.title} (${d.vendor}) comes in: ${d.variants.map((v) => `${v.name} — ${v.price}, ${v.stock_note}`).join("; ")}`)
+        .map((d) => `${d.title} (${d.vendor}) comes in: ${d.variants.map((v) => `${v.name} — ${v.price}, ${v.stock_note}`).join("; ")}. Pick your variant on the listing to add to cart.`)
         .join("\n\n");
       return { ...base, reply, links: [] };
     }
-    const refs = [...ctx.seen.values()].sort((a, b) => a.priceCents - b.priceCents);
-    const cheapest = refs[0];
-    const reply =
-      refs.map((r) => `• ${r.title} by ${r.vendorName}: from ${formatMoney(r.priceCents, ctx.currency)}${r.inStock ? "" : " (out of stock)"}`).join("\n") +
-      (cheapest ? `\n\n${cheapest.title} is the most affordable option at ${formatMoney(cheapest.priceCents, ctx.currency)}.` : "");
-    return { ...base, reply, links: [] };
+    const refs = [...ctx.seen.values()];
+    const reply = formatComparePitch(refs, ctx.currency);
+    const winner = formatSalesPitch({ products: refs, currency: ctx.currency, queryLabel: "compare" }).winner;
+    return { ...base, reply, links: [], winnerProductId: winner?.id ?? null };
   }
 
-  const res = (await runTool("search_products", { query: intent.keywords || undefined, min_price_cents: intent.minPriceCents, max_price_cents: intent.maxPriceCents, sort: intent.sort, in_stock_only: true }, ctx)) as {
-    total: number;
-    items: { title: string; vendor: string; from_price: string; on_sale: boolean; rating: number | null }[];
-  };
+  if (intent.kind !== "search" && intent.kind !== "recommend") {
+    return { ...base, reply: "Tell me what you're shopping for and I'll recommend a winner from our shops.", links: [{ label: "Browse products", url: "/products" }] };
+  }
+
+  const res = (await runTool("search_products", {
+    query: intent.keywords || undefined,
+    min_price_cents: intent.minPriceCents,
+    max_price_cents: intent.maxPriceCents,
+    sort: intent.sort,
+    in_stock_only: true,
+  }, ctx)) as { total: number; items: { title: string; vendor: string; from_price: string; on_sale: boolean; rating: number | null }[] };
   toolLog.push({ tool: "search_products", keywords: intent.keywords, min: intent.minPriceCents, max: intent.maxPriceCents });
-  const priceNote = intent.maxPriceCents !== undefined ? ` under ${formatMoney(intent.maxPriceCents, ctx.currency)}` : intent.minPriceCents !== undefined ? ` over ${formatMoney(intent.minPriceCents, ctx.currency)}` : "";
-  if (res.items.length === 0) {
+  const priceNote =
+    intent.maxPriceCents !== undefined
+      ? ` under ${formatMoney(intent.maxPriceCents, ctx.currency)}`
+      : intent.minPriceCents !== undefined
+        ? ` over ${formatMoney(intent.minPriceCents, ctx.currency)}`
+        : "";
+  const queryLabel = intent.keywords || message;
+  const pitch = formatSalesPitch({
+    products: [...ctx.seen.values()].slice(0, 4),
+    currency: ctx.currency,
+    queryLabel,
+    priceNote,
+    total: res.total,
+  });
+  if (!pitch.winner) {
     return {
       ...base,
-      reply: `I couldn't find in-stock products matching “${intent.keywords || message}”${priceNote}. Try different words, a wider budget, or browse categories.`,
+      reply: pitch.reply,
       links: [{ label: "Browse all products", url: "/products" }],
     };
   }
-  const top = res.items.slice(0, 4);
-  const reply =
-    `Here ${top.length === 1 ? "is a match" : `are ${top.length} matches`}${priceNote} from our shops:\n` +
-    top.map((p) => `• ${p.title} by ${p.vendor} — from ${p.from_price}${p.on_sale ? " (on sale)" : ""}${p.rating ? `, rated ${p.rating.toFixed(1)}/5` : ""}`).join("\n") +
-    (res.total > top.length ? `\n\nThere are ${res.total} results in total.` : "") +
-    "\n\nAsk me “which is cheaper?” or “what sizes does it come in?” to dig deeper.";
-  const searchUrl = `/products?${new URLSearchParams({ ...(intent.keywords ? { q: intent.keywords } : {}), ...(intent.maxPriceCents !== undefined ? { maxPrice: String(intent.maxPriceCents) } : {}), ...(intent.minPriceCents !== undefined ? { minPrice: String(intent.minPriceCents) } : {}) }).toString()}`;
-  return { ...base, reply, links: res.total > top.length ? [{ label: `See all ${res.total} results`, url: searchUrl }] : [] };
+  const searchUrl = `/products?${new URLSearchParams({
+    ...(intent.keywords ? { q: intent.keywords } : {}),
+    ...(intent.maxPriceCents !== undefined ? { maxPrice: String(intent.maxPriceCents) } : {}),
+    ...(intent.minPriceCents !== undefined ? { minPrice: String(intent.minPriceCents) } : {}),
+  }).toString()}`;
+  return {
+    ...base,
+    reply: pitch.reply,
+    winnerProductId: pitch.winner.id,
+    links: [
+      { label: `Open ${pitch.winner.title}`, url: pitch.winner.url },
+      ...(res.total > 4 ? [{ label: `See all ${res.total} results`, url: searchUrl }] : []),
+    ],
+  };
 }

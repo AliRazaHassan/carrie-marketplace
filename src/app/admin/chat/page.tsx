@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { dateFmt } from "@/lib/page-data";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 
-export const metadata: Metadata = { title: "Shopping chat" };
+export const metadata: Metadata = { title: "Carrie chat" };
 
 export default async function AdminChatPage() {
   const [conversations, totalMessages, today] = await Promise.all([
@@ -26,10 +26,10 @@ export default async function AdminChatPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Shopping chat"
+        title="Carrie chat"
         description={
           <>
-            Live assistant conversations from the storefront widget and{" "}
+            Live Carrie concierge conversations from the storefront widget and{" "}
             <Link href="/chat" className="underline" target="_blank">
               /chat
             </Link>

@@ -1,33 +1,34 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MessageCircle, X } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
 
 export function AiWidget({ currency }: { currency: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const reduce = useReducedMotion();
 
   if (pathname.startsWith("/admin") || pathname.startsWith("/vendor/") || pathname === "/vendor" || pathname.startsWith("/checkout") || pathname.startsWith("/chat")) return null;
 
   return (
     <>
       {!open && (
-        <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
-          <Link href="/chat" className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink-soft shadow-sm hover:bg-sand">
-            Open full chat
-          </Link>
-          <button
+        <div className="fixed bottom-4 right-4 z-40">
+          <motion.button
             type="button"
             onClick={() => setOpen(true)}
-            className="inline-flex h-12 w-12 items-center justify-center gap-2 rounded-full bg-brand-700 text-sm font-medium text-white shadow-lg hover:bg-brand-800 sm:w-auto sm:px-4"
+            className="inline-flex h-11 items-center justify-center gap-2 border border-line bg-white px-4 text-sm font-medium text-ink shadow-sm hover:bg-sand"
             data-testid="ai-open"
+            initial={reduce ? false : { opacity: 0, y: 8 }}
+            animate={reduce ? undefined : { opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
           >
-            <MessageCircle className="h-5 w-5" aria-hidden />
-            <span className="sr-only sm:not-sr-only">Ask the shopping assistant</span>
-          </button>
+            <MessageCircle className="h-4 w-4" aria-hidden />
+            <span className="sr-only sm:not-sr-only">Ask Carrie</span>
+          </motion.button>
         </div>
       )}
       {open && (
@@ -37,9 +38,9 @@ export function AiWidget({ currency }: { currency: string }) {
               type="button"
               aria-label="Close assistant"
               onClick={() => setOpen(false)}
-              className="absolute right-2 top-2 z-10 rounded-lg p-1.5 text-white hover:bg-white/10"
+              className="absolute right-2 top-2 z-10 rounded-md p-1.5 text-muted hover:bg-sand hover:text-ink"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
             <ChatPanel currency={currency} onNavigate={() => setOpen(false)} />
           </div>
