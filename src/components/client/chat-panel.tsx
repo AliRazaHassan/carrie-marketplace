@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { Volume2, VolumeX, Send, Sparkles } from "lucide-react";
+import { Volume2, VolumeX, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { useApi } from "./use-api";
@@ -135,63 +135,49 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
     <section
       aria-label="Carrie shopping concierge"
       className={clsx(
-        "relative flex flex-col overflow-hidden border border-emerald-900/10",
-        embedded
-          ? "min-h-[36rem] rounded-[1.75rem] bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 shadow-[0_30px_80px_rgba(15,23,42,0.35)]"
-          : "max-h-[85dvh] rounded-[1.5rem] bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 shadow-2xl",
+        "flex flex-col overflow-hidden border border-line bg-white",
+        embedded ? "min-h-[34rem] rounded-2xl" : "max-h-[85dvh] rounded-2xl shadow-sm",
       )}
       data-testid="ai-panel"
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-70"
-        style={{
-          background:
-            "radial-gradient(700px 280px at 12% -10%, rgba(52,211,153,0.22), transparent 55%), radial-gradient(520px 260px at 100% 0%, rgba(148,163,184,0.18), transparent 50%)",
-        }}
-      />
-      <header className="relative z-10 flex items-start justify-between gap-3 border-b border-white/10 px-4 py-4 sm:px-5">
+      <header className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
         <div className="min-w-0">
-          <motion.p
-            className="text-[1.65rem] font-semibold leading-none tracking-tight text-white sm:text-3xl"
-            style={{ fontFamily: "var(--font-display)" }}
-            initial={reduce ? false : { opacity: 0, y: 8 }}
-            animate={reduce ? undefined : { opacity: 1, y: 0 }}
-            transition={{ duration: 0.45 }}
-          >
-            Carrie
-          </motion.p>
-          <p className="mt-1 text-[0.65rem] font-semibold uppercase tracking-[0.24em] text-emerald-300/90">Shopping concierge</p>
-          <p className="mt-2 text-xs text-white/55">
-            {mode === "catalog-search"
-              ? "Catalog search mode — live listings, honest pros & cons, one clear winner"
-              : "Ask for a recommendation, comparison, or your order status"}
+          {!embedded && (
+            <motion.p
+              className="text-lg font-semibold tracking-tight text-ink"
+              style={{ fontFamily: "var(--font-display)" }}
+              initial={reduce ? false : { opacity: 0, y: 6 }}
+              animate={reduce ? undefined : { opacity: 1, y: 0 }}
+              transition={{ duration: 0.35 }}
+            >
+              Carrie
+            </motion.p>
+          )}
+          <p className={clsx("text-xs text-muted", !embedded && "mt-0.5")}>
+            {mode === "catalog-search" ? "Catalog search mode · live listings" : "Shopping concierge"}
           </p>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-wider text-emerald-200">
-          <Sparkles className="h-3 w-3" aria-hidden />
-          Sales desk
-        </span>
       </header>
 
-      <div ref={scroller} className="relative z-10 min-h-48 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5" aria-live="polite">
+      <div ref={scroller} className="min-h-48 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5" aria-live="polite">
         {messages.length === 0 && (
-          <motion.div initial={reduce ? false : { opacity: 0, y: 10 }} animate={reduce ? undefined : { opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.05 }}>
-            <p className="max-w-md text-sm leading-relaxed text-white/70">
-              I recommend products like a skilled salesperson — pick a winner, explain pros and cons, and guide you to checkout. Grounded in this marketplace only.
+          <motion.div initial={reduce ? false : { opacity: 0, y: 8 }} animate={reduce ? undefined : { opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+            <p className="max-w-md text-sm leading-relaxed text-ink-soft">
+              I’ll recommend a clear winner with pros and cons from live listings, then guide you to checkout.
             </p>
-            <div className="mt-4 flex flex-wrap gap-2">
+            <ul className="mt-4 space-y-2">
               {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => send(s)}
-                  className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-white/80 transition hover:border-emerald-400/40 hover:bg-emerald-400/10 hover:text-white"
-                >
-                  {s}
-                </button>
+                <li key={s}>
+                  <button
+                    type="button"
+                    onClick={() => send(s)}
+                    className="text-left text-sm text-brand-700 underline-offset-2 hover:underline"
+                  >
+                    {s}
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
           </motion.div>
         )}
 
@@ -199,15 +185,15 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
           <motion.div
             key={i}
             className={m.role === "user" ? "flex justify-end" : ""}
-            initial={reduce ? false : { opacity: 0, y: 8 }}
+            initial={reduce ? false : { opacity: 0, y: 6 }}
             animate={reduce ? undefined : { opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
+            transition={{ duration: 0.25 }}
           >
             <div
               className={clsx(
                 m.role === "user"
-                  ? "max-w-[85%] rounded-2xl rounded-br-md bg-emerald-400 px-3.5 py-2.5 text-sm font-medium text-slate-950"
-                  : `max-w-[95%] text-sm ${m.error ? "text-rose-300" : "text-white/90"}`,
+                  ? "max-w-[85%] rounded-2xl rounded-br-md bg-brand-700 px-3.5 py-2.5 text-sm text-white"
+                  : `max-w-[95%] text-sm ${m.error ? "text-danger-600" : "text-ink"}`,
               )}
             >
               <div className="flex items-start gap-2">
@@ -215,49 +201,36 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
                 {m.role === "assistant" && !m.error && ttsAvailable && (
                   <button
                     type="button"
-                    className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 text-emerald-200 hover:bg-white/10"
+                    className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-sand hover:text-ink"
                     aria-label={speakingId === i ? "Stop reading aloud" : "Listen to reply"}
                     onClick={() => void speak(i, m.text)}
                   >
-                    {speakingId === i ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                    {speakingId === i ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                   </button>
                 )}
               </div>
 
               {!!m.products?.length && (
-                <ul className="mt-3 space-y-2">
+                <ul className="mt-3 space-y-3">
                   {m.products.map((p) => {
                     const isWinner = m.winnerProductId === p.id || (!m.winnerProductId && p.id === m.products?.[0]?.id);
                     return (
                       <li key={p.id}>
-                        <Link
-                          href={p.url}
-                          onClick={onNavigate}
-                          className={clsx(
-                            "flex items-center gap-3 rounded-2xl border p-2.5 transition",
-                            isWinner
-                              ? "border-emerald-400/50 bg-emerald-400/10 shadow-[0_0_0_1px_rgba(52,211,153,0.15)] hover:bg-emerald-400/15"
-                              : "border-white/10 bg-white/5 hover:bg-white/8",
-                          )}
-                        >
+                        <Link href={p.url} onClick={onNavigate} className="group flex items-center gap-3">
                           {p.imageUrl ? (
-                            <img src={p.imageUrl} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                            <img src={p.imageUrl} alt="" className="h-11 w-11 shrink-0 rounded object-cover" />
                           ) : (
-                            <div className="h-14 w-14 shrink-0 rounded-xl bg-white/10" />
+                            <div className="h-11 w-11 shrink-0 rounded bg-sand" />
                           )}
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <div className="truncate font-semibold text-white">{p.title}</div>
-                              {isWinner && (
-                                <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-wide text-slate-950">
-                                  Winner
-                                </span>
-                              )}
-                              {p.onSale && <span className="text-[0.65rem] font-semibold uppercase tracking-wide text-amber-200">Sale</span>}
+                            <div className="truncate text-sm font-medium text-ink group-hover:underline">
+                              {p.title}
+                              {isWinner ? <span className="ml-2 text-xs font-normal text-muted">Winner</span> : null}
                             </div>
-                            <div className="mt-0.5 text-xs text-white/55">
+                            <div className="mt-0.5 text-xs text-muted">
                               {p.vendorName} · {fmt(p.priceCents)}
-                              {p.rating != null ? ` · ${p.rating.toFixed(1)}/5` : ""} · {p.inStock ? "In stock" : "Out of stock"}
+                              {p.rating != null ? ` · ${p.rating.toFixed(1)}/5` : ""}
+                              {p.onSale ? " · Sale" : ""} · {p.inStock ? "In stock" : "Out of stock"}
                             </div>
                           </div>
                         </Link>
@@ -268,14 +241,9 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
               )}
 
               {!!m.links?.length && (
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
                   {m.links.map((l) => (
-                    <Link
-                      key={l.url}
-                      href={l.url}
-                      onClick={onNavigate}
-                      className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-400/20"
-                    >
+                    <Link key={l.url} href={l.url} onClick={onNavigate} className="text-xs font-medium text-brand-700 underline-offset-2 hover:underline">
                       {l.label}
                     </Link>
                   ))}
@@ -284,20 +252,12 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
             </div>
           </motion.div>
         ))}
-        {pending && (
-          <div className="flex items-center gap-2 text-sm text-white/50">
-            <span className="inline-flex gap-1">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" />
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300 [animation-delay:120ms]" />
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300 [animation-delay:240ms]" />
-            </span>
-            Finding your best match…
-          </div>
-        )}
+
+        {pending && <p className="text-sm text-muted">Looking through the catalog…</p>}
       </div>
 
       <form
-        className="relative z-10 flex gap-2 border-t border-white/10 bg-black/20 p-3 backdrop-blur-md"
+        className="flex gap-2 border-t border-line p-3"
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);
@@ -308,18 +268,18 @@ export function ChatPanel({ currency, embedded = false, onNavigate }: { currency
         </label>
         <input
           id={embedded ? "chat-input" : "ai-input"}
-          className="block w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-white/35 shadow-none outline-none ring-0 transition focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/20"
+          className="input"
           maxLength={600}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="e.g. recommend recovery gear under $80"
+          placeholder="Ask for a recommendation…"
           autoComplete="off"
         />
         <button
           type="submit"
           disabled={pending || !input.trim()}
           aria-label="Send"
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-400 text-slate-950 transition hover:bg-emerald-300 disabled:opacity-40"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-white transition hover:bg-brand-800 disabled:opacity-40"
         >
           <Send className="h-4 w-4" aria-hidden />
         </button>
