@@ -12,7 +12,7 @@ type Props = {
 };
 
 const SIZES = {
-  nav: "h-9 w-auto max-w-[11.5rem] sm:h-10 sm:max-w-[13rem]",
+  nav: "h-8 w-auto max-w-[7.5rem] xs:max-w-[9rem] sm:h-10 sm:max-w-[13rem]",
   hero: "h-16 w-auto max-w-[min(100%,22rem)] sm:h-20 sm:max-w-[26rem] md:h-24 md:max-w-[30rem]",
   footer: "h-12 w-auto max-w-[14rem]",
 } as const;

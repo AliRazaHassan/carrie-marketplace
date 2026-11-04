@@ -133,9 +133,9 @@ export function Pagination({ page, pages, hrefFor }: { page: number; pages: numb
 
 export function SideNav({ items, current }: { items: { href: string; label: string; badge?: number }[]; current?: string }) {
   return (
-    <nav aria-label="Section" className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+    <nav aria-label="Section" className="flex max-w-full flex-wrap gap-1 pb-2 lg:flex-col lg:flex-nowrap">
       {items.map((it) => (
-        <Link key={it.href} href={it.href} aria-current={current === it.href ? "page" : undefined} className={clsx("flex shrink-0 items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition", current === it.href ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-soft hover:bg-sand")}>
+        <Link key={it.href} href={it.href} aria-current={current === it.href ? "page" : undefined} className={clsx("flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition", current === it.href ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-soft hover:bg-sand")}>
           <span>{it.label}</span>
           {!!it.badge && <span className="rounded-full bg-accent-500 px-1.5 text-xs font-semibold text-ink">{it.badge}</span>}
         </Link>

@@ -33,11 +33,11 @@ export function HeaderChrome({
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 shadow-[0_1px_0_rgba(15,23,42,0.04)] backdrop-blur-md">
-      <div className="container-page flex h-[4.25rem] items-center gap-3">
+      <div className="container-page flex h-[4.25rem] min-w-0 items-center gap-2 overflow-x-clip sm:gap-3">
         <MobileMenu links={[...links, ...(onDash ? [] : categories.map((c) => ({ href: `/products?category=${c.slug}`, label: c.name })))]} />
         <BrandLogo size="nav" />
         <span className="sr-only">{brand}</span>
-        <nav aria-label="Main" className="ml-3 hidden items-center gap-0.5 lg:flex">
+        <nav aria-label="Main" className="ml-3 hidden min-w-0 items-center gap-0.5 lg:flex">
           {links.map((l) => (
             <Link key={l.href} href={l.href} className="rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:bg-sand hover:text-brand-800">
               {l.label}
@@ -45,14 +45,18 @@ export function HeaderChrome({
           ))}
         </nav>
         {!onDash && (
-          <div className="ml-auto hidden max-w-md flex-1 md:block">
+          <div className="ml-auto hidden max-w-md min-w-0 flex-1 md:block">
             <Suspense>
               <SearchBox />
             </Suspense>
           </div>
         )}
-        <div className="ml-auto flex items-center gap-1 md:ml-2">
-          {!onDash && <CurrencySwitch />}
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1 md:ml-2">
+          {!onDash && (
+            <span className="hidden min-[380px]:inline-flex">
+              <CurrencySwitch />
+            </span>
+          )}
           <AccountMenu actor={actor} />
           {!onDash && <CartButton count={cartCount} />}
         </div>

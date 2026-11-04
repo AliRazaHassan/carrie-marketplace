@@ -12,7 +12,8 @@ export function photoFor(label: string): string {
 
   // Dropship bestsellers (specific first)
   // Prefer dedicated sleep product shot over lifestyle bed photos that read as pets/bedding.
-  if (/sleep mask|contoured sleep|blackout sleep|3d sleep/.test(l)) return "/demo/sleep.jpg";
+  if (/blackout sleep/.test(l)) return "/demo/sleep-pack.jpg";
+  if (/sleep mask|contoured sleep|3d sleep/.test(l)) return "/demo/sleep.jpg";
   if (/posture corrector|back brace|posture/.test(l)) return "/demo/posture.jpg";
   if (/compression sock|copper sock/.test(l)) return "/demo/compression-socks.jpg";
   if (/neck.?shoulder massager|neck massager|shiatsu/.test(l)) return "/demo/neck-massager.jpg";
@@ -30,7 +31,8 @@ export function photoFor(label: string): string {
   if (/jump rope|skipping|speed rope/.test(l)) return "/demo/jump-rope.jpg";
   if (/foam roller/.test(l)) return "/demo/foam-roller.jpg";
   if (/massage gun|percussion|deep tissue massage/.test(l)) return "/demo/massage-gun.jpg";
-  if (/protein powder|whey|plant protein|creatine/.test(l)) return "/demo/protein.jpg";
+  if (/creatine/.test(l)) return "/demo/creatine.jpg";
+  if (/protein powder|whey|plant protein/.test(l)) return "/demo/protein.jpg";
   if (/collagen|greens powder|superfood|greens|pre-?workout/.test(l)) return "/demo/greens.jpg";
   if (/vitamin|multivitamin|supplement jar|electrolyte/.test(l)) return "/demo/vitamins.jpg";
   if (/herbal tea|wellness tea|tea blend|tea/.test(l)) return "/demo/tea.jpg";

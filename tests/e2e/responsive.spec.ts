@@ -5,7 +5,7 @@ const WIDTHS = [320, 375, 390, 768, 1024, 1440];
 
 /** Static paths plus detail pages discovered from a list page (first link whose href matches). */
 const PAGES: { role: keyof typeof STATE | "guest"; paths: string[]; details?: { from: string; href: RegExp }[] }[] = [
-  { role: "guest", paths: ["/", "/products", "/products/adjustable-dumbbell-pair", "/vendors", "/vendors/peak-form-co", "/cart", "/sell", "/login", "/support"] },
+  { role: "guest", paths: ["/", "/products", "/products/foldable-push-up-board", "/vendors", "/vendors/peak-form-co", "/cart", "/sell", "/login", "/support"] },
   {
     role: "customer",
     paths: ["/account", "/account/orders", "/account/addresses", "/account/support"],
