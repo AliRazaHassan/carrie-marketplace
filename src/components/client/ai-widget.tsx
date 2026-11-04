@@ -59,25 +59,37 @@ function AiWidgetInner({ currency, marketplaceName = "Abundance Exchange" }: { c
 
       <AnimatePresence>
         {open && (
-          <motion.div
-            className="fixed inset-x-2 bottom-2 z-50 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[26rem]"
-            initial={reduce ? false : { opacity: 0, y: 16, scale: 0.98 }}
-            animate={reduce ? undefined : { opacity: 1, y: 0, scale: 1 }}
-            exit={reduce ? undefined : { opacity: 0, y: 12, scale: 0.98 }}
-            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <div className="relative">
-              <button
-                type="button"
-                aria-label="Close assistant"
-                onClick={close}
-                className="absolute right-3 top-3 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/60 bg-white/55 text-ink-soft backdrop-blur-sm hover:bg-white/80 hover:text-ink"
-              >
-                <X className="h-4 w-4" />
-              </button>
-              <ChatPanel currency={currency} marketplaceName={marketplaceName} onNavigate={close} />
-            </div>
-          </motion.div>
+          <>
+            <motion.button
+              type="button"
+              aria-label="Dismiss Carrie"
+              onClick={close}
+              className="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-[4px] sm:hidden"
+              initial={reduce ? false : { opacity: 0 }}
+              animate={reduce ? undefined : { opacity: 1 }}
+              exit={reduce ? undefined : { opacity: 0 }}
+              transition={{ duration: 0.22 }}
+            />
+            <motion.div
+              className="fixed inset-x-2 bottom-2 z-50 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[26rem]"
+              initial={reduce ? false : { opacity: 0, y: 16, scale: 0.98 }}
+              animate={reduce ? undefined : { opacity: 1, y: 0, scale: 1 }}
+              exit={reduce ? undefined : { opacity: 0, y: 12, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-label="Close assistant"
+                  onClick={close}
+                  className="absolute right-3 top-3 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/60 bg-white/55 text-ink-soft backdrop-blur-sm hover:bg-white/80 hover:text-ink"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+                <ChatPanel currency={currency} marketplaceName={marketplaceName} onNavigate={close} />
+              </div>
+            </motion.div>
+          </>
         )}
       </AnimatePresence>
     </>

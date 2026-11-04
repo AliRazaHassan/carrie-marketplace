@@ -43,6 +43,9 @@ describe("AI concierge intent parsing", () => {
     expect(parseIntent("Recommend a foam roller").kind).toBe("recommend");
     expect(parseIntent("best sellers for recovery").kind).toBe("recommend");
     expect(parseIntent("pros and cons of these").kind).toBe("compare");
+    const foam = parseIntent("Pros and cons of foam rollers");
+    expect(foam.kind).toBe("recommend");
+    expect(foam.kind === "recommend" && foam.keywords).toMatch(/foam/);
   });
 });
 

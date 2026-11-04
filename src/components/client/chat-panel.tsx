@@ -41,7 +41,7 @@ const SUGGESTIONS = [
   "Recommend a yoga mat under $100",
   "Best plant protein for recovery?",
   "Pros and cons of foam rollers",
-  "Where is my order?",
+  "Best recovery tools under $50",
 ];
 
 export function ChatPanel({
@@ -147,6 +147,8 @@ export function ChatPanel({
       className="carrie-glass relative flex max-h-[min(85dvh,36rem)] min-h-[28rem] flex-col overflow-hidden rounded-3xl"
       data-testid="ai-panel"
     >
+      {/* Soft underlay — stronger on mobile so storefront hero type cannot bleed through */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] bg-white/50 max-sm:bg-white/88" />
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-90"
@@ -180,7 +182,7 @@ export function ChatPanel({
       <div ref={scroller} className="relative z-10 min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5" aria-live="polite">
         {messages.length === 0 && (
           <motion.div initial={reduce ? false : { opacity: 0, y: 8 }} animate={reduce ? undefined : { opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-            <p className="max-w-sm text-sm leading-relaxed text-ink-soft">
+            <p className="max-w-sm text-sm leading-relaxed text-ink">
               I’m Carrie for {marketplaceName}. Shop while we chat — I’ll pick a clear winner with honest pros and cons from live listings.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -294,7 +296,7 @@ export function ChatPanel({
         </label>
         <input
           id="carrie-chat-input"
-          className="block w-full rounded-xl border border-white/70 bg-white/70 px-3 py-2.5 text-sm text-ink placeholder:text-muted/80 shadow-sm outline-none ring-0 backdrop-blur-sm transition focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/25"
+          className="block w-full rounded-xl border border-emerald-900/10 bg-emerald-50/35 px-3 py-2.5 text-sm text-ink placeholder:text-muted/80 shadow-none outline-none ring-0 backdrop-blur-md transition focus:border-emerald-400/55 focus:bg-emerald-50/55 focus:ring-2 focus:ring-emerald-400/25"
           maxLength={600}
           value={input}
           onChange={(e) => setInput(e.target.value)}

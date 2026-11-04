@@ -24,7 +24,9 @@ const SYNONYMS: [RegExp, string][] = [
   [/cook(ing)?|chef|kitchen/i, "kitchen"],
   [/plant lover|gardener|garden(ing)?/i, "plant"],
   [/jewel(ry|lery)|necklace|earrings?|bracelet/i, "jewelry"],
-  [/sore (legs?|muscles?)|recovery|foam roll/i, "recovery foam roller"],
+  [/sore (legs?|muscles?)/i, "recovery"],
+  [/\brecovery\b/i, "recovery"],
+  [/foam\s*roll(?:er)?s?/i, "foam roller"],
   [/desk (job|worker)|back pain|posture/i, "recovery posture"],
   [/protein|whey|plant protein/i, "protein"],
   [/yoga mats?|pilates mats?/i, "yoga mat"],
@@ -81,7 +83,18 @@ export function parseIntent(message: string): ParsedIntent {
     return { kind: "order_status", orderNumber: orderNo };
   }
   if (/^(hi|hello|hey|good (morning|afternoon|evening))\b[!. ]*$/.test(lower)) return { kind: "greeting" };
-  if (/\b(which|what)\b.{0,30}\b(cheaper|cheapest|better|more expensive|difference)\b|\bcompare\b|\bvs\.?\b|difference between|pros?\s*(and|&)\s*cons?/.test(lower)) {
+  // "Pros and cons of X" → search/recommend X (avoid empty-compare dead end on first message).
+  const prosConsOf = /pros?\s*(?:and|&)\s*cons?\s+(?:of|for|on)\s+(.+)/i.exec(m);
+  if (prosConsOf) {
+    const subject = prosConsOf[1].trim();
+    if (/^(these|those|them|the options?|the products?|the ones?)\b/i.test(subject)) {
+      return { kind: "compare" };
+    }
+    const price = parsePrice(m);
+    const keywords = extractKeywords(subject);
+    return { kind: "recommend", keywords: keywords || extractKeywords(m), ...price, sort: "rating" };
+  }
+  if (/\b(which|what)\b.{0,30}\b(cheaper|cheapest|better|more expensive|difference)\b|\bcompare\b|\bvs\.?\b|difference between|pros?\s*(and|&)\s*cons?\b/.test(lower)) {
     return { kind: "compare" };
   }
   if (/another (size|color|colour)|other (sizes|colors|colours|options)|(in|come in) (a )?(different|other|another|small|medium|large|xl|size)|what sizes|which sizes|what colou?rs/.test(lower)) {

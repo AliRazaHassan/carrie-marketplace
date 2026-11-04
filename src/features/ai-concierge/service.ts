@@ -7,7 +7,7 @@ import { logger } from "@/lib/logger";
 import { formatMoney } from "@/lib/money";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { getSettings } from "@/features/settings/service";
-import { parseIntent } from "./intent";
+import { extractKeywords, parseIntent } from "./intent";
 import { formatComparePitch, formatSalesPitch } from "./sales";
 import { runTool, TOOL_DEFS, type ProductRef, type ToolContext } from "./tools";
 import { ttsConfigured } from "@/lib/ai/elevenlabs";
@@ -123,6 +123,20 @@ export function stripUngroundedLinks(reply: string, seen: Map<string, ProductRef
   return reply.replace(/\/products\/([a-z0-9-]+)/g, (m, slug: string) => (seen.has(slug) ? m : "[link removed]"));
 }
 
+/** When compare has no prior products, salvage a catalog topic from the user message. */
+function extractKeywordsFromCompare(message: string): string | null {
+  const of = /pros?\s*(?:and|&)\s*cons?\s+(?:of|for|on)\s+(.+)/i.exec(message);
+  if (of) {
+    const subject = of[1].trim();
+    if (/^(these|those|them|the options?|the products?|the ones?)\b/i.test(subject)) return null;
+    return extractKeywords(subject) || null;
+  }
+  const stripped = message
+    .replace(/\b(which|what)\b.{0,30}\b(cheaper|cheapest|better|more expensive|difference)\b/gi, " ")
+    .replace(/\b(compare|vs\.?|difference between|pros?\s*(?:and|&)\s*cons?)\b/gi, " ");
+  return extractKeywords(stripped) || null;
+}
+
 async function runLlm(history: { role: string; content: string }[], message: string, ctx: ToolContext, settings: Awaited<ReturnType<typeof getSettings>>) {
   const messages: ChatMessage[] = [
     { role: "system", content: SYSTEM_PROMPT(settings.marketplaceName, settings.aiSystemNote) },
@@ -199,6 +213,34 @@ async function runCatalogMode(
 
   if (intent.kind === "compare" || intent.kind === "variants") {
     if (lastShown.length === 0) {
+      // Last-resort: if the message named a topic, search it instead of dead-ending.
+      const fallbackKeywords = extractKeywordsFromCompare(message);
+      if (fallbackKeywords) {
+        const res = (await runTool("search_products", { query: fallbackKeywords, in_stock_only: true, sort: "rating" }, ctx)) as {
+          total: number;
+          items: { title: string; vendor: string; from_price: string; on_sale: boolean; rating: number | null }[];
+        };
+        toolLog.push({ tool: "search_products", keywords: fallbackKeywords, via: "compare-empty-fallback" });
+        const pitch = formatSalesPitch({
+          products: [...ctx.seen.values()],
+          currency: ctx.currency,
+          queryLabel: fallbackKeywords,
+          total: res.total,
+        });
+        return {
+          ...base,
+          reply: pitch.reply,
+          links: pitch.winner
+            ? [
+                { label: `Open ${pitch.winner.title}`, url: pitch.winner.url },
+                ...(res.total > (pitch.alternatives.length + 1)
+                  ? [{ label: `See all ${res.total} results`, url: `/products?q=${encodeURIComponent(fallbackKeywords)}` }]
+                  : []),
+              ]
+            : [{ label: "Browse products", url: "/products" }],
+          winnerProductId: pitch.winner?.id ?? null,
+        };
+      }
       return { ...base, reply: "Which products should I look at? Search for something first and I can compare options — pros, cons, and a clear winner.", links: [] };
     }
     const products = await db.product.findMany({ where: { id: { in: lastShown } }, select: { slug: true } });
