@@ -17,7 +17,6 @@ async function asRole(browser: Browser, storageState: string, viewport: { width:
 test.describe("UC-07 to UC-11 multi-vendor purchase, payment, fulfilment and refund", () => {
   test("customer buys from two shops; vendors fulfil their part; a refund is requested and approved", async ({ page, browser, viewport }, testInfo) => {
     test.slow();
-    // UC-01/07: a new customer builds a multi-vendor cart
     await page.goto("/register");
     await page.getByLabel("Full name").fill("Jordan Buyer");
     await page.getByLabel("Email").fill(`buyer-${uid()}@example.com`);
@@ -25,15 +24,14 @@ test.describe("UC-07 to UC-11 multi-vendor purchase, payment, fulfilment and ref
     await page.getByRole("button", { name: "Create account" }).click();
     await page.waitForURL(/\/account$/);
 
-    await addToCart(page, "letterpress-notebook", { button: "Dot grid" });
-    await addToCart(page, "sea-salt-and-sage-soap", { select: "Single bar" });
+    await addToCart(page, "foldable-push-up-board", { button: "Standard" });
+    await addToCart(page, "3d-contoured-sleep-mask");
     await page.goto("/cart");
-    await expect(page.getByText("Paper Fox Press").first()).toBeVisible();
-    await expect(page.getByText("Saltmarsh Apothecary").first()).toBeVisible();
+    await expect(page.getByText("Peak Form Co").first()).toBeVisible();
+    await expect(page.getByText("Vital Roots").first()).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await snap(page, testInfo, "cart");
 
-    // UC-07: checkout with server-computed totals; a double click creates only one order
     await page.getByTestId("go-checkout").click();
     await page.waitForURL(/\/checkout$/);
     await page.getByLabel("Street address").fill("42 Test Lane");
@@ -45,7 +43,6 @@ test.describe("UC-07 to UC-11 multi-vendor purchase, payment, fulfilment and ref
     await page.getByTestId("place-order").dblclick();
     await page.waitForURL(/\/checkout\/sandbox\//);
 
-    // UC-08: payment is confirmed only through the signed webhook path
     await page.getByTestId("sandbox-pay-success").click();
     await page.waitForURL(/\/account\/orders\/MP-[A-Z0-9]+\?paid=1/);
     await expect(page.getByText("Thank you — your order is confirmed")).toBeVisible();
@@ -57,12 +54,11 @@ test.describe("UC-07 to UC-11 multi-vendor purchase, payment, fulfilment and ref
     await expect(page.getByRole("link", { name: orderNumber })).toHaveCount(1);
     await expect(page.getByRole("link", { name: /^MP-/ })).toHaveCount(1);
 
-    // UC-09: the vendor sees only their sub-order and fulfils it
-    const vendor = await asRole(browser, STATE.vendorB, viewport);
+    const vendor = await asRole(browser, STATE.vendor, viewport);
     await vendor.page.goto("/vendor/orders");
     await vendor.page.getByRole("link", { name: orderNumber }).click();
-    await expect(vendor.page.getByText("Letterpress Notebook").first()).toBeVisible();
-    await expect(vendor.page.getByText("Sea Salt & Sage Soap")).toHaveCount(0);
+    await expect(vendor.page.getByText("Foldable Push-Up Board").first()).toBeVisible();
+    await expect(vendor.page.getByText("3D Contoured Sleep Mask")).toHaveCount(0);
     await vendor.page.getByLabel("Carrier").fill("USPS");
     await vendor.page.getByLabel("Tracking number").fill("9400111899223344556677");
     await vendor.page.getByTestId("mark-shipped").click();
@@ -73,16 +69,14 @@ test.describe("UC-07 to UC-11 multi-vendor purchase, payment, fulfilment and ref
     await snap(vendor.page, testInfo, "vendor-order");
     await vendor.ctx.close();
 
-    // UC-10: the customer tracks each shipment separately
     await page.goto(`/account/orders/${orderNumber}`);
-    const paperFox = page.getByTestId("vendor-suborder").filter({ hasText: "Paper Fox Press" });
-    await expect(paperFox).toContainText("9400111899223344556677");
-    await expect(paperFox).toContainText(/Delivered/i);
+    const peak = page.getByTestId("vendor-suborder").filter({ hasText: "Peak Form Co" });
+    await expect(peak).toContainText("9400111899223344556677");
+    await expect(peak).toContainText(/Delivered/i);
 
-    // UC-11: return request → admin approval → refund recorded
-    await paperFox.getByRole("button", { name: "Request a return / refund" }).click();
-    await paperFox.getByLabel("Reason").fill("Arrived with a bent cover (e2e)");
-    await paperFox.getByRole("button", { name: "Submit request" }).click();
+    await peak.getByRole("button", { name: "Request a return / refund" }).click();
+    await peak.getByLabel("Reason").fill("Board arrived cracked (e2e)");
+    await peak.getByRole("button", { name: "Submit request" }).click();
     await expectToast(page, "Request sent");
 
     const admin = await asRole(browser, STATE.admin, viewport);
@@ -100,7 +94,7 @@ test.describe("UC-07 to UC-11 multi-vendor purchase, payment, fulfilment and ref
 
   test("a declined payment takes no money and can be retried", async ({ browser, viewport }) => {
     const { ctx, page } = await asRole(browser, STATE.customer, viewport);
-    await addToCart(page, "thank-you-card-set");
+    await addToCart(page, "resistance-band-set");
     await page.goto("/checkout");
     await page.getByTestId("place-order").click();
     await page.waitForURL(/\/checkout\/sandbox\//);
@@ -118,7 +112,7 @@ test.describe("UC-07 to UC-11 multi-vendor purchase, payment, fulfilment and ref
 
   test("an unpaid order can be cancelled by the customer", async ({ browser, viewport }) => {
     const { ctx, page } = await asRole(browser, STATE.customer, viewport);
-    await addToCart(page, "lavender-bath-soak");
+    await addToCart(page, "ab-roller-wheel");
     await page.goto("/checkout");
     await page.getByTestId("place-order").click();
     await page.waitForURL(/\/checkout\/sandbox\//);

@@ -17,18 +17,13 @@ export function ProductCard({ p }: { p: Card }) {
       whileHover={reduce ? undefined : { y: -3 }}
       transition={{ type: "spring", stiffness: 340, damping: 26 }}
     >
-      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#eef3f7] ring-1 ring-black/[0.04]">
+      <div className="relative aspect-square overflow-hidden rounded-2xl bg-white ring-1 ring-black/[0.06]">
         {p.imageUrl ? (
           <img
             src={p.imageUrl}
             alt={p.imageAlt}
             loading="lazy"
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.05]"
-            onError={(e) => {
-              const el = e.currentTarget;
-              el.onerror = null;
-              el.src = `https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=800&q=80`;
-            }}
+            className="h-full w-full object-contain p-3 transition duration-500 group-hover:scale-[1.04]"
           />
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-muted">No image</div>
@@ -87,7 +82,7 @@ export function ProductCard({ p }: { p: Card }) {
   );
 }
 
-export function ProductGrid({ items, layout = "grid" }: { items: Card[]; layout?: "grid" | "compact" | "list" }) {
+export function ProductGrid({ items, layout = "grid" }: { items: Card[]; layout?: "grid" | "compact" | "list" | "shelf" }) {
   if (layout === "list") {
     return (
       <div className="flex flex-col gap-4">
@@ -104,7 +99,9 @@ export function ProductGrid({ items, layout = "grid" }: { items: Card[]; layout?
       className={
         layout === "compact"
           ? "grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-4 xl:grid-cols-4"
-          : "grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3 xl:grid-cols-4"
+          : layout === "shelf"
+            ? "grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3"
+            : "grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3 xl:grid-cols-4"
       }
     >
       {items.map((p) => (

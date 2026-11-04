@@ -6,7 +6,8 @@ import { photoFor } from "@/lib/demo-imagery";
 import { formatMoney } from "@/lib/money";
 import { ProductGrid } from "@/components/product-card";
 import { ButtonLink, EmptyState } from "@/components/ui";
-import { MarketSection, MarketTrustBar } from "@/components/market-section";
+import { MarketSection, MarketTrustBar, ShelfFrame } from "@/components/market-section";
+import type { ProductCard as CatalogCard } from "@/features/catalog/service";
 import { loadStorefrontHomepage, sectionCopy } from "@/features/homepage-builder/storefront";
 
 export default async function HomePage() {
@@ -14,26 +15,50 @@ export default async function HomePage() {
   const data = await loadStorefrontHomepage();
 
   const hasCatalog = data.newest.total > 0 || data.bestsellers.total > 0;
-  const heroImage = data.slides[0]?.desktopImageUrl || data.slides[0]?.mobileImageUrl || photoFor("wellness marketplace hero");
-  const shelf = [...data.bestsellers.items, ...data.newest.items, ...data.recovery.items, ...data.fitness.items, ...data.wellness.items];
-  const heroPool: typeof data.bestsellers.items = [];
-  for (const p of shelf) {
-    if (heroPool.length >= 6) break;
-    if (!heroPool.some((x) => x.id === p.id)) heroPool.push(p);
-  }
-  const heroProducts = heroPool.map((p) => ({
+  const used = new Set<string>();
+  const reserve = (items: CatalogCard[], limit?: number) => {
+    const fresh: CatalogCard[] = [];
+    for (const p of items) {
+      const imageUrl = p.imageUrl || photoFor(p.title);
+      if (used.has(p.id) || used.has(imageUrl)) continue;
+      if (limit != null && fresh.length >= limit) break;
+      used.add(p.id);
+      used.add(imageUrl);
+      fresh.push({ ...p, imageUrl });
+    }
+    return fresh;
+  };
+  const splitShelf = (items: CatalogCard[]) => {
+    const fresh = reserve(items);
+    if (fresh.length < 4) return { ads: [] as CatalogCard[], grid: fresh };
+    return { ads: fresh.slice(0, 2), grid: fresh.slice(2) };
+  };
+  const heroPicks = reserve(
+    [...data.bestsellers.items, ...data.newest.items, ...data.fitness.items, ...data.recovery.items],
+    2,
+  );
+  const heroProducts = heroPicks.map((p) => ({
     slug: p.slug,
     title: p.title,
     imageUrl: p.imageUrl || photoFor(p.title),
     vendorName: p.vendorName,
     priceLabel: formatMoney(p.minPriceCents, settings.currency),
   }));
+  const bestShelf = { ads: [] as CatalogCard[], grid: reserve(data.bestsellers.items) };
+  const newestShelf = splitShelf(data.newest.items);
+  const fitnessShelf = splitShelf(data.fitness.items);
+  const wellnessShelf = splitShelf(data.wellness.items);
+  const nutritionShelf = splitShelf(data.nutrition.items);
+  const recoveryShelf = splitShelf(data.recovery.items);
+  const ad = (p: CatalogCard | undefined, kicker: string) =>
+    p?.imageUrl
+      ? { href: `/products/${p.slug}`, image: p.imageUrl, kicker, title: p.title }
+      : undefined;
   const heroSlide = data.slides[0];
   const heroHeadline = heroSlide?.headline || settings.heroHeadline;
   const heroSubheadline = heroSlide?.subheadline || settings.heroSubheadline;
   const heroPrimaryHref = heroSlide?.ctaUrl || "/products";
   const heroPrimaryLabel = heroSlide?.ctaLabel || "Shop bestsellers";
-  const heroCategories = data.categories.map((c) => ({ name: c.name, slug: c.slug }));
   const spotlight = data.vendors.map((v) => ({
     id: v.id,
     slug: v.slug,
@@ -54,13 +79,10 @@ export default async function HomePage() {
     hero: data.showHero ? (
       <>
         <HomeHero
-          brand={settings.marketplaceName}
-          tagline={settings.tagline}
           headline={heroHeadline}
           subheadline={heroSubheadline}
-          backgroundImage={heroImage}
+          sceneImage="/brand/hero-host.jpg"
           products={heroProducts}
-          categories={heroCategories}
           primaryHref={heroPrimaryHref}
           primaryLabel={heroPrimaryLabel}
         />
@@ -98,71 +120,100 @@ export default async function HomePage() {
       ) : null,
 
     bestsellers:
-      data.bestsellers.items.length > 0 ? (
-        <MarketSection
-          {...sectionCopy(data.byKey.get("bestsellers"), "Best sellers", "Top picks shoppers keep coming back for.")}
-          href={sectionCopy(data.byKey.get("bestsellers"), "").href || "/products"}
-          linkLabel={sectionCopy(data.byKey.get("bestsellers"), "").linkLabel || "Browse all"}
-          tone="band"
-        >
-          <ProductGrid items={data.bestsellers.items} />
-        </MarketSection>
+      bestShelf.grid.length > 0 ? (
+        <>
+          <MarketSection
+            {...sectionCopy(data.byKey.get("bestsellers"), "Best sellers", "Top picks shoppers keep coming back for.")}
+            href={sectionCopy(data.byKey.get("bestsellers"), "").href || "/products"}
+            linkLabel={sectionCopy(data.byKey.get("bestsellers"), "").linkLabel || "Browse all"}
+            tone="band"
+          >
+            <ShelfFrame
+              left={{ href: "/products?category=fitness-equipment", image: "/brand/ad-fitness.jpg", kicker: "Ad", title: "Train at home" }}
+              right={{ href: "/products?category=recovery-self-care", image: "/brand/ad-recovery.jpg", kicker: "Ad", title: "Recover after" }}
+            >
+              <ProductGrid items={bestShelf.grid} layout="shelf" />
+            </ShelfFrame>
+          </MarketSection>
+          <section className="container-page py-6">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Link href="/products?category=fitness-equipment" className="rounded-2xl bg-brand-900 px-6 py-6 text-white">
+                <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-300">Shop the floor</div>
+                <div className="mt-1 font-display text-xl font-semibold">Gym gear, ready to ship</div>
+              </Link>
+              <Link href="/products?category=recovery-self-care" className="rounded-2xl bg-sky-100 px-6 py-6 text-brand-950 ring-1 ring-sky-200">
+                <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-brand-600">After the session</div>
+                <div className="mt-1 font-display text-xl font-semibold">Recovery tools on white</div>
+              </Link>
+            </div>
+          </section>
+        </>
       ) : null,
 
     newest:
-      data.newest.items.length > 0 ? (
+      newestShelf.grid.length > 0 ? (
         <MarketSection
           {...sectionCopy(data.byKey.get("newest"), "New arrivals", "Just listed by independent shops.")}
           href={sectionCopy(data.byKey.get("newest"), "").href || "/products?sort=newest"}
           linkLabel={sectionCopy(data.byKey.get("newest"), "").linkLabel || "See newest"}
         >
-          <ProductGrid items={data.newest.items} />
+          <ShelfFrame left={ad(newestShelf.ads[0], "Ad")} right={ad(newestShelf.ads[1], "Ad")}>
+            <ProductGrid items={newestShelf.grid} layout="shelf" />
+          </ShelfFrame>
         </MarketSection>
       ) : null,
 
     fitness:
-      data.fitness.items.length > 0 ? (
+      fitnessShelf.grid.length > 0 ? (
         <MarketSection
           {...sectionCopy(data.byKey.get("fitness"), "Home fitness", "Bands, ropes and compact trainers.")}
           href={sectionCopy(data.byKey.get("fitness"), "").href || "/products?category=fitness-equipment"}
           linkLabel={sectionCopy(data.byKey.get("fitness"), "").linkLabel || "Shop fitness"}
         >
-          <ProductGrid items={data.fitness.items} />
+          <ShelfFrame left={ad(fitnessShelf.ads[0], "Ad")} right={ad(fitnessShelf.ads[1], "Ad")}>
+            <ProductGrid items={fitnessShelf.grid} layout="shelf" />
+          </ShelfFrame>
         </MarketSection>
       ) : null,
 
     wellness:
-      data.wellness.items.length > 0 ? (
+      wellnessShelf.grid.length > 0 ? (
         <MarketSection
           {...sectionCopy(data.byKey.get("wellness"), "Daily wellness", "Sleep, posture and yoga essentials.")}
           href={sectionCopy(data.byKey.get("wellness"), "").href || "/products?q=wellness"}
           linkLabel={sectionCopy(data.byKey.get("wellness"), "").linkLabel || "Shop wellness"}
           tone="band"
         >
-          <ProductGrid items={data.wellness.items} />
+          <ShelfFrame left={ad(wellnessShelf.ads[0], "Ad")} right={ad(wellnessShelf.ads[1], "Ad")}>
+            <ProductGrid items={wellnessShelf.grid} layout="shelf" />
+          </ShelfFrame>
         </MarketSection>
       ) : null,
 
     nutrition:
-      data.nutrition.items.length > 0 ? (
+      nutritionShelf.grid.length > 0 ? (
         <MarketSection
           {...sectionCopy(data.byKey.get("nutrition"), "Fuel & hydration", "Protein and electrolytes for training days.")}
           href={sectionCopy(data.byKey.get("nutrition"), "").href || "/products?category=supplements-nutrition"}
           linkLabel={sectionCopy(data.byKey.get("nutrition"), "").linkLabel || "Shop nutrition"}
         >
-          <ProductGrid items={data.nutrition.items} />
+          <ShelfFrame left={ad(nutritionShelf.ads[0], "Ad")} right={ad(nutritionShelf.ads[1], "Ad")}>
+            <ProductGrid items={nutritionShelf.grid} layout="shelf" />
+          </ShelfFrame>
         </MarketSection>
       ) : null,
 
     recovery:
-      data.recovery.items.length > 0 ? (
+      recoveryShelf.grid.length > 0 ? (
         <MarketSection
           {...sectionCopy(data.byKey.get("recovery"), "Recover better", "Foam rollers, massage guns and more.")}
           href={sectionCopy(data.byKey.get("recovery"), "").href || "/products?category=recovery-self-care"}
           linkLabel={sectionCopy(data.byKey.get("recovery"), "").linkLabel || "Shop recovery"}
           tone="band"
         >
-          <ProductGrid items={data.recovery.items} />
+          <ShelfFrame left={ad(recoveryShelf.ads[0], "Ad")} right={ad(recoveryShelf.ads[1], "Ad")}>
+            <ProductGrid items={recoveryShelf.grid} layout="shelf" />
+          </ShelfFrame>
         </MarketSection>
       ) : null,
 

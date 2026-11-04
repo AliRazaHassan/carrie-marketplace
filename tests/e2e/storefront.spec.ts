@@ -28,35 +28,35 @@ test.describe("UC-05 browse, search and filter the catalog", () => {
     await search.fill("yoga");
     await search.press("Enter");
     await page.waitForURL(/\/products\?q=yoga/);
-    await expect(page.getByRole("link", { name: "Cork Yoga Mat" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Extra-Thick Yoga Mat" }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Plant Protein Powder" })).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
 
     await page.goto("/products?category=supplements-nutrition&sort=price_asc");
-    await expect(page.getByRole("link", { name: "Daily Multivitamin" }).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "Cork Yoga Mat" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Plant Protein Powder" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Extra-Thick Yoga Mat" })).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await snap(page, testInfo, "catalog-filtered");
 
     // Draft and pending-review products are never public
-    await page.goto("/products?q=journal");
-    await expect(page.getByRole("link", { name: "Gratitude Habit Journal" })).toHaveCount(0);
+    await page.goto("/products?q=yoga+socks");
+    await expect(page.getByRole("link", { name: "Non-Slip Yoga Socks" })).toHaveCount(0);
     expect((await page.goto("/products/insulated-training-bottle"))?.status()).toBe(404);
   });
 });
 
 test.describe("UC-06 product detail and vendor storefront", () => {
   test("variant selection updates price, sale price, stock and SKU", async ({ page }, testInfo) => {
-    await page.goto("/products/adjustable-dumbbell-pair");
-    await expect(page.getByRole("heading", { level: 1, name: "Adjustable Dumbbell Pair" })).toBeVisible();
+    await page.goto("/products/foldable-push-up-board");
+    await expect(page.getByRole("heading", { level: 1, name: "Foldable Push-Up Board" })).toBeVisible();
     const price = page.getByTestId("price");
     const stock = page.getByTestId("stock");
-    await expect(price).toContainText("$149.00");
-    await page.getByRole("button", { name: "5–50 lb" }).click();
-    await expect(price).toContainText("$219.00");
-    await expect(price).toContainText("$249.00");
+    await expect(price).toContainText("$24.99");
+    await page.getByRole("button", { name: "Pro", exact: true }).click();
+    await expect(price).toContainText("$34.99");
+    await expect(price).toContainText("$41.99");
     await expect(stock).toContainText("PFC-DB-50");
-    await page.getByRole("button", { name: "5–25 lb" }).click();
+    await page.getByRole("button", { name: "Standard", exact: true }).click();
     await expect(stock).toContainText("PFC-DB-25");
     await expectNoHorizontalOverflow(page);
     await snap(page, testInfo, "product-detail");
