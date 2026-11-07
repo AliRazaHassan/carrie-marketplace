@@ -22,7 +22,7 @@ export default async function AdminVendors({ searchParams }: { searchParams: Pro
   const q = first(sp.q)?.trim();
   const where: Prisma.VendorWhereInput = {
     ...(tab.statuses ? { status: { in: tab.statuses } } : {}),
-    ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { owner: { email: { contains: q, mode: "insensitive" } } }] } : {}),
+    ...(q ? { OR: [{ name: { contains: q } }, { owner: { email: { contains: q } } }] } : {}),
   };
   const vendors = await db.vendor.findMany({ where, orderBy: { createdAt: "desc" }, take: 200, include: { owner: { select: { email: true, name: true } }, _count: { select: { products: { where: { status: "PUBLISHED" } } } } } });
   return (

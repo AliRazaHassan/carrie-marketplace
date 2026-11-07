@@ -1,17 +1,33 @@
-# Render Blueprint — staging DEMO only (free plans, sandbox payments, demo seed).
-# Not production: no real payments/email/AI; uploads live on ephemeral disk.
-# Startup seed uses --if-empty and will NOT truncate existing user data; use SEED_FORCE=1 for an intentional wipe.
-databases:
-  - name: carrie-marketplace-db
-    plan: free
-    databaseName: marketplace
-    user: marketplace
-
+# Render Blueprint — staging DEMO with private MySQL 8 on Render (Docker + disk).
+# Not production: sandbox payments; uploads live on ephemeral disk unless a disk is attached.
+# Managed Postgres is not used. MySQL runs as an internal private service.
 services:
+  - type: pserv
+    name: carrie-marketplace-mysql
+    runtime: image
+    plan: starter
+    region: oregon
+    image:
+      url: docker.io/library/mysql:8.0.40
+    disk:
+      name: carrie-marketplace-mysql-data
+      mountPath: /var/lib/mysql
+      sizeGB: 10
+    envVars:
+      - key: MYSQL_DATABASE
+        value: marketplace
+      - key: MYSQL_USER
+        value: marketplace
+      - key: MYSQL_PASSWORD
+        sync: false
+      - key: MYSQL_ROOT_PASSWORD
+        sync: false
+
   - type: web
     name: carrie-marketplace
     runtime: node
     plan: free
+    region: oregon
     buildCommand: npm ci --include=dev && npx prisma generate && npm run build
     # Migrations are idempotent; the seed only populates an empty database and otherwise just restores
     # the demo placeholder images that the free plan's ephemeral disk loses on each deploy.
@@ -21,9 +37,7 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: DATABASE_URL
-        fromDatabase:
-          name: carrie-marketplace-db
-          property: connectionString
+        sync: false
       - key: SESSION_SECRET
         generateValue: true
       - key: CRON_SECRET
@@ -44,6 +58,5 @@ services:
         value: .data/uploads
       - key: SEED_ALLOW_PRODUCTION
         value: "1"
-      # Prompted when the Blueprint is created; choose a strong password for the demo admin account.
       - key: SEED_ADMIN_PASSWORD
         sync: false

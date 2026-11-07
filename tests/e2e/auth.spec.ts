@@ -38,7 +38,8 @@ test.describe("UC-01 customer registration and authentication", () => {
     await page.goto("/forgot-password");
     await page.getByLabel(/email/i).fill("nobody-known@example.com");
     await page.getByRole("button", { name: /send|reset|email/i }).click();
-    await expect(page.getByText(/if an account exists|check your email|sent|instructions/i).first()).toBeVisible();
+    // Scope to the form notice — bare /sent/ matches hidden "Wellness Essentials" chips.
+    await expect(page.getByRole("note").filter({ hasText: /if an account exists for that email/i })).toBeVisible();
     await expect(page.getByText(/not found|no account|doesn't exist/i)).toHaveCount(0);
   });
 

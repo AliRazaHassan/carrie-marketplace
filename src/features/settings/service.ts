@@ -1,9 +1,15 @@
-import type { MarketplaceSettings } from "@prisma/client";
+import type { MarketplaceSettings, Prisma } from "@prisma/client";
 import { z } from "zod";
 import type { Actor } from "@/lib/auth/actor";
 import { requireAdmin } from "@/lib/auth/actor";
 import { audit } from "@/lib/audit";
 import { db, type DbClient } from "@/lib/db";
+import { asStringArray } from "@/lib/json-array";
+
+export type SettingsView = Omit<MarketplaceSettings, "recruitmentCategories" | "recruitmentWeights"> & {
+  recruitmentCategories: string[];
+  recruitmentWeights: Record<string, number>;
+};
 
 /**
  * Development defaults. Every value here is a placeholder pending the client's
@@ -34,14 +40,25 @@ export const DEFAULT_SETTINGS = {
   aiDailyMessageLimit: 500,
   aiPerClientHourlyLimit: 30,
   aiSystemNote: null,
-  recruitmentCategories: [] as string[],
+  recruitmentCategories: [] as Prisma.InputJsonValue,
   recruitmentTargetLocation: null,
-} satisfies Omit<MarketplaceSettings, "updatedAt" | "recruitmentWeights">;
+  recruitmentWeights: {} as Prisma.InputJsonValue,
+};
 
-export async function getSettings(client: DbClient = db): Promise<MarketplaceSettings> {
+function toSettingsView(row: MarketplaceSettings): SettingsView {
+  const weights = row.recruitmentWeights;
+  return {
+    ...row,
+    recruitmentCategories: asStringArray(row.recruitmentCategories),
+    recruitmentWeights: weights && typeof weights === "object" && !Array.isArray(weights) ? (weights as Record<string, number>) : {},
+  };
+}
+
+export async function getSettings(client: DbClient = db): Promise<SettingsView> {
   const existing = await client.marketplaceSettings.findUnique({ where: { id: 1 } });
-  if (existing) return existing;
-  return client.marketplaceSettings.upsert({ where: { id: 1 }, update: {}, create: DEFAULT_SETTINGS });
+  if (existing) return toSettingsView(existing);
+  const created = await client.marketplaceSettings.upsert({ where: { id: 1 }, update: {}, create: DEFAULT_SETTINGS });
+  return toSettingsView(created);
 }
 
 export const settingsUpdateSchema = z

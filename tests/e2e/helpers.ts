@@ -1,4 +1,6 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+import { E2E_DATABASE_URL } from "../../playwright.config";
 
 export const PASSWORD = "DemoPass-2026!";
 export const ADMIN = { email: "admin@example.com", password: process.env.SEED_ADMIN_PASSWORD || "AdminPass-2026!" };
@@ -49,3 +51,36 @@ export async function confirmAction(page: Page, buttonName: string | RegExp, con
 }
 
 export const isMobile = (testInfo: TestInfo) => testInfo.project.name === "mobile";
+
+/** Ensures a vendor has enough cleared balance for a payout (desktop+mobile share one E2E DB). */
+export async function ensureVendorPayoutBalance(vendorEmail: string, needCents: number) {
+  const db = new PrismaClient({ datasources: { db: { url: E2E_DATABASE_URL } } });
+  try {
+    const vendor = await db.vendor.findFirst({ where: { owner: { email: vendorEmail } }, select: { id: true } });
+    if (!vendor) throw new Error(`Vendor not found for ${vendorEmail}`);
+    const rows = await db.$queryRaw<{ cleared: bigint | null }[]>`
+      SELECT SUM(CASE WHEN availableAt <= NOW(3) THEN netCents ELSE 0 END) AS cleared
+      FROM VendorLedgerEntry WHERE vendorId = ${vendor.id}`;
+    const reserved = await db.payout.aggregate({
+      where: { vendorId: vendor.id, status: { in: ["PENDING", "APPROVED"] } },
+      _sum: { amountCents: true },
+    });
+    const available = Number(rows[0]?.cleared ?? 0) - (reserved._sum.amountCents ?? 0);
+    if (available >= needCents) return;
+    const credit = needCents - available + 100;
+    await db.vendorLedgerEntry.create({
+      data: {
+        vendorId: vendor.id,
+        type: "ADJUSTMENT",
+        grossCents: credit,
+        commissionCents: 0,
+        netCents: credit,
+        memo: "E2E payout balance top-up",
+        availableAt: new Date(0),
+        dedupeKey: `e2e-payout-topup-${uid()}`,
+      },
+    });
+  } finally {
+    await db.$disconnect();
+  }
+}

@@ -28,7 +28,7 @@ be treated as fully shipped until that PR is merged and verified.
 - Data isolation between vendors and between customers, ignored client prices, CSRF and forged-webhook rejection (UC-15)
 - Admin command center with live metrics and queues, CSV reports, audit log (UC-16)
 - No horizontal overflow at 320, 375, 390, 768, 1024 and 1440px on list and detail pages for every role
-- PostgreSQL schema with 4 migrations; `/api/health`; structured logging; labeled demo seed
+- MySQL 8 schema (Prisma `provider = "mysql"`) with baseline migration; `/api/health`; structured logging; labeled demo seed
 
 ### IMPLEMENTED BUT NOT VERIFIED
 
@@ -43,7 +43,7 @@ be treated as fully shipped until that PR is merged and verified.
 
 | Item | Needed | Current behaviour |
 | --- | --- | --- |
-| Deployment | Hosting account + managed PostgreSQL with a persistent disk, and permission to create them | Runs locally only. Runbook: [`deployment.md`](deployment.md) |
+| Deployment | Carrie-owned Node host + her MySQL 8 (`DATABASE_URL`), persistent disk for uploads | Local MySQL works; prod waits on Carrie credentials. Runbook: [`deployment.md`](deployment.md), [`mysql-handoff.md`](mysql-handoff.md) |
 | Real payments | Stripe **test** keys and webhook secret (live keys only with written authorization) | Stripe adapter is implemented; sandbox gateway in use, labeled in the admin banner and `/api/health` |
 | Email delivery | Resend API key and a verified sender domain | Notifications are queued and logged, not sent; the admin System page says so |
 | LLM answers and drafts | OpenAI-compatible API key | Assistant runs in deterministic catalog-search mode; outreach drafts use templates |

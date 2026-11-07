@@ -44,14 +44,22 @@ test.describe("UC-13 AI shopping assistant (catalog-grounded)", () => {
     const panel = page.getByTestId("ai-panel");
     await panel.getByLabel("Message").fill("hi");
     await panel.getByRole("button", { name: "Send" }).click();
-    await expect(panel.getByText(/Looking through|Here |couldn't|support|catalog|Ask/i).first()).toBeVisible({ timeout: 15_000 });
+    // Wait for the greeting reply (not the header "Catalog search" label — that races the upload).
+    await expect(panel.getByText(/Tell me what you're shopping for/i)).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByRole("button", { name: "Attach file" })).toBeEnabled();
 
+    const responsePromise = page.waitForResponse(
+      (r) => r.url().includes("/api/chat/attachments") && r.request().method() === "POST",
+      { timeout: 15_000 },
+    );
     await panel.locator('input[type="file"]').setInputFiles({
       name: "payload.exe",
       mimeType: "application/octet-stream",
       buffer: Buffer.from([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00]),
     });
-    await expect(panel.getByText(/Allowed types|Executable|not allowed|Attach a file|10 MB|JPG|Upload/i).first()).toBeVisible({ timeout: 10_000 });
+    const res = await responsePromise;
+    expect(res.ok()).toBeFalsy();
+    await expect(panel.getByText(/Executable files are not allowed|Allowed types/i)).toBeVisible({ timeout: 10_000 });
   });
 });
 

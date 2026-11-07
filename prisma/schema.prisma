@@ -1,4 +1,4 @@
-// Carrie Miller Multivendor Marketplace — PostgreSQL schema
+// Carrie Miller Multivendor Marketplace — MySQL 8 schema (GreenGeeks-compatible)
 // All money is stored as integer minor units (cents). Rates are basis points (1 bp = 0.01%).
 
 generator client {
@@ -6,7 +6,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -125,7 +125,7 @@ model Vendor {
   name              String
   status            VendorStatus @default(APPLIED)
   tagline           String?
-  description       String?
+  description       String?      @db.Text
   logoUrl           String?
   bannerUrl         String?
   supportEmail      String?
@@ -158,8 +158,8 @@ model VendorApplication {
   id                String    @id @default(cuid())
   vendorId          String    @unique
   vendor            Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
-  productCategories String[]
-  productSummary    String
+  productCategories Json      @default("[]")
+  productSummary    String    @db.Text
   estimatedSkuCount Int?
   fulfillmentMethod String?
   websiteUrl        String?
@@ -219,13 +219,13 @@ model Product {
   category       Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   slug           String        @unique
   title          String
-  description    String
-  tags           String[]
+  description    String        @db.Text
+  tags           Json          @default("[]")
   status         ProductStatus @default(DRAFT)
-  moderationNote String?
+  moderationNote String?       @db.Text
   isFeatured     Boolean       @default(false)
-  shippingInfo   String?
-  returnInfo     String?
+  shippingInfo   String?       @db.Text
+  returnInfo     String?       @db.Text
   publishedAt    DateTime?
   archivedAt     DateTime?
   createdAt      DateTime      @default(now())
@@ -663,7 +663,7 @@ model Review {
   orderItem   OrderItem    @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
   rating      Int
   title       String
-  body        String
+  body        String       @db.Text
   status      ReviewStatus @default(PUBLISHED)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
@@ -685,7 +685,7 @@ model Notification {
   toEmail   String
   template  String
   subject   String
-  body      String
+  body      String             @db.Text
   payload   Json               @default("{}")
   status    NotificationStatus @default(PENDING)
   attempts  Int                @default(0)
@@ -735,7 +735,7 @@ model SupportMessage {
   authorId  String?
   author    User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
   authorRole String
-  body      String
+  body      String        @db.Text
   createdAt DateTime      @default(now())
 
   @@index([ticketId])
@@ -770,7 +770,7 @@ model AiConversation {
   supportTicketId  String?
   supportTicket    SupportTicket?             @relation(fields: [supportTicketId], references: [id], onDelete: SetNull)
   subject          String                     @default("Shopping chat")
-  lastMessageText  String                     @default("")
+  lastMessageText  String                     @default("") @db.VarChar(500)
   adminUnreadCount Int                        @default(0)
   customerUnreadCount Int                     @default(0)
   internalNotes    String?
@@ -791,8 +791,8 @@ model AiMessage {
   conversationId String
   conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   role           String
-  content        String
-  productIds     String[]
+  content        String         @db.Text
+  productIds     Json           @default("[]")
   toolCalls      Json?
   provider       String?
   tokensIn       Int            @default(0)
@@ -846,12 +846,12 @@ model VendorLead {
   contactEmail   String?
   contactPageUrl String?
   phone          String?
-  description    String?
+  description    String?    @db.Text
   evidence       Json       @default("[]")
   score          Int        @default(0)
   scoreBreakdown Json       @default("[]")
   status         LeadStatus @default(NEW)
-  notes          String?
+  notes          String?    @db.Text
   followUpAt     DateTime?
   convertedVendorId String?
   convertedVendor Vendor?   @relation(fields: [convertedVendorId], references: [id], onDelete: SetNull)
@@ -878,7 +878,7 @@ model OutreachDraft {
   leadId       String
   lead         VendorLead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
   subject      String
-  body         String
+  body         String      @db.Text
   status       DraftStatus @default(DRAFT)
   generatedBy  String
   approvedById String?
@@ -895,7 +895,7 @@ model OutreachActivity {
   leadId      String
   lead        VendorLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
   type        String
-  body        String
+  body        String     @db.Text
   createdById String?
   createdAt   DateTime   @default(now())
 
@@ -936,15 +936,15 @@ model MarketplaceSettings {
   lowStockThreshold          Int      @default(5)
   reservationMinutes         Int      @default(30)
   returnWindowDays           Int      @default(30)
-  shippingPolicy             String
-  returnPolicy               String
-  heroHeadline               String
-  heroSubheadline            String
+  shippingPolicy             String   @db.Text
+  returnPolicy               String   @db.Text
+  heroHeadline               String   @db.Text
+  heroSubheadline            String   @db.Text
   aiAssistantEnabled         Boolean  @default(true)
   aiDailyMessageLimit        Int      @default(500)
   aiPerClientHourlyLimit     Int      @default(30)
-  aiSystemNote               String?
-  recruitmentCategories      String[]
+  aiSystemNote               String?  @db.Text
+  recruitmentCategories      Json     @default("[]")
   recruitmentTargetLocation  String?
   recruitmentWeights         Json     @default("{}")
   updatedAt                  DateTime @updatedAt
@@ -953,7 +953,7 @@ model MarketplaceSettings {
 model PromoBlock {
   id        String   @id @default(cuid())
   title     String
-  body      String
+  body      String   @db.Text
   ctaLabel  String?
   ctaUrl    String?
   imageUrl  String?
@@ -965,7 +965,7 @@ model PromoBlock {
 
 model Testimonial {
   id        String   @id @default(cuid())
-  quote     String
+  quote     String   @db.Text
   authorName String
   authorRole String?
   rating    Int      @default(5)
@@ -980,8 +980,8 @@ model BlogPost {
   id          String    @id @default(cuid())
   slug        String    @unique
   title       String
-  excerpt     String
-  body        String
+  excerpt     String    @db.Text
+  body        String    @db.Text
   coverUrl    String?
   authorName  String    @default("Abundance Exchange")
   published   Boolean   @default(false)
@@ -1098,7 +1098,7 @@ model ShopConversation {
   product          Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
   subject          String   @default("Shop inquiry")
   lastMessageAt    DateTime @default(now())
-  lastMessageText  String   @default("")
+  lastMessageText  String   @default("") @db.VarChar(500)
   buyerUnreadCount Int      @default(0)
   vendorUnreadCount Int     @default(0)
   createdAt        DateTime @default(now())
@@ -1119,7 +1119,7 @@ model ShopMessage {
   author         User             @relation("ShopMessageAuthor", fields: [authorId], references: [id], onDelete: Cascade)
   /** BUYER | VENDOR */
   authorSide     String
-  body           String
+  body           String           @db.Text
   createdAt      DateTime         @default(now())
 
   @@index([conversationId, createdAt])

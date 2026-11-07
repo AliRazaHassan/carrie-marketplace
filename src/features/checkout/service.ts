@@ -11,6 +11,7 @@ import { resolveCommissionRate } from "@/features/commissions/engine";
 import { appUrl } from "@/features/notifications/service";
 import { getSettings } from "@/features/settings/service";
 import { cancelPendingOrder } from "@/features/orders/service";
+import { adjustVariantStock } from "@/lib/mysql-sql";
 import { effectivePrice, priceOrder } from "./pricing";
 
 export const addressSchema = z.object({
@@ -122,14 +123,14 @@ export async function createCheckout(actor: Actor | null, input: z.infer<typeof 
         const shortages: { variantId: string; title: string; available: number }[] = [];
         const stockAfter = new Map<string, number>();
         for (const l of sorted) {
-          const rows = await tx.$queryRaw<{ stock: number }[]>`
-            UPDATE "ProductVariant" SET "stock" = "stock" - ${l.pricing.quantity}, "updatedAt" = now()
-            WHERE "id" = ${l.pricing.variantId} AND "stock" >= ${l.pricing.quantity} RETURNING "stock"`;
-          if (rows.length === 0) {
+          const next = await adjustVariantStock(tx, l.pricing.variantId, -l.pricing.quantity, {
+            requireStockAtLeast: l.pricing.quantity,
+          });
+          if (next == null) {
             const cur = await tx.productVariant.findUnique({ where: { id: l.pricing.variantId }, select: { stock: true } });
             shortages.push({ variantId: l.pricing.variantId, title: `${l.snapshot.title} (${l.snapshot.variant})`, available: cur?.stock ?? 0 });
           } else {
-            stockAfter.set(l.pricing.variantId, rows[0].stock);
+            stockAfter.set(l.pricing.variantId, next);
           }
         }
         if (shortages.length) {

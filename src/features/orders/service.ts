@@ -7,6 +7,7 @@ import { AppError, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { getPaymentProvider } from "@/lib/payments";
 import { appUrl, enqueue } from "@/features/notifications/service";
+import { adjustVariantStock } from "@/lib/mysql-sql";
 import { canTransitionVendorOrder, deriveFulfillment, deriveOrderStatus, VENDOR_ORDER_STATUS_LABEL } from "./states";
 
 /** Recomputes headline order status/fulfillment from vendor sub-orders. */
@@ -23,10 +24,9 @@ export async function recomputeOrder(tx: Tx, orderId: string) {
 async function releaseOrderStock(tx: Tx, orderId: string, actorId: string | null) {
   const items = await tx.orderItem.findMany({ where: { orderId } });
   for (const it of items) {
-    const rows = await tx.$queryRaw<{ stock: number }[]>`
-      UPDATE "ProductVariant" SET "stock" = "stock" + ${it.quantity}, "updatedAt" = now() WHERE "id" = ${it.variantId} RETURNING "stock"`;
+    const stockAfter = (await adjustVariantStock(tx, it.variantId, it.quantity)) ?? 0;
     await tx.inventoryMovement.create({
-      data: { variantId: it.variantId, delta: it.quantity, stockAfter: rows[0]?.stock ?? 0, reason: "ORDER_RELEASED", referenceType: "Order", referenceId: orderId, actorId },
+      data: { variantId: it.variantId, delta: it.quantity, stockAfter, reason: "ORDER_RELEASED", referenceType: "Order", referenceId: orderId, actorId },
     });
   }
 }

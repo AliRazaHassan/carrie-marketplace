@@ -51,7 +51,7 @@ async function apply(tx: Tx, provider: string, e: NormalizedPaymentEvent): Promi
     return "unknown_payment";
   }
   // Row lock serializes concurrent events for the same order.
-  await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM \`Order\` WHERE id = ${payment.orderId} FOR UPDATE`;
   const order = await tx.order.findUniqueOrThrow({ where: { id: payment.orderId }, include: { vendorOrders: { include: { vendor: { include: { owner: true } }, items: true } } } });
 
   if (e.type === "checkout.expired") {

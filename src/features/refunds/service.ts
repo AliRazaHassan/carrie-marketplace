@@ -11,6 +11,7 @@ import { appUrl, enqueue, notifyAdmins } from "@/features/notifications/service"
 import { getSettings } from "@/features/settings/service";
 import { recomputeOrder } from "@/features/orders/service";
 import { derivePaymentStatusAfterRefund } from "@/features/orders/states";
+import { adjustVariantStock } from "@/lib/mysql-sql";
 import { computeRefund } from "./calc";
 
 export const refundRequestSchema = z.object({
@@ -241,7 +242,7 @@ export async function applyRefundSettlement(refundId: string, actor: Actor | nul
   const q = quote(vo, refund.items as RefundItems);
 
   return db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${refund.orderId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM \`Order\` WHERE id = ${refund.orderId} FOR UPDATE`;
     const still = await tx.refund.findUniqueOrThrow({ where: { id: refundId } });
     if (still.status === "PROCESSED") return still;
     if (still.status !== "APPROVED") throw new AppError("CONFLICT", "Refund is not awaiting settlement");
@@ -268,8 +269,8 @@ export async function applyRefundSettlement(refundId: string, actor: Actor | nul
         },
       });
       if (refund.restock) {
-        const rows = await tx.$queryRaw<{ stock: number }[]>`UPDATE "ProductVariant" SET "stock" = "stock" + ${line.quantity}, "updatedAt" = now() WHERE "id" = ${item.variantId} RETURNING "stock"`;
-        await tx.inventoryMovement.create({ data: { variantId: item.variantId, delta: line.quantity, stockAfter: rows[0]?.stock ?? 0, reason: "REFUND_RESTOCK", referenceType: "Refund", referenceId: refundId, actorId: admin?.userId ?? refund.decidedById } });
+        const stockAfter = (await adjustVariantStock(tx, item.variantId, line.quantity)) ?? 0;
+        await tx.inventoryMovement.create({ data: { variantId: item.variantId, delta: line.quantity, stockAfter, reason: "REFUND_RESTOCK", referenceType: "Refund", referenceId: refundId, actorId: admin?.userId ?? refund.decidedById } });
       }
     }
     if (q.shippingCents > 0) {
