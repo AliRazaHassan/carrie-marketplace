@@ -1,13 +1,8 @@
 # Render Blueprint — Carrie Vendor Acquisition (standalone)
 # Bind: npm start uses 0.0.0.0:$PORT (Render injects PORT).
-# Ephemeral disk: do not rely on local file storage; Postgres holds all state.
-# Postgres resource name must match the existing free DB so Blueprint adopt can link it.
-databases:
-  - name: carrie-vendor-acquisition-db
-    plan: free
-    databaseName: carrie_vendor_acquisition_db
-    user: carrie_vendor_acquisition_db_user
-
+# Free Postgres already exists (carrie-vendor-acquisition-db); do not declare
+# databases here — workspace is at the 25-resource cap and fromDatabase links
+# the existing instance by name.
 services:
   - type: web
     name: carrie-vendor-acquisition
