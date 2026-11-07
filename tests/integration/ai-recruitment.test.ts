@@ -6,6 +6,7 @@ import { askAssistant } from "@/features/ai-concierge/service";
 import { addToCart } from "@/features/cart/service";
 import { createCheckout } from "@/features/checkout/service";
 import { actOnDraft, addManualLead, createInviteLink, generateDraft, researchWebsites, updateDraft } from "@/features/vendor-recruitment/service";
+import { setContactPermission } from "@/features/vendor-acquisition/compliance";
 import { applyAsVendor } from "@/features/vendors/service";
 import { actorOf, makeCategory, makeProduct, makeUser, makeVendor, resetDb } from "../fixtures/factory";
 
@@ -82,7 +83,7 @@ describe("UC-14 AI vendor recruitment with human approval", () => {
 
     const lead = await addManualLead(admin, { businessName: "Willow Clay Studio", websiteUrl: "https://willowclay.test", sourceUrl: "https://directory.test/ceramics", category: "Ceramics", contactEmail: "hello@willowclay.test" });
     expect(lead.score).toBeGreaterThan(0);
-    expect((lead.scoreBreakdown as unknown[]).length).toBe(7);
+    expect((lead.scoreBreakdown as unknown[]).length).toBe(6);
     await expect(addManualLead(admin, { businessName: "Dup", websiteUrl: "https://www.willowclay.test/shop", sourceUrl: "https://directory.test" })).rejects.toMatchObject({ code: "CONFLICT" });
 
     // Research refuses private network targets (SSRF protection)
@@ -96,6 +97,9 @@ describe("UC-14 AI vendor recruitment with human approval", () => {
     await updateDraft(admin, draft.id, { subject: "Join our marketplace", body: draft.body + "\nPS edited by a human." });
     await actOnDraft(admin, draft.id, { action: "approve" });
     await expect(updateDraft(admin, draft.id, { subject: "changed", body: "x".repeat(30) })).rejects.toMatchObject({ code: "CONFLICT" });
+    // Automated send requires recorded consent before the email provider check.
+    await expect(actOnDraft(admin, draft.id, { action: "send" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await setContactPermission(admin, lead.id, { channel: "EMAIL", granted: true, source: "test_consent" });
     await expect(actOnDraft(admin, draft.id, { action: "send" })).rejects.toMatchObject({ code: "INTEGRATION_UNAVAILABLE" });
     expect((await db.outreachDraft.findUniqueOrThrow({ where: { id: draft.id } })).status).toBe("APPROVED");
     await actOnDraft(admin, draft.id, { action: "mark_sent_manually" });

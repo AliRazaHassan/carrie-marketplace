@@ -43,6 +43,7 @@ export const DEFAULT_SETTINGS = {
   recruitmentCategories: [] as Prisma.InputJsonValue,
   recruitmentTargetLocation: null,
   recruitmentWeights: {} as Prisma.InputJsonValue,
+  acquisitionConfig: {} as Prisma.InputJsonValue,
 };
 
 function toSettingsView(row: MarketplaceSettings): SettingsView {
@@ -85,7 +86,24 @@ export const settingsUpdateSchema = z
     aiSystemNote: z.string().trim().max(1000).nullable(),
     recruitmentCategories: z.array(z.string().trim().min(2).max(60)).max(30),
     recruitmentTargetLocation: z.string().trim().max(120).nullable(),
-    recruitmentWeights: z.record(z.enum(["category", "productFit", "websiteQuality", "catalog", "location", "contact", "differentiation"]), z.number().int().min(0).max(100)),
+    recruitmentWeights: z.record(
+      z.enum([
+        "category",
+        "productFit",
+        "websiteQuality",
+        "catalog",
+        "location",
+        "contact",
+        "differentiation",
+        "productDemand",
+        "marginPotential",
+        "inventoryFulfillment",
+        "partnershipReadiness",
+        "catalogQuality",
+        "digitalDistribution",
+      ]),
+      z.number().int().min(0).max(100),
+    ),
   })
   .partial();
 

@@ -75,9 +75,9 @@ describe("vendor research extraction & scoring", () => {
       hasPhone: true,
       fetched: true,
     });
-    expect(r.factors).toHaveLength(7);
+    expect(r.factors).toHaveLength(6);
     expect(r.factors.every((f) => f.score >= 0 && f.score <= 100 && f.explanation.length > 5)).toBe(true);
-    expect(r.total).toBeGreaterThan(60);
+    expect(r.total).toBeGreaterThan(40);
   });
 });
 

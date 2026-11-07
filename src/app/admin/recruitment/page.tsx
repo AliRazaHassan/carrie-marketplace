@@ -9,7 +9,7 @@ import { ResearchForm } from "@/components/client/research-form";
 import { JsonForm } from "@/components/client/json-form";
 
 export const metadata: Metadata = { title: "Vendor recruitment" };
-const STATUSES: LeadStatus[] = ["NEW", "QUALIFIED", "CONTACTED", "REPLIED", "ONBOARDING", "CONVERTED", "REJECTED"];
+const STATUSES: LeadStatus[] = ["DISCOVERED", "QUALIFIED", "OUTREACH_ELIGIBLE", "CONTACTED", "REPLIED", "INTERESTED", "ONBOARDING", "ACTIVE", "REJECTED", "DO_NOT_CONTACT"];
 
 export default async function AdminRecruitment({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;

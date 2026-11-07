@@ -64,14 +64,23 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             {lead.description && <div className="col-span-2"><dt className="text-muted">Description</dt><dd>{lead.description}</dd></div>}
           </dl>
           <JsonForm url={url} extra={{ action: "update" }} columns={2} fields={[
-            { name: "status", label: "Status", kind: "select", options: ["NEW", "QUALIFIED", "CONTACTED", "REPLIED", "ONBOARDING", "CONVERTED", "REJECTED"].map((s) => ({ value: s, label: s.toLowerCase() })) },
+            { name: "status", label: "Status", kind: "select", options: ["DISCOVERED","RESEARCHING","QUALIFIED","OUTREACH_ELIGIBLE","CONTACTED","REPLIED","INTERESTED","NEGOTIATING","CATALOG_REQUESTED","CATALOG_RECEIVED","VERIFICATION","AGREEMENT_PENDING","APPROVED","ONBOARDING","ACTIVE","REJECTED","DO_NOT_CONTACT"].map((s) => ({ value: s, label: s.toLowerCase().replace(/_/g, " ") })) },
             { name: "followUpAt", label: "Follow-up date", kind: "date", nullable: true },
             { name: "contactEmail", label: "Contact email", kind: "email", nullable: true, hint: "Only addresses the business published" },
             { name: "notes", label: "Notes", kind: "textarea", nullable: true, wide: true },
           ]} initial={{ status: lead.status, followUpAt: lead.followUpAt ? lead.followUpAt.toISOString().slice(0, 10) : "", contactEmail: lead.contactEmail ?? "", notes: lead.notes ?? "" }} submitLabel="Save lead" success="Lead updated" />
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+            <ActionButton url={`/api/admin/acquisition/leads/${lead.id}/intelligence`} success="Intelligence refreshed">Run AI intelligence</ActionButton>
+            <ActionButton url={`/api/admin/acquisition/leads/${lead.id}`} body={{ action: "start_onboarding" }} success="Onboarding started">Start onboarding</ActionButton>
+            <ActionButton url={`/api/admin/acquisition/leads/${lead.id}`} body={{ action: "permission", channel: "EMAIL", granted: true, source: "admin_documented_consent", evidenceNote: "Admin recorded email consent" }} success="Email consent recorded">Record email consent</ActionButton>
+            {lead.contactEmail && (
+              <ActionButton url={`/api/admin/acquisition/leads/${lead.id}`} body={{ action: "suppress", channel: "EMAIL", value: lead.contactEmail, reason: "admin_opt_out" }} variant="danger" success="Suppressed">Suppress email</ActionButton>
+            )}
+          </div>
         </Card>
         <Card title="Outreach">
           {!emailReady && <div className="mb-3"><Notice tone="neutral">No email provider configured: approved drafts must be sent from your own mailbox, then recorded with “Mark as sent manually”.</Notice></div>}
+          <div className="mb-3"><Notice tone="neutral">Automated email send requires recorded consent. Public contact details alone are not permission.</Notice></div>
           <div className="flex flex-wrap gap-2">
             <ActionButton url="/api/admin/ai/outreach-draft" body={{ leadId: lead.id }} variant="primary" success="Draft created — review it below">Generate draft</ActionButton>
             <InviteLinkButton leadId={lead.id} />

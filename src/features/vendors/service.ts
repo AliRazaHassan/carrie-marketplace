@@ -89,6 +89,32 @@ export async function applyAsVendor(actor: Actor | null, input: VendorApplicatio
           if (invite.leadId) {
             await tx.vendorLead.update({ where: { id: invite.leadId }, data: { status: "ONBOARDING", convertedVendorId: vendor.id } });
             await tx.outreachActivity.create({ data: { leadId: invite.leadId, type: "APPLIED", body: `Applied as vendor "${vendor.name}" via invite link` } });
+            const existingOnboarding = await tx.vendorOnboarding.findUnique({ where: { leadId: invite.leadId } });
+            if (!existingOnboarding) {
+              await tx.vendorOnboarding.create({
+                data: {
+                  leadId: invite.leadId,
+                  vendorId: vendor.id,
+                  checklistJson: [
+                    { key: "ACCOUNT_CREATED", done: true, at: new Date().toISOString() },
+                    { key: "EMAIL_VERIFIED", done: false },
+                    { key: "BUSINESS_IDENTITY_REVIEWED", done: false },
+                    { key: "BUSINESS_INFO_COMPLETED", done: false },
+                    { key: "SELLER_AGREEMENT_ACCEPTED", done: true, at: new Date().toISOString(), note: "Accepted on application form" },
+                    { key: "PAYOUT_CONFIGURED", done: false },
+                    { key: "FULFILLMENT_SETTINGS", done: false },
+                    { key: "RETURN_POLICY_ACCEPTED", done: false },
+                    { key: "CATALOG_IMPORTED", done: false },
+                    { key: "PRODUCTS_REVIEWED", done: false },
+                    { key: "TEST_ORDER", done: false },
+                    { key: "VENDOR_ACTIVATED", done: false },
+                  ],
+                  currentStep: "BUSINESS_IDENTITY_REVIEWED",
+                },
+              });
+            } else {
+              await tx.vendorOnboarding.update({ where: { leadId: invite.leadId }, data: { vendorId: vendor.id } });
+            }
           }
         }
       }

@@ -19,7 +19,10 @@ by an admin at **Admin → Settings** (stored in `MarketplaceSettings`); the res
 | Shipping / return policy text | Marked "PLACEHOLDER — pending client policy" | Admin → Settings |
 | Terms, privacy, cookies, vendor terms, vendor returns | Draft template pages under `/policies/*` (accordion UI); still need counsel-approved text | Edit `src/lib/policies.ts`; shipping/returns body also via Admin → Settings |
 | AI assistant | Enabled; 500 messages/day, 30 per client per hour; catalog-search mode until a model key is set | Admin → Settings; `AI_PROVIDER`, `OPENAI_*` |
-| Recruitment scoring weights | category, product fit, website quality, catalog, location, contact, differentiation | Admin → Settings |
+| Recruitment scoring weights | product demand, margin potential, inventory/fulfillment, partnership readiness, catalog quality, digital distribution (legacy keys still accepted) | Admin → Settings; Acquisition → Settings |
+| Google Places discovery | Off until key set | `GOOGLE_PLACES_API_KEY` |
+| WhatsApp outreach | Stub / blocked | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` + approved templates + opt-in |
+| Founding 50 campaign | Draft until commercial approval; landing at `/founding-sellers` | Admin → Acquisition → Campaigns |
 | Payment gateway | Built-in sandbox (no money moves) | `PAYMENT_PROVIDER=stripe` + keys (see deployment.md) |
 | Email delivery | `log` — notifications are queued, not delivered | `EMAIL_PROVIDER=resend` + `RESEND_API_KEY`, `EMAIL_FROM` |
 | File storage | Local disk (`UPLOAD_DIR`) | Needs a persistent disk; object storage is not implemented |
