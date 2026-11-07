@@ -14,21 +14,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     services:
-      postgres:
-        image: postgres:16
+      mysql:
+        image: mysql:8.4
         env:
-          POSTGRES_USER: marketplace
-          POSTGRES_PASSWORD: ci_only_password
-          POSTGRES_DB: marketplace_test
-        ports: ["5432:5432"]
+          MYSQL_ROOT_PASSWORD: ci_only_password
+          MYSQL_USER: marketplace
+          MYSQL_PASSWORD: ci_only_password
+          MYSQL_DATABASE: marketplace_test
+        ports: ["3306:3306"]
         options: >-
-          --health-cmd "pg_isready -U marketplace"
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pci_only_password"
           --health-interval 5s
           --health-timeout 5s
-          --health-retries 20
+          --health-retries 30
+          --character-set-server=utf8mb4
+          --collation-server=utf8mb4_unicode_ci
     env:
-      PGPASSWORD: ci_only_password
-      E2E_DATABASE_URL: postgresql://marketplace:ci_only_password@localhost:5432/marketplace_e2e
+      E2E_DATABASE_URL: mysql://marketplace:ci_only_password@127.0.0.1:3306/marketplace_e2e
     steps:
       - uses: actions/checkout@v4
 
@@ -39,10 +41,11 @@ jobs:
 
       - run: npm ci
 
-      - name: Create CI-only environment files (random secrets, sandbox payments, no external services)
+      - name: Create CI databases and environment files
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq mysql-client
           rand() { node -e "console.log(require('crypto').randomBytes(36).toString('base64url'))"; }
-          psql -h localhost -U marketplace -d marketplace_test -c "CREATE DATABASE marketplace_e2e"
+          mysql -h 127.0.0.1 -uroot -pci_only_password -e "CREATE DATABASE IF NOT EXISTS marketplace_e2e CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON marketplace_e2e.* TO 'marketplace'@'%'; FLUSH PRIVILEGES;"
           cat > .env <<EOF
           DATABASE_URL="$E2E_DATABASE_URL"
           APP_URL="http://localhost:3100"
@@ -56,7 +59,7 @@ jobs:
           UPLOAD_DIR=".data/uploads"
           CRON_SECRET="$(rand)"
           EOF
-          sed 's#^DATABASE_URL=.*#DATABASE_URL="postgresql://marketplace:ci_only_password@localhost:5432/marketplace_test"#' .env > .env.test
+          sed 's#^DATABASE_URL=.*#DATABASE_URL="mysql://marketplace:ci_only_password@127.0.0.1:3306/marketplace_test"#' .env > .env.test
 
       - run: npx prisma generate
       - run: npm run typecheck

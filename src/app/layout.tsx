@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { DM_Sans, Outfit } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/client/toast";
 import { StorefrontProvider } from "@/components/client/storefront-provider";
@@ -9,13 +9,25 @@ import { AiWidget } from "@/components/client/ai-widget";
 import { getActor } from "@/lib/auth/server";
 import { getPageCart, getPageSettings } from "@/lib/page-data";
 
-const sans = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans" });
+const sans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" });
+const display = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getPageSettings();
-  return { title: { default: s.marketplaceName, template: `%s · ${s.marketplaceName}` }, description: s.tagline };
+  return {
+    title: { default: s.marketplaceName, template: `%s · ${s.marketplaceName}` },
+    description: s.tagline,
+    metadataBase: new URL(process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:3000"),
+    openGraph: {
+      title: s.marketplaceName,
+      description: s.tagline,
+      siteName: s.marketplaceName,
+      type: "website",
+    },
+    twitter: { card: "summary_large_image", title: s.marketplaceName, description: s.tagline },
+  };
 }
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0f172a" };
@@ -23,7 +35,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [settings, cart, actor] = await Promise.all([getPageSettings(), getPageCart(), getActor()]);
   return (
-    <html lang="en" className={sans.variable}>
+    <html lang="en" className={`${sans.variable} ${display.variable}`}>
       <body className={`${sans.className} flex min-h-dvh flex-col`}>
         <ToastProvider>
           <StorefrontProvider initialCart={cart} signedIn={!!actor} baseCurrency={settings.currency} freeShippingCents={settings.freeShippingThresholdCents}>

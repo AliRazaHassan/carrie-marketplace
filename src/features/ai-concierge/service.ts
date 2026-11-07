@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/actor";
 import { aiConfigured, chatCompletion, type ChatMessage } from "@/lib/ai/openai";
-import { AppError } from "@/lib/errors";
+import { AppError, forbidden, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { formatMoney } from "@/lib/money";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -15,13 +15,22 @@ export const assistantRequestSchema = z.object({
   conversationId: z.string().max(40).optional(),
 });
 
+export const conversationPollSchema = z.object({
+  conversationId: z.string().min(1).max(40),
+  afterMessageId: z.string().max(40).optional(),
+});
+
 export type AssistantReply = {
   conversationId: string;
   reply: string;
   products: ProductRef[];
-  mode: "llm" | "catalog-search";
+  mode: "llm" | "catalog-search" | "human";
   links: { label: string; url: string }[];
+  status?: string;
 };
+
+const HUMAN_HANDOFF =
+  /\b(speak (to|with)|talk to|connect me (to|with)|need|want)\b.{0,40}\b(human|agent|person|someone|support|representative)\b|\b(human support|customer service|real person|escalate|live agent)\b/i;
 
 const SYSTEM_PROMPT = (marketplace: string, note: string | null) => `You are the shopping concierge for ${marketplace}, a multivendor marketplace.
 Rules you must follow:
@@ -46,22 +55,69 @@ export async function askAssistant(actor: Actor | null, clientKey: string, input
   const settings = await getSettings();
   await enforceBudgets(actor ? `u:${actor.userId}` : `c:${clientKey}`, settings);
 
-  let conversation = data.conversationId ? await db.aiConversation.findUnique({ where: { id: data.conversationId }, include: { messages: { orderBy: { createdAt: "asc" }, take: 30 } } }) : null;
+  let conversation = data.conversationId
+    ? await db.aiConversation.findUnique({
+        where: { id: data.conversationId },
+        include: { messages: { orderBy: { createdAt: "desc" }, take: 30 } },
+      })
+    : null;
   // Conversations are bound to their creator; foreign IDs start a fresh conversation.
   if (conversation && (conversation.clientKey !== clientKey || (conversation.userId && conversation.userId !== actor?.userId))) conversation = null;
   if (!conversation) {
-    conversation = { ...(await db.aiConversation.create({ data: { clientKey, userId: actor?.userId ?? null } })), messages: [] };
+    conversation = {
+      ...(await db.aiConversation.create({
+        data: { clientKey, userId: actor?.userId ?? null, status: "AI_HANDLING", subject: "Shopping chat" },
+      })),
+      messages: [],
+    };
   }
+  const history = [...conversation.messages].reverse();
+
   await db.aiMessage.create({ data: { conversationId: conversation.id, role: "user", content: data.message, productIds: [] } });
+  await db.aiConversation.update({
+    where: { id: conversation.id },
+    data: {
+      lastMessageText: data.message.slice(0, 280),
+      adminUnreadCount: { increment: 1 },
+      ...(actor?.userId && !conversation.userId ? { userId: actor.userId } : {}),
+    },
+  });
+
+  const humanQueue = ["WAITING_AGENT", "ASSIGNED", "WAITING_CUSTOMER"].includes(conversation.status);
+  const wantsHuman = HUMAN_HANDOFF.test(data.message);
+
+  if (humanQueue || wantsHuman) {
+    if (!humanQueue || wantsHuman) {
+      await db.aiConversation.update({
+        where: { id: conversation.id },
+        data: { status: conversation.status === "ASSIGNED" ? "ASSIGNED" : "WAITING_AGENT" },
+      });
+    }
+    const reply = humanQueue
+      ? "Thanks — your message is with our support team. An agent will reply here soon."
+      : "I've connected you with human support. An agent will pick up this conversation shortly. You can keep writing here meanwhile.";
+    await db.aiMessage.create({
+      data: { conversationId: conversation.id, role: "assistant", content: reply, productIds: [], provider: "human-handoff" },
+    });
+    await db.aiConversation.update({ where: { id: conversation.id }, data: { lastMessageText: reply.slice(0, 280) } });
+    return {
+      conversationId: conversation.id,
+      reply,
+      products: [],
+      mode: "human",
+      links: [{ label: "Contact support form", url: "/support" }],
+      status: wantsHuman && !humanQueue ? "WAITING_AGENT" : conversation.status,
+    };
+  }
 
   const ctx: ToolContext = { actor, currency: settings.currency, seen: new Map() };
   let result: { reply: string; mode: AssistantReply["mode"]; tokensIn: number; tokensOut: number; toolLog: unknown[]; links: AssistantReply["links"]; error?: string };
   try {
-    result = aiConfigured() ? await runLlm(conversation.messages, data.message, ctx, settings) : await runCatalogMode(conversation.messages, data.message, ctx);
+    result = aiConfigured() ? await runLlm(history, data.message, ctx, settings) : await runCatalogMode(history, data.message, ctx);
   } catch (err) {
     logger.error("ai_assistant_failed", { message: err instanceof Error ? err.message : String(err) });
     // Graceful fallback: deterministic catalog mode never depends on the external provider.
-    result = { ...(await runCatalogMode(conversation.messages, data.message, ctx)), error: err instanceof Error ? err.message.slice(0, 300) : "llm_failed" };
+    result = { ...(await runCatalogMode(history, data.message, ctx)), error: err instanceof Error ? err.message.slice(0, 300) : "llm_failed" };
   }
 
   const products = groundedProducts(result.reply, ctx.seen);
@@ -78,7 +134,11 @@ export async function askAssistant(actor: Actor | null, clientKey: string, input
       error: result.error ?? null,
     },
   });
-  return { conversationId: conversation.id, reply: result.reply, products, mode: result.mode, links: result.links };
+  await db.aiConversation.update({
+    where: { id: conversation.id },
+    data: { lastMessageText: result.reply.slice(0, 280), status: "AI_HANDLING" },
+  });
+  return { conversationId: conversation.id, reply: result.reply, products, mode: result.mode, links: result.links, status: "AI_HANDLING" };
 }
 
 /** Only products actually returned by tools may be shown; prefer the ones the answer mentions. */
@@ -135,11 +195,12 @@ async function runLlm(history: { role: string; content: string }[], message: str
 }
 
 /** Deterministic, catalog-grounded assistant used when no LLM is configured or it fails. */
-async function runCatalogMode(history: { role: string; content: string; productIds?: string[] }[], message: string, ctx: ToolContext) {
+async function runCatalogMode(history: { role: string; content: string; productIds?: unknown }[], message: string, ctx: ToolContext) {
   const intent = parseIntent(message);
   const toolLog: unknown[] = [{ intent }];
   const base = { mode: "catalog-search" as const, tokensIn: 0, tokensOut: 0, toolLog };
-  const lastShown = [...history].reverse().find((m) => m.role === "assistant" && m.productIds && m.productIds.length)?.productIds ?? [];
+  const lastShownRaw = [...history].reverse().find((m) => m.role === "assistant" && Array.isArray(m.productIds) && m.productIds.length)?.productIds;
+  const lastShown = Array.isArray(lastShownRaw) ? lastShownRaw.filter((id): id is string => typeof id === "string") : [];
 
   if (intent.kind === "greeting") {
     return { ...base, reply: "Hi! Tell me what you're shopping for — for example “a gift under $50” or “something for a new homeowner” — and I'll find matching products from our shops.", links: [] };
@@ -200,4 +261,126 @@ async function runCatalogMode(history: { role: string; content: string; productI
     "\n\nAsk me “which is cheaper?” or “what sizes does it come in?” to dig deeper.";
   const searchUrl = `/products?${new URLSearchParams({ ...(intent.keywords ? { q: intent.keywords } : {}), ...(intent.maxPriceCents !== undefined ? { maxPrice: String(intent.maxPriceCents) } : {}), ...(intent.minPriceCents !== undefined ? { minPrice: String(intent.minPriceCents) } : {}) }).toString()}`;
   return { ...base, reply, links: res.total > top.length ? [{ label: `See all ${res.total} results`, url: searchUrl }] : [] };
+}
+
+/** Lists recent shopping-support conversations for the signed-in user or guest cookie. */
+export async function listMyConversations(actor: Actor | null, clientKey: string) {
+  const where = actor?.userId
+    ? { OR: [{ userId: actor.userId }, { clientKey }] }
+    : { clientKey };
+  return db.aiConversation.findMany({
+    where,
+    orderBy: { updatedAt: "desc" },
+    take: 30,
+    select: {
+      id: true,
+      subject: true,
+      status: true,
+      lastMessageText: true,
+      customerUnreadCount: true,
+      updatedAt: true,
+      createdAt: true,
+    },
+  });
+}
+
+export const loadConversationSchema = z.object({
+  conversationId: z.string().min(1).max(40),
+});
+
+/** Loads a prior conversation thread for the owning customer/guest. */
+export async function loadMyConversation(actor: Actor | null, clientKey: string, input: z.infer<typeof loadConversationSchema>) {
+  const data = loadConversationSchema.parse(input);
+  const conversation = await db.aiConversation.findUnique({
+    where: { id: data.conversationId },
+    include: {
+      messages: {
+        orderBy: { createdAt: "asc" },
+        take: 200,
+        include: { attachments: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true } } },
+      },
+    },
+  });
+  if (!conversation) throw notFound("Conversation");
+  const owns =
+    conversation.clientKey === clientKey ||
+    (actor?.userId && conversation.userId === actor.userId) ||
+    actor?.role === "ADMIN";
+  if (!owns) throw forbidden();
+
+  if (conversation.customerUnreadCount > 0) {
+    await db.aiConversation.update({ where: { id: conversation.id }, data: { customerUnreadCount: 0 } });
+  }
+
+  return {
+    id: conversation.id,
+    status: conversation.status,
+    subject: conversation.subject,
+    messages: conversation.messages.map((m) => ({
+      id: m.id,
+      role: m.role,
+      text: m.content,
+      createdAt: m.createdAt.toISOString(),
+      attachments: m.attachments.map((a) => ({
+        id: a.id,
+        originalName: a.originalName,
+        mimeType: a.mimeType,
+        sizeBytes: a.sizeBytes,
+        downloadUrl: `/api/chat/attachments/${a.id}`,
+        previewable: a.mimeType.startsWith("image/"),
+      })),
+    })),
+  };
+}
+
+/** Customer/guest poll for new assistant/agent messages (and attachment metadata). */
+export async function pollConversation(actor: Actor | null, clientKey: string, input: z.infer<typeof conversationPollSchema>) {
+  const data = conversationPollSchema.parse(input);
+  const conversation = await db.aiConversation.findUnique({
+    where: { id: data.conversationId },
+    select: { id: true, clientKey: true, userId: true, status: true, customerUnreadCount: true },
+  });
+  if (!conversation) throw notFound("Conversation");
+  if (conversation.clientKey !== clientKey && !(actor?.userId && conversation.userId === actor.userId) && actor?.role !== "ADMIN") {
+    throw forbidden();
+  }
+
+  const after = data.afterMessageId
+    ? await db.aiMessage.findFirst({ where: { id: data.afterMessageId, conversationId: conversation.id }, select: { createdAt: true } })
+    : null;
+
+  // Only agent (human) messages are polled — assistant replies are already returned by askAssistant.
+  const messages = await db.aiMessage.findMany({
+    where: {
+      conversationId: conversation.id,
+      role: "agent",
+      ...(after ? { createdAt: { gt: after.createdAt } } : {}),
+    },
+    orderBy: { createdAt: "asc" },
+    take: 50,
+    include: { attachments: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true } } },
+  });
+
+  if (conversation.customerUnreadCount > 0) {
+    await db.aiConversation.update({ where: { id: conversation.id }, data: { customerUnreadCount: 0 } });
+  }
+
+  return {
+    conversationId: conversation.id,
+    status: conversation.status,
+    messages: messages.map((m) => ({
+      id: m.id,
+      role: m.role as "assistant" | "agent",
+      text: m.content,
+      createdAt: m.createdAt.toISOString(),
+      attachments: m.attachments.map((a) => ({
+        id: a.id,
+        originalName: a.originalName,
+        mimeType: a.mimeType,
+        sizeBytes: a.sizeBytes,
+        downloadUrl: `/api/chat/attachments/${a.id}`,
+        previewable: a.mimeType.startsWith("image/"),
+      })),
+    })),
+  };
 }

@@ -86,6 +86,14 @@ export class StripePaymentProvider implements PaymentProvider {
   async refund(input: { providerPaymentRef: string; amountCents: number; idempotencyKey: string }) {
     const refund = await this.stripe.refunds.create({ payment_intent: input.providerPaymentRef, amount: input.amountCents }, { idempotencyKey: input.idempotencyKey });
     if (refund.status === "failed" || refund.status === "canceled") throw new AppError("PAYMENT_ERROR", `Stripe refund ${refund.status}`);
-    return { providerRef: refund.id };
+    const status = refund.status === "succeeded" ? ("succeeded" as const) : ("pending" as const);
+    return { providerRef: refund.id, status };
+  }
+
+  async getRefundStatus(providerRef: string) {
+    const refund = await this.stripe.refunds.retrieve(providerRef);
+    if (refund.status === "failed" || refund.status === "canceled") return "failed" as const;
+    if (refund.status === "succeeded") return "succeeded" as const;
+    return "pending" as const;
   }
 }

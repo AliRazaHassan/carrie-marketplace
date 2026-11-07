@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 export const E2E_BASE_URL = `http://localhost:${PORT}`;
-export const E2E_DATABASE_URL = process.env.E2E_DATABASE_URL ?? "postgresql://marketplace:marketplace_dev_only@localhost:54329/marketplace_e2e";
+export const E2E_DATABASE_URL = process.env.E2E_DATABASE_URL ?? "mysql://marketplace:marketplace_dev_only@127.0.0.1:3306/marketplace_e2e";
 
 /**
  * E2E runs the production build (`next build` first) against a dedicated, freshly seeded database.

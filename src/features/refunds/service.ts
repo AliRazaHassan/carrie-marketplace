@@ -11,6 +11,7 @@ import { appUrl, enqueue, notifyAdmins } from "@/features/notifications/service"
 import { getSettings } from "@/features/settings/service";
 import { recomputeOrder } from "@/features/orders/service";
 import { derivePaymentStatusAfterRefund } from "@/features/orders/states";
+import { adjustVariantStock } from "@/lib/mysql-sql";
 import { computeRefund } from "./calc";
 
 export const refundRequestSchema = z.object({
@@ -142,10 +143,23 @@ export async function decideRefund(actor: Actor | null, refundId: string, input:
     });
   }
 
-  // 1. Claim the refund (prevents double processing from repeated clicks).
+  const processingToken = `rf_${refundId}_${Date.now().toString(36)}`;
+  const processingExpiresAt = new Date(Date.now() + 15 * 60_000);
+
+  // 1. Claim + persist settlement intent before provider I/O (audit G02).
   const claimed = await db.refund.updateMany({
     where: { id: refundId, status: { in: ["REQUESTED", "FAILED"] } },
-    data: { status: "APPROVED", decidedById: admin.userId, decisionNote: data.note ?? null, decidedAt: new Date(), restock: data.restock ?? undefined, failureReason: null },
+    data: {
+      status: "APPROVED",
+      decidedById: admin.userId,
+      decisionNote: data.note ?? null,
+      decidedAt: new Date(),
+      restock: data.restock ?? undefined,
+      failureReason: null,
+      processingToken,
+      processingExpiresAt,
+      providerAttemptedAt: null,
+    },
   });
   if (claimed.count !== 1) throw new AppError("CONFLICT", "This refund was already processed or is being processed");
   const refund = await db.refund.findUniqueOrThrow({ where: { id: refundId }, include: { order: { include: { payments: true } } } });
@@ -156,30 +170,83 @@ export async function decideRefund(actor: Actor | null, refundId: string, input:
   try {
     q = quote(vo, refund.items as RefundItems);
   } catch (err) {
-    await db.refund.update({ where: { id: refundId }, data: { status: "FAILED", failureReason: err instanceof Error ? err.message : "Invalid refund" } });
+    await db.refund.update({ where: { id: refundId }, data: { status: "FAILED", failureReason: err instanceof Error ? err.message : "Invalid refund", processingToken: null, processingExpiresAt: null } });
     throw new AppError("CONFLICT", err instanceof Error ? err.message : "Refund is no longer valid");
   }
+
+  await db.refund.update({
+    where: { id: refundId },
+    data: {
+      settlementPlan: {
+        items: q.lines,
+        itemsCents: q.itemsCents,
+        shippingCents: q.shippingCents,
+        taxCents: q.taxCents,
+        totalCents: q.totalCents,
+        commissionReversalCents: q.commissionReversalCents,
+        vendorDebitCents: q.vendorDebitCents,
+      } as Prisma.InputJsonValue,
+      amountCents: q.totalCents,
+      itemsCents: q.itemsCents,
+      shippingCents: q.shippingCents,
+      taxCents: q.taxCents,
+      commissionReversalCents: q.commissionReversalCents,
+      vendorDebitCents: q.vendorDebitCents,
+    },
+  });
 
   // 3. Move money through the provider (idempotent per refund id).
   const payment = refund.order.payments.find((p) => p.status === "SUCCEEDED");
   if (!payment?.providerPaymentRef && payment?.provider !== "sandbox") {
-    await db.refund.update({ where: { id: refundId }, data: { status: "FAILED", failureReason: "No captured payment found for this order" } });
+    await db.refund.update({ where: { id: refundId }, data: { status: "FAILED", failureReason: "No captured payment found for this order", processingToken: null, processingExpiresAt: null } });
     throw new AppError("PAYMENT_ERROR", "No captured payment found for this order");
   }
   let providerRef: string;
+  let providerStatus: "succeeded" | "pending" | "failed";
   try {
+    await db.refund.update({ where: { id: refundId }, data: { providerAttemptedAt: new Date() } });
     const res = await getPaymentProvider().refund({ providerPaymentRef: payment.providerPaymentRef ?? payment.providerRef, amountCents: q.totalCents, idempotencyKey: `refund:${refundId}` });
     providerRef = res.providerRef;
+    providerStatus = res.status;
   } catch (err) {
     const message = err instanceof Error ? err.message.slice(0, 300) : "Provider refund failed";
-    await db.refund.update({ where: { id: refundId }, data: { status: "FAILED", failureReason: message } });
+    await db.refund.update({ where: { id: refundId }, data: { status: "FAILED", failureReason: message, processingToken: null, processingExpiresAt: null } });
     logger.error("refund_provider_failed", { refundId, message });
     throw new AppError("PAYMENT_ERROR", `Refund failed at the payment provider: ${message}`);
   }
 
-  // 4. Apply accounting, inventory and status effects atomically.
+  await db.refund.update({ where: { id: refundId }, data: { providerRef } });
+
+  // Pending provider refunds wait for reconcileJobs — do not apply local settlement yet (audit G03).
+  if (providerStatus === "pending") {
+    logger.info("refund_provider_pending", { refundId, providerRef });
+    return db.refund.findUniqueOrThrow({ where: { id: refundId } });
+  }
+  if (providerStatus === "failed") {
+    await db.refund.update({ where: { id: refundId }, data: { status: "FAILED", failureReason: "Provider reported failed refund", processingToken: null, processingExpiresAt: null } });
+    throw new AppError("PAYMENT_ERROR", "Refund failed at the payment provider");
+  }
+
+  return applyRefundSettlement(refundId, admin, data.note ?? null);
+}
+
+/** Applies local accounting once the provider refund has succeeded. Safe to retry. */
+export async function applyRefundSettlement(refundId: string, actor: Actor | null, note: string | null = null) {
+  const admin = actor ? requireAdmin(actor) : null;
+  const refund = await db.refund.findUniqueOrThrow({ where: { id: refundId }, include: { order: true } });
+  if (refund.status === "PROCESSED") return refund;
+  if (refund.status !== "APPROVED") throw new AppError("CONFLICT", "Refund is not awaiting settlement");
+  if (!refund.providerRef) throw new AppError("CONFLICT", "Refund has no provider reference yet");
+
+  const vo = await loadVendorOrderForRefund(db, refund.vendorOrderId!);
+  const q = quote(vo, refund.items as RefundItems);
+
   return db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${refund.orderId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM \`Order\` WHERE id = ${refund.orderId} FOR UPDATE`;
+    const still = await tx.refund.findUniqueOrThrow({ where: { id: refundId } });
+    if (still.status === "PROCESSED") return still;
+    if (still.status !== "APPROVED") throw new AppError("CONFLICT", "Refund is not awaiting settlement");
+
     const fresh = await loadVendorOrderForRefund(tx, refund.vendorOrderId!);
     const now = new Date();
     for (const line of q.lines) {
@@ -202,8 +269,8 @@ export async function decideRefund(actor: Actor | null, refundId: string, input:
         },
       });
       if (refund.restock) {
-        const rows = await tx.$queryRaw<{ stock: number }[]>`UPDATE "ProductVariant" SET "stock" = "stock" + ${line.quantity}, "updatedAt" = now() WHERE "id" = ${item.variantId} RETURNING "stock"`;
-        await tx.inventoryMovement.create({ data: { variantId: item.variantId, delta: line.quantity, stockAfter: rows[0]?.stock ?? 0, reason: "REFUND_RESTOCK", referenceType: "Refund", referenceId: refundId, actorId: admin.userId } });
+        const stockAfter = (await adjustVariantStock(tx, item.variantId, line.quantity)) ?? 0;
+        await tx.inventoryMovement.create({ data: { variantId: item.variantId, delta: line.quantity, stockAfter, reason: "REFUND_RESTOCK", referenceType: "Refund", referenceId: refundId, actorId: admin?.userId ?? refund.decidedById } });
       }
     }
     if (q.shippingCents > 0) {
@@ -224,11 +291,58 @@ export async function decideRefund(actor: Actor | null, refundId: string, input:
 
     const done = await tx.refund.update({
       where: { id: refundId },
-      data: { status: "PROCESSED", providerRef, amountCents: q.totalCents, itemsCents: q.itemsCents, shippingCents: q.shippingCents, taxCents: q.taxCents, commissionReversalCents: q.commissionReversalCents, vendorDebitCents: q.vendorDebitCents },
+      data: {
+        status: "PROCESSED",
+        amountCents: q.totalCents,
+        itemsCents: q.itemsCents,
+        shippingCents: q.shippingCents,
+        taxCents: q.taxCents,
+        commissionReversalCents: q.commissionReversalCents,
+        vendorDebitCents: q.vendorDebitCents,
+        processingToken: null,
+        processingExpiresAt: null,
+      },
     });
-    await enqueue(tx, { userId: fresh.order.customerId, toEmail: fresh.order.email, template: "refund.update", data: { number: fresh.order.number, amount: q.totalCents, currency: fresh.order.currency, status: "processed", note: data.note ?? null }, dedupeKey: `refund.processed:${refundId}` });
+    await enqueue(tx, { userId: fresh.order.customerId, toEmail: fresh.order.email, template: "refund.update", data: { number: fresh.order.number, amount: q.totalCents, currency: fresh.order.currency, status: "processed", note }, dedupeKey: `refund.processed:${refundId}` });
     await enqueue(tx, { userId: fresh.vendor.ownerId, toEmail: fresh.vendor.owner.email, template: "refund.update", data: { number: fresh.order.number, amount: q.vendorDebitCents, currency: fresh.order.currency, status: "processed (deducted from your earnings)", note: null }, dedupeKey: `refund.processed.vendor:${refundId}` });
-    await audit(tx, admin, "refund.process", "Refund", refundId, { amountCents: q.totalCents, providerRef, restock: refund.restock });
+    await audit(tx, admin, "refund.process", "Refund", refundId, { amountCents: q.totalCents, providerRef: refund.providerRef, restock: refund.restock });
     return done;
   });
+}
+
+/** Job: settle provider-pending APPROVED refunds and release expired failed claims. */
+export async function reconcileRefunds(limit = 25) {
+  const provider = getPaymentProvider();
+  const pending = await db.refund.findMany({
+    where: { status: "APPROVED", providerRef: { not: null } },
+    take: limit,
+    orderBy: { updatedAt: "asc" },
+  });
+  let settled = 0;
+  let failed = 0;
+  for (const r of pending) {
+    try {
+      const status = provider.getRefundStatus ? await provider.getRefundStatus(r.providerRef!) : "succeeded";
+      if (status === "succeeded") {
+        await applyRefundSettlement(r.id, null, r.decisionNote);
+        settled++;
+      } else if (status === "failed") {
+        await db.refund.update({ where: { id: r.id }, data: { status: "FAILED", failureReason: "Provider refund failed after approval", processingToken: null, processingExpiresAt: null } });
+        failed++;
+      }
+    } catch (err) {
+      logger.error("refund_reconcile_failed", { refundId: r.id, message: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  const expired = await db.refund.updateMany({
+    where: {
+      status: "APPROVED",
+      providerRef: null,
+      processingExpiresAt: { lt: new Date() },
+    },
+    data: { status: "FAILED", failureReason: "Refund processing lease expired before provider acceptance", processingToken: null, processingExpiresAt: null },
+  });
+
+  return { checked: pending.length, settled, failed, expiredClaims: expired.count };
 }

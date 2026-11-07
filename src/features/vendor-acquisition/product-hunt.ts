@@ -32,9 +32,9 @@ export async function findSuppliersForProduct(actor: Actor | null, input: z.infe
   const leads = await db.vendorLead.findMany({
     where: {
       OR: [
-        { category: { contains: data.category, mode: "insensitive" } },
-        { description: { contains: data.keywords || data.category, mode: "insensitive" } },
-        { businessName: { contains: data.keywords || data.category, mode: "insensitive" } },
+        { category: { contains: data.category } },
+        { description: { contains: data.keywords || data.category } },
+        { businessName: { contains: data.keywords || data.category } },
         ...(data.country ? [{ country: data.country }] : []),
       ],
       status: { notIn: ["REJECTED", "DO_NOT_CONTACT"] },

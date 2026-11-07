@@ -20,8 +20,8 @@ test.describe("UC-02 to UC-04 vendor application, approval, listing and moderati
     await page.getByLabel("Store name").fill(store);
     await page.getByLabel("Business name").fill(`${store} LLC`);
     await page.getByLabel("Shop support email").fill(`vendor-${id}@example.com`);
-    await page.getByRole("button", { name: "Home & Living", exact: true }).click();
-    await page.getByLabel("Describe your products").fill("Small-batch stoneware bowls and plates, glazed and fired in my home studio.");
+    await page.getByRole("button", { name: "Fitness Equipment", exact: true }).click();
+    await page.getByLabel("Describe your products").fill("Compact home-fitness accessories for small apartments and travel kits.");
     await page.getByRole("checkbox").check();
     await snap(page, testInfo, "vendor-apply");
     await page.getByTestId("vendor-apply-submit").click();
@@ -43,15 +43,15 @@ test.describe("UC-02 to UC-04 vendor application, approval, listing and moderati
     // UC-04: approved vendor creates a product with variants and an uploaded image
     await page.goto("/vendor/products/new");
     await page.getByLabel("Title").fill(title);
-    await page.getByLabel("Category").selectOption({ label: "— Ceramics" });
-    await page.getByLabel("Description").fill("A wide serving bowl with a glossy celadon glaze, food safe and dishwasher safe.");
-    await page.locator("#v-name-0").fill("Celadon");
+    await page.getByLabel("Category").selectOption({ label: "Fitness Equipment" });
+    await page.getByLabel("Description").fill("A compact training accessory for home floors, with a non-slip base and travel-friendly size.");
+    await page.locator("#v-name-0").fill("Standard");
     await page.locator("#v-sku-0").fill(sku);
     await page.locator("#v-price-0").fill("48.00");
     await page.locator("#v-stock-0").fill("7");
-    await page.locator('input[type="file"]').setInputFiles({ name: "bowl.png", mimeType: "image/png", buffer: PNG });
+    await page.locator('input[type="file"]').setInputFiles({ name: "gear.png", mimeType: "image/png", buffer: PNG });
     await expect(page.locator("#im-alt-0")).toBeVisible();
-    await page.locator("#im-alt-0").fill("Celadon bowl from above");
+    await page.locator("#im-alt-0").fill("Training accessory on a white background");
     await page.getByTestId("save-product").click();
     await page.waitForURL(/\/vendor\/products\/c[a-z0-9]+$/);
     await expect(page.getByTestId(`stock-${sku}`)).toHaveText("7");

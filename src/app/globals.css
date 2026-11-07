@@ -1,26 +1,26 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #0f172a;
+  --color-ink: #0b1c2d;
   --color-ink-soft: #334155;
   --color-muted: #64748b;
-  --color-paper: #f6f5f2;
+  --color-paper: #f4f7fa;
   --color-card: #ffffff;
-  --color-line: #e7e5e4;
-  --color-sand: #f1efe9;
+  --color-line: #e2e8f0;
+  --color-sand: #eef3f7;
 
-  --color-brand-50: #f8fafc;
-  --color-brand-100: #e2e8f0;
-  --color-brand-200: #cbd5e1;
-  --color-brand-500: #334155;
-  --color-brand-600: #1e293b;
-  --color-brand-700: #0f172a;
-  --color-brand-800: #020617;
-  --color-brand-900: #020617;
+  --color-brand-50: #f0f7fc;
+  --color-brand-100: #d9ebf7;
+  --color-brand-200: #a8d0ea;
+  --color-brand-500: #2f6f9a;
+  --color-brand-600: #1a4f78;
+  --color-brand-700: #0d3558;
+  --color-brand-800: #0a2344;
+  --color-brand-900: #04101f;
 
-  --color-accent-100: #f8f1e7;
-  --color-accent-500: #a16207;
-  --color-accent-600: #854d0e;
+  --color-accent-100: #e8f5fc;
+  --color-accent-500: #4fa8d8;
+  --color-accent-600: #2f86b8;
 
   --color-danger-50: #fdf0ef;
   --color-danger-600: #b42318;
@@ -29,8 +29,8 @@
   --color-ok-50: #ecf8f1;
   --color-ok-700: #1f6b45;
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-sans: var(--font-dm-sans), "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-outfit), Outfit, ui-sans-serif, system-ui, sans-serif;
 
   --radius-card: 1rem;
 }
@@ -47,13 +47,13 @@
     @apply text-ink antialiased;
     font-family: var(--font-sans);
     background:
-      radial-gradient(900px 420px at 8% -10%, rgba(161, 98, 7, 0.12), transparent 55%),
-      radial-gradient(800px 480px at 100% 0%, rgba(148, 163, 184, 0.28), transparent 50%),
+      radial-gradient(900px 420px at 8% -10%, rgba(79, 168, 216, 0.14), transparent 55%),
+      radial-gradient(800px 480px at 100% 0%, rgba(13, 53, 88, 0.08), transparent 50%),
       var(--color-paper);
   }
-  h1, h2, h3 {
+  h1, h2, h3, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
   :focus-visible {
     outline: 2px solid var(--color-brand-500);
@@ -66,6 +66,9 @@
 }
 
 @layer components {
+  html {
+    overflow-x: clip;
+  }
   .container-page {
     @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
   }

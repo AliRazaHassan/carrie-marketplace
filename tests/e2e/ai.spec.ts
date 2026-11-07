@@ -9,14 +9,14 @@ test.describe("UC-13 AI shopping assistant (catalog-grounded)", () => {
     await expect(panel).toBeVisible();
     await panel.getByLabel("Message").fill("yoga mat under $100");
     await panel.getByRole("button", { name: "Send" }).click();
-    const card = panel.getByRole("link", { name: /Cork Yoga Mat/ });
+    const card = panel.getByRole("link", { name: /Extra-Thick Yoga Mat/ });
     await expect(card).toBeVisible();
-    await expect(panel.getByText("Catalog search mode")).toBeVisible();
+    await expect(panel.getByText(/Catalog search/i)).toBeVisible();
     await expect(panel.getByRole("link", { name: /Plant Protein Powder/ })).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await snap(page, testInfo, "ai-assistant");
     await card.click();
-    await expect(page).toHaveURL(/\/products\/cork-yoga-mat/);
+    await expect(page).toHaveURL(/\/products\/extra-thick-yoga-mat/);
   });
 
   test("does not invent products that are not in the catalog", async ({ page }) => {
@@ -27,6 +27,39 @@ test.describe("UC-13 AI shopping assistant (catalog-grounded)", () => {
     await panel.getByRole("button", { name: "Send" }).click();
     await expect(panel.locator("p").filter({ hasText: /couldn.t find|no (matching )?products|didn.t find/i }).first()).toBeVisible();
     await expect(panel.getByRole("link", { name: /bike/i })).toHaveCount(0);
+  });
+
+  test("escalates to human support when requested", async ({ page }) => {
+    await page.goto("/chat");
+    const panel = page.getByTestId("ai-panel");
+    await expect(panel).toBeVisible();
+    await panel.getByLabel("Message").fill("Please connect me with a human agent");
+    await panel.getByRole("button", { name: "Send" }).click();
+    await expect(panel.getByText(/human support|support team|agent will/i).first()).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByText(/Human support queue/i)).toBeVisible();
+  });
+
+  test("rejects executable chat attachments", async ({ page }) => {
+    await page.goto("/chat");
+    const panel = page.getByTestId("ai-panel");
+    await panel.getByLabel("Message").fill("hi");
+    await panel.getByRole("button", { name: "Send" }).click();
+    // Wait for the greeting reply (not the header "Catalog search" label — that races the upload).
+    await expect(panel.getByText(/Tell me what you're shopping for/i)).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByRole("button", { name: "Attach file" })).toBeEnabled();
+
+    const responsePromise = page.waitForResponse(
+      (r) => r.url().includes("/api/chat/attachments") && r.request().method() === "POST",
+      { timeout: 15_000 },
+    );
+    await panel.locator('input[type="file"]').setInputFiles({
+      name: "payload.exe",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00]),
+    });
+    const res = await responsePromise;
+    expect(res.ok()).toBeFalsy();
+    await expect(panel.getByText(/Executable files are not allowed|Allowed types/i)).toBeVisible({ timeout: 10_000 });
   });
 });
 

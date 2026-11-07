@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import { AppError, notFound } from "@/lib/errors";
 import { uniqueSlug } from "@/lib/slug";
 import { getSettings } from "@/features/settings/service";
+import { adjustVariantStock, lockRowById } from "@/lib/mysql-sql";
 import { productInputSchema, type ProductInput } from "./schemas";
 
 async function loadOwnedProduct(tx: Tx | typeof db, vendorId: string, productId: string) {
@@ -103,7 +104,8 @@ export async function updateProduct(actor: Actor | null, productId: string, inpu
           if (!current) throw new AppError("VALIDATION_FAILED", "Variant does not belong to this product");
           keptIds.add(current.id);
           // Lock the row so concurrent checkouts and edits cannot lose stock updates.
-          const [locked] = await tx.$queryRaw<{ stock: number }[]>`SELECT "stock" FROM "ProductVariant" WHERE "id" = ${current.id} FOR UPDATE`;
+          await lockRowById(tx, "ProductVariant", current.id);
+          const locked = await tx.productVariant.findUniqueOrThrow({ where: { id: current.id }, select: { stock: true } });
           const delta = variant.stock - locked.stock;
           await tx.productVariant.update({
             where: { id: current.id },
@@ -198,13 +200,11 @@ export async function adjustStock(actor: Actor | null, variantId: string, input:
   return db.$transaction(async (tx) => {
     const variant = await tx.productVariant.findUnique({ where: { id: variantId }, include: { product: { select: { vendorId: true } } } });
     if (!variant || variant.product.vendorId !== v.vendorId) throw notFound("Variant");
-    const rows = await tx.$queryRaw<{ stock: number }[]>`
-      UPDATE "ProductVariant" SET "stock" = "stock" + ${delta}, "updatedAt" = now()
-      WHERE "id" = ${variantId} AND "stock" + ${delta} >= 0 RETURNING "stock"`;
-    if (rows.length === 0) throw new AppError("CONFLICT", "Stock cannot go below zero");
-    await recordStock(tx, variantId, delta, rows[0].stock, "ADJUSTMENT", v.userId, note);
+    const stock = await adjustVariantStock(tx, variantId, delta);
+    if (stock == null) throw new AppError("CONFLICT", "Stock cannot go below zero");
+    await recordStock(tx, variantId, delta, stock, "ADJUSTMENT", v.userId, note);
     await audit(tx, v, "inventory.adjust", "ProductVariant", variantId, { delta });
-    return { stock: rows[0].stock };
+    return { stock };
   });
 }
 
@@ -269,13 +269,13 @@ type CardRow = {
   category_name: string;
   image_url: string | null;
   image_alt: string | null;
-  min_price: number;
-  max_regular: number;
-  on_sale: boolean;
-  total_stock: number;
+  min_price: number | bigint;
+  max_regular: number | bigint;
+  on_sale: boolean | number | bigint;
+  total_stock: number | bigint;
   rating: number | null;
-  review_count: number;
-  total_count: number;
+  review_count: number | bigint;
+  total_count: number | bigint;
 };
 
 function escapeLike(s: string) {
@@ -298,59 +298,76 @@ export async function searchProducts(params: {
   const page = params.page ?? 1;
   const pageSize = params.pageSize ?? 24;
   const q = params.q?.trim();
-  const conds: Prisma.Sql[] = [Prisma.sql`p."status" = 'PUBLISHED'`, Prisma.sql`ve."status" IN ('APPROVED','ACTIVE')`, Prisma.sql`c."isActive" = true`];
+  const conds: Prisma.Sql[] = [
+    Prisma.sql`p.status = 'PUBLISHED'`,
+    Prisma.sql`ve.status IN ('APPROVED','ACTIVE')`,
+    Prisma.sql`c.isActive = true`,
+  ];
   if (q) {
-    const like = `%${escapeLike(q)}%`;
+    const like = `%${escapeLike(q.toLowerCase())}%`;
+    const qLower = q.toLowerCase();
     conds.push(Prisma.sql`(
-      to_tsvector('english', p."title" || ' ' || p."description") @@ websearch_to_tsquery('english', ${q})
-      OR p."title" ILIKE ${like} OR ve."name" ILIKE ${like} OR c."name" ILIKE ${like}
-      OR ${q.toLowerCase()} = ANY(p."tags")
+      LOWER(p.title) LIKE ${like}
+      OR LOWER(p.description) LIKE ${like}
+      OR LOWER(ve.name) LIKE ${like}
+      OR LOWER(c.name) LIKE ${like}
+      OR JSON_SEARCH(p.tags, 'one', ${qLower}, NULL, '$[*]') IS NOT NULL
     )`);
   }
   if (params.category) {
-    conds.push(Prisma.sql`(c."slug" = ${params.category} OR c."parentId" IN (SELECT "id" FROM "Category" WHERE "slug" = ${params.category}))`);
+    conds.push(
+      Prisma.sql`(c.slug = ${params.category} OR c.parentId IN (SELECT id FROM Category WHERE slug = ${params.category}))`,
+    );
   }
-  if (params.vendor) conds.push(Prisma.sql`ve."slug" = ${params.vendor}`);
-  if (params.featuredOnly) conds.push(Prisma.sql`p."isFeatured" = true`);
-  if (params.excludeId) conds.push(Prisma.sql`p."id" <> ${params.excludeId}`);
+  if (params.vendor) conds.push(Prisma.sql`ve.slug = ${params.vendor}`);
+  if (params.featuredOnly) conds.push(Prisma.sql`p.isFeatured = true`);
+  if (params.excludeId) conds.push(Prisma.sql`p.id <> ${params.excludeId}`);
 
-  const having: Prisma.Sql[] = [Prisma.sql`COUNT(v."id") > 0`];
-  if (params.minPrice !== undefined) having.push(Prisma.sql`MIN(COALESCE(v."salePriceCents", v."priceCents")) >= ${params.minPrice}`);
-  if (params.maxPrice !== undefined) having.push(Prisma.sql`MIN(COALESCE(v."salePriceCents", v."priceCents")) <= ${params.maxPrice}`);
-  if (params.inStock) having.push(Prisma.sql`SUM(v."stock") > 0`);
+  const having: Prisma.Sql[] = [Prisma.sql`COUNT(v.id) > 0`];
+  if (params.minPrice !== undefined) having.push(Prisma.sql`MIN(COALESCE(v.salePriceCents, v.priceCents)) >= ${params.minPrice}`);
+  if (params.maxPrice !== undefined) having.push(Prisma.sql`MIN(COALESCE(v.salePriceCents, v.priceCents)) <= ${params.maxPrice}`);
+  if (params.inStock) having.push(Prisma.sql`SUM(v.stock) > 0`);
 
-  const rank = q ? Prisma.sql`ts_rank(to_tsvector('english', p."title" || ' ' || p."description"), websearch_to_tsquery('english', ${q}))` : Prisma.sql`0`;
+  const likeRank = q ? `%${escapeLike(q.toLowerCase())}%` : "";
+  const rank = q
+    ? Prisma.sql`(
+        (LOWER(p.title) LIKE ${likeRank}) * 3
+        + (LOWER(ve.name) LIKE ${likeRank}) * 2
+        + (LOWER(p.description) LIKE ${likeRank})
+      )`
+    : Prisma.sql`0`;
   const order = {
-    relevance: q ? Prisma.sql`rank DESC, p."isFeatured" DESC, p."publishedAt" DESC` : Prisma.sql`p."isFeatured" DESC, p."publishedAt" DESC`,
-    newest: Prisma.sql`p."publishedAt" DESC NULLS LAST`,
+    relevance: q ? Prisma.sql`search_rank DESC, p.isFeatured DESC, p.publishedAt DESC` : Prisma.sql`p.isFeatured DESC, p.publishedAt DESC`,
+    newest: Prisma.sql`p.publishedAt IS NULL, p.publishedAt DESC`,
     price_asc: Prisma.sql`min_price ASC`,
     price_desc: Prisma.sql`min_price DESC`,
-    rating: Prisma.sql`rating DESC NULLS LAST, review_count DESC`,
+    rating: Prisma.sql`rating IS NULL, rating DESC, review_count DESC`,
   }[params.sort ?? "relevance"];
 
   const rows = await db.$queryRaw<CardRow[]>`
-    SELECT p."id", p."slug", p."title", ve."name" AS vendor_name, ve."slug" AS vendor_slug, c."name" AS category_name,
-      (SELECT i."url" FROM "ProductImage" i WHERE i."productId" = p."id" ORDER BY i."sortOrder" LIMIT 1) AS image_url,
-      (SELECT i."alt" FROM "ProductImage" i WHERE i."productId" = p."id" ORDER BY i."sortOrder" LIMIT 1) AS image_alt,
-      MIN(COALESCE(v."salePriceCents", v."priceCents"))::int AS min_price,
-      MAX(v."priceCents")::int AS max_regular,
-      BOOL_OR(v."salePriceCents" IS NOT NULL) AS on_sale,
-      SUM(v."stock")::int AS total_stock,
-      (SELECT AVG(r."rating")::float FROM "Review" r WHERE r."productId" = p."id" AND r."status" = 'PUBLISHED') AS rating,
-      (SELECT COUNT(*)::int FROM "Review" r WHERE r."productId" = p."id" AND r."status" = 'PUBLISHED') AS review_count,
-      ${rank} AS rank,
-      COUNT(*) OVER()::int AS total_count
-    FROM "Product" p
-    JOIN "Vendor" ve ON ve."id" = p."vendorId"
-    JOIN "Category" c ON c."id" = p."categoryId"
-    LEFT JOIN "ProductVariant" v ON v."productId" = p."id" AND v."isActive" = true
+    SELECT p.id, p.slug, p.title, ve.name AS vendor_name, ve.slug AS vendor_slug, c.name AS category_name,
+      (SELECT i.url FROM ProductImage i WHERE i.productId = p.id ORDER BY i.sortOrder LIMIT 1) AS image_url,
+      (SELECT i.alt FROM ProductImage i WHERE i.productId = p.id ORDER BY i.sortOrder LIMIT 1) AS image_alt,
+      CAST(MIN(COALESCE(v.salePriceCents, v.priceCents)) AS SIGNED) AS min_price,
+      CAST(MAX(v.priceCents) AS SIGNED) AS max_regular,
+      (MAX(v.salePriceCents IS NOT NULL) = 1) AS on_sale,
+      CAST(SUM(v.stock) AS SIGNED) AS total_stock,
+      (SELECT AVG(r.rating) FROM Review r WHERE r.productId = p.id AND r.status = 'PUBLISHED') AS rating,
+      (SELECT COUNT(*) FROM Review r WHERE r.productId = p.id AND r.status = 'PUBLISHED') AS review_count,
+      ${rank} AS search_rank,
+      CAST(COUNT(*) OVER() AS SIGNED) AS total_count
+    FROM Product p
+    JOIN Vendor ve ON ve.id = p.vendorId
+    JOIN Category c ON c.id = p.categoryId
+    LEFT JOIN ProductVariant v ON v.productId = p.id AND v.isActive = true
     WHERE ${Prisma.join(conds, " AND ")}
-    GROUP BY p."id", ve."name", ve."slug", c."name"
+    GROUP BY p.id, ve.name, ve.slug, c.name
     HAVING ${Prisma.join(having, " AND ")}
-    ORDER BY ${order}, p."id"
+    ORDER BY ${order}, p.id
     LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
 
-  const total = rows[0]?.total_count ?? 0;
+  const n = (v: number | bigint | null | undefined) => (v == null ? 0 : Number(v));
+  const total = n(rows[0]?.total_count);
   return {
     items: rows.map((r) => ({
       id: r.id,
@@ -361,12 +378,12 @@ export async function searchProducts(params: {
       categoryName: r.category_name,
       imageUrl: r.image_url,
       imageAlt: r.image_alt ?? r.title,
-      minPriceCents: r.min_price,
-      maxRegularCents: r.max_regular,
-      onSale: r.on_sale,
-      totalStock: r.total_stock,
-      rating: r.rating,
-      reviewCount: r.review_count,
+      minPriceCents: n(r.min_price),
+      maxRegularCents: n(r.max_regular),
+      onSale: Boolean(r.on_sale),
+      totalStock: n(r.total_stock),
+      rating: r.rating == null ? null : Number(r.rating),
+      reviewCount: n(r.review_count),
     })),
     total,
     page,

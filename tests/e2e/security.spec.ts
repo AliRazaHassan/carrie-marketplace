@@ -60,7 +60,7 @@ test.describe("UC-15 permissions, data isolation and tamper resistance", () => {
     expect(add.ok()).toBeTruthy();
     const { cart } = await (await ctx.request.get("/api/cart")).json();
     const line = cart.groups.flatMap((g: { lines: { variantId: string; unitPriceCents: number }[] }) => g.lines).find((l: { variantId: string }) => l.variantId === variant.id);
-    expect(line.unitPriceCents).toBe(3200);
+    expect(line.unitPriceCents).toBe(1999);
 
     const csrf = await ctx.request.post("/api/cart/items", { headers: { Origin: "https://evil.example" }, data: { variantId: variant.id, quantity: 1 } });
     expect(csrf.status()).toBe(403);

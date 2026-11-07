@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
+import { BrandLogo } from "@/components/brand-logo";
 import { AccountMenu, CartButton, CurrencySwitch, MobileMenu, SearchBox } from "./header-parts";
 
 type Actor = { name: string; role: "CUSTOMER" | "VENDOR" | "ADMIN"; vendorStatus: string | null } | null;
@@ -31,28 +32,31 @@ export function HeaderChrome({
     : storeLinks;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/70 bg-white/75 backdrop-blur-xl">
-      <div className="container-page flex h-16 items-center gap-3">
+    <header className="sticky top-0 z-40 border-b border-line bg-white/95 shadow-[0_1px_0_rgba(15,23,42,0.04)] backdrop-blur-md">
+      <div className="container-page flex h-[4.25rem] min-w-0 items-center gap-2 overflow-x-clip sm:gap-3">
         <MobileMenu links={[...links, ...(onDash ? [] : categories.map((c) => ({ href: `/products?category=${c.slug}`, label: c.name })))]} />
-        <Link href="/" className="min-w-0 shrink truncate text-lg font-semibold text-brand-800 sm:text-xl" style={{ fontFamily: "var(--font-display)" }}>
-          {brand}
-        </Link>
-        <nav aria-label="Main" className="ml-4 hidden items-center gap-1 lg:flex">
+        <BrandLogo size="nav" />
+        <span className="sr-only">{brand}</span>
+        <nav aria-label="Main" className="ml-3 hidden min-w-0 items-center gap-0.5 lg:flex">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className="rounded-lg px-3 py-2 text-sm text-ink-soft hover:bg-sand">
+            <Link key={l.href} href={l.href} className="rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:bg-sand hover:text-brand-800">
               {l.label}
             </Link>
           ))}
         </nav>
         {!onDash && (
-          <div className="ml-auto hidden max-w-sm flex-1 md:block">
+          <div className="ml-auto hidden max-w-md min-w-0 flex-1 md:block">
             <Suspense>
               <SearchBox />
             </Suspense>
           </div>
         )}
-        <div className="ml-auto flex items-center gap-1 md:ml-2">
-          {!onDash && <CurrencySwitch />}
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1 md:ml-2">
+          {!onDash && (
+            <span className="hidden min-[380px]:inline-flex">
+              <CurrencySwitch />
+            </span>
+          )}
           <AccountMenu actor={actor} />
           {!onDash && <CartButton count={cartCount} />}
         </div>
@@ -65,10 +69,14 @@ export function HeaderChrome({
         </div>
       )}
       {!onDash && categories.length > 0 && (
-        <nav aria-label="Categories" className="hidden border-t border-line lg:block">
-          <div className="container-page flex gap-1 overflow-x-auto py-1.5">
+        <nav aria-label="Categories" className="hidden border-t border-line bg-sand/50 lg:block">
+          <div className="container-page flex gap-1 overflow-x-auto py-2">
             {categories.map((c) => (
-              <Link key={c.slug} href={`/products?category=${c.slug}`} className="shrink-0 rounded-full px-3 py-1 text-sm text-muted hover:bg-sand hover:text-ink">
+              <Link
+                key={c.slug}
+                href={`/products?category=${c.slug}`}
+                className="shrink-0 rounded-full border border-transparent px-3.5 py-1.5 text-sm font-semibold text-ink-soft hover:border-line hover:bg-white hover:text-brand-800"
+              >
                 {c.name}
               </Link>
             ))}

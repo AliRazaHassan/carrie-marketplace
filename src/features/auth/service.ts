@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { db, isUniqueViolation } from "@/lib/db";
 import { hashPassword, verifyAgainstDummy, verifyPassword } from "@/lib/auth/password";
@@ -6,6 +7,12 @@ import { AppError } from "@/lib/errors";
 import { audit } from "@/lib/audit";
 import { enqueue, appUrl } from "@/features/notifications/service";
 import { getSettings } from "@/features/settings/service";
+
+const RESET_TTL_MINUTES = 30;
+
+function hashResetToken(raw: string) {
+  return createHash("sha256").update(raw).digest("hex");
+}
 
 export const passwordSchema = z
   .string()
@@ -65,6 +72,10 @@ export async function login(input: z.infer<typeof loginSchema>, meta: { ip?: str
   if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
     throw new AppError("RATE_LIMITED", "Too many failed attempts. Try again in a few minutes.");
   }
+  if (!user.passwordHash) {
+    await verifyAgainstDummy(data.password);
+    throw new AppError("UNAUTHENTICATED", "This account uses Google Sign-In. Continue with Google, or set a password from account recovery once available.");
+  }
   const ok = await verifyPassword(data.password, user.passwordHash);
   if (!ok) {
     const failed = user.failedLoginCount + 1;
@@ -94,10 +105,90 @@ export const changePasswordSchema = z.object({ currentPassword: z.string().min(1
 export async function changePassword(userId: string, input: z.infer<typeof changePasswordSchema>, keepSessionId?: string) {
   const data = changePasswordSchema.parse(input);
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
+  if (!user.passwordHash) throw new AppError("VALIDATION_FAILED", "This account has no password yet. Use forgot password after linking email sign-in.");
   if (!(await verifyPassword(data.currentPassword, user.passwordHash))) throw new AppError("VALIDATION_FAILED", "Current password is incorrect");
   await db.$transaction([
     db.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(data.newPassword) } }),
     db.session.deleteMany({ where: { userId, NOT: keepSessionId ? { id: keepSessionId } : undefined } }),
   ]);
   await audit(db, { userId, role: user.role }, "user.password_changed", "User", userId);
+}
+
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+
+/**
+ * Always returns the same generic result to avoid account enumeration.
+ * When the account exists and is active, queues a single-use reset email.
+ */
+export async function requestPasswordReset(input: z.infer<typeof forgotPasswordSchema>, meta: { ip?: string } = {}) {
+  const data = forgotPasswordSchema.parse(input);
+  const generic = { ok: true as const, message: "If an account exists for that email, we sent password reset instructions." };
+  const user = await db.user.findUnique({ where: { email: data.email } });
+  if (!user || user.status !== "ACTIVE") {
+    await verifyAgainstDummy("timing-protection");
+    return generic;
+  }
+
+  const raw = randomBytes(32).toString("base64url");
+  const tokenHash = hashResetToken(raw);
+  const expiresAt = new Date(Date.now() + RESET_TTL_MINUTES * 60_000);
+  const settings = await getSettings();
+
+  await db.$transaction(async (tx) => {
+    await tx.passwordResetToken.updateMany({
+      where: { userId: user.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    await tx.passwordResetToken.create({
+      data: { userId: user.id, tokenHash, expiresAt, requestIp: meta.ip?.slice(0, 64) ?? null },
+    });
+    await enqueue(tx, {
+      userId: user.id,
+      toEmail: user.email,
+      template: "user.password_reset",
+      data: {
+        name: user.name,
+        marketplace: settings.marketplaceName,
+        expiresMinutes: RESET_TTL_MINUTES,
+        url: appUrl(`/reset-password?token=${raw}`),
+      },
+      dedupeKey: `user.password_reset:${user.id}:${tokenHash.slice(0, 12)}`,
+    });
+    await audit(tx, null, "user.password_reset_requested", "User", user.id, {}, meta.ip);
+  });
+
+  return generic;
+}
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(20).max(200),
+  password: passwordSchema,
+});
+
+export async function resetPasswordWithToken(input: z.infer<typeof resetPasswordSchema>, meta: { ip?: string } = {}) {
+  const data = resetPasswordSchema.parse(input);
+  const tokenHash = hashResetToken(data.token);
+  const row = await db.passwordResetToken.findUnique({ where: { tokenHash }, include: { user: true } });
+  if (!row || row.usedAt || row.expiresAt.getTime() <= Date.now()) {
+    throw new AppError("VALIDATION_FAILED", "This reset link is invalid or has expired. Request a new one.");
+  }
+  if (row.user.status !== "ACTIVE") throw new AppError("FORBIDDEN", "This account is disabled. Contact support.");
+
+  const passwordHash = await hashPassword(data.password);
+  await db.$transaction(async (tx) => {
+    const claimed = await tx.passwordResetToken.updateMany({
+      where: { id: row.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    if (claimed.count !== 1) throw new AppError("CONFLICT", "This reset link was already used. Request a new one.");
+    await tx.user.update({ where: { id: row.userId }, data: { passwordHash, failedLoginCount: 0, lockedUntil: null } });
+    await tx.session.deleteMany({ where: { userId: row.userId } });
+    await tx.passwordResetToken.updateMany({
+      where: { userId: row.userId, usedAt: null, NOT: { id: row.id } },
+      data: { usedAt: new Date() },
+    });
+    await audit(tx, { userId: row.userId, role: row.user.role }, "user.password_reset_completed", "User", row.userId, {}, meta.ip);
+  });
+
+  return { ok: true as const };
 }

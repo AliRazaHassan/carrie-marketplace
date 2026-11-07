@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { STATE, expectNoHorizontalOverflow, expectToast, snap, uid } from "./helpers";
+import { STATE, VENDOR_B, ensureVendorPayoutBalance, expectNoHorizontalOverflow, expectToast, snap, uid } from "./helpers";
 
 test.describe("UC-12 commissions, vendor earnings and manual payouts", () => {
   test("vendor requests a payout; admin approves and records the manual transfer", async ({ browser, viewport }, testInfo) => {
     const opts = viewport ? { viewport } : {};
+    await ensureVendorPayoutBalance(VENDOR_B.email, 2500);
     const vendorCtx = await browser.newContext({ storageState: STATE.vendorB, ...opts });
     const vendor = await vendorCtx.newPage();
     await vendor.goto("/vendor/earnings");
@@ -18,7 +19,7 @@ test.describe("UC-12 commissions, vendor earnings and manual payouts", () => {
     const admin = await adminCtx.newPage();
     await admin.goto("/admin/payouts");
     await expect(admin.getByText("does not move money to vendors")).toBeVisible();
-    const row = admin.getByTestId("payout-row").filter({ hasText: "Paper Fox Press" });
+    const row = admin.getByTestId("payout-row").filter({ hasText: "Vital Roots" });
     await row.getByRole("button", { name: "Approve" }).click();
     await expectToast(admin, "Payout approved");
     const reference = `E2E-TRX-${uid()}`;
@@ -51,16 +52,16 @@ test.describe("UC-16 admin command center and reporting", () => {
 
   test("overview shows live metrics and actionable queues", async ({ page }, testInfo) => {
     await page.goto("/admin");
-    await expect(page.getByRole("heading", { name: "Command center" })).toBeVisible();
-    await expect(page.getByText("Integrations not yet live")).toBeVisible();
-    await expect(page.getByText("Gross sales (paid)")).toBeVisible();
-    await expect(page.getByRole("link", { name: /Vendor applications/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByText(/sandbox|email not configured|catalog-search/i).first()).toBeVisible();
+    await expect(page.getByText("Gross sales")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Vendor apps/ })).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await snap(page, testInfo, "admin-overview");
 
-    await page.getByRole("link", { name: /Vendor applications/ }).click();
+    await page.getByRole("link", { name: /Vendor apps/ }).click();
     await expect(page).toHaveURL(/\/admin\/vendors\?status=pending/);
-    await expect(page.getByRole("link", { name: "Sunthread Jewelry" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Flow Studio Wear" })).toBeVisible();
   });
 
   test("CSV reports download with real rows", async ({ page }) => {

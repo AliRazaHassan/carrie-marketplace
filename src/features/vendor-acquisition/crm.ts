@@ -8,6 +8,7 @@ import { AppError, notFound } from "@/lib/errors";
 import { assertLeadTransition, normalizeLeadStatus, PIPELINE_STAGES } from "./pipeline";
 import { classifyReplyHeuristic, setContactPermission, suppressContact } from "./compliance";
 import { segmentForScore } from "./scoring";
+import { asStringArray, toJsonArray } from "@/lib/json-array";
 
 export const moveLeadSchema = z.object({
   status: z.enum(PIPELINE_STAGES as [LeadStatus, ...LeadStatus[]]),
@@ -79,7 +80,7 @@ export async function patchLead(actor: Actor | null, leadId: string, input: z.in
     contactEmail: data.contactEmail === undefined ? undefined : data.contactEmail,
     followUpAt: data.followUpAt === undefined ? undefined : data.followUpAt ? new Date(data.followUpAt) : null,
     ownerId: data.ownerId === undefined ? undefined : data.ownerId,
-    tags: data.tags,
+    tags: data.tags === undefined ? undefined : toJsonArray(data.tags),
     partnershipModel: data.partnershipModel,
     verificationStatus: data.verificationStatus,
     campaign: data.campaignId === undefined ? undefined : data.campaignId === null ? { disconnect: true } : { connect: { id: data.campaignId } },
@@ -158,8 +159,8 @@ export async function bulkLeadAction(actor: Actor | null, input: z.infer<typeof 
     if (data.action === "tag" && data.tag) {
       const lead = await db.vendorLead.findUnique({ where: { id } });
       if (!lead) continue;
-      const tags = Array.from(new Set([...(lead.tags ?? []), data.tag]));
-      await db.vendorLead.update({ where: { id }, data: { tags } });
+      const tags = Array.from(new Set([...asStringArray(lead.tags), data.tag]));
+      await db.vendorLead.update({ where: { id }, data: { tags: toJsonArray(tags) } });
       updated++;
     } else if (data.action === "owner") {
       await db.vendorLead.update({ where: { id }, data: { ownerId: data.ownerId ?? null } });

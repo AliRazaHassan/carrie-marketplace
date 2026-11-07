@@ -11,7 +11,7 @@ export default async function AdminAudit({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const q = first(sp.q)?.trim() ?? "";
   const page = Math.max(1, Number(first(sp.page)) || 1);
-  const where: Prisma.AuditLogWhereInput = q ? { OR: [{ action: { contains: q, mode: "insensitive" } }, { entityType: { contains: q, mode: "insensitive" } }, { entityId: q }, { actor: { email: { contains: q, mode: "insensitive" } } }] } : {};
+  const where: Prisma.AuditLogWhereInput = q ? { OR: [{ action: { contains: q } }, { entityType: { contains: q } }, { entityId: q }, { actor: { email: { contains: q } } }] } : {};
   const [logs, total] = await Promise.all([
     db.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PAGE, take: PAGE, include: { actor: { select: { email: true, role: true } } } }),
     db.auditLog.count({ where }),

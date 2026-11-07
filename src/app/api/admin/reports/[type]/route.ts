@@ -17,10 +17,10 @@ export const GET = api<{ type: string }>(async ({ req, actor, params }) => {
     rows = orders.map((o) => ({ number: o.number, created: o.createdAt.toISOString(), email: o.email, status: o.status, payment: o.paymentStatus, subtotal: cents(o.subtotalCents), shipping: cents(o.shippingCents), tax: cents(o.taxCents), total: cents(o.totalCents), refunded: cents(o.refundedCents), currency: o.currency }));
   } else if (params.type === "commissions") {
     const data = await db.$queryRaw<{ vendor: string; gross: bigint; commission: bigint; net: bigint }[]>`
-      SELECT v."name" AS vendor, SUM(e."grossCents") AS gross, SUM(e."commissionCents") AS commission, SUM(e."netCents") AS net
-      FROM "VendorLedgerEntry" e JOIN "Vendor" v ON v."id" = e."vendorId"
-      WHERE e."type" IN ('SALE','SHIPPING','REFUND') AND e."createdAt" >= ${range.from} AND e."createdAt" <= ${range.to}
-      GROUP BY v."name" ORDER BY v."name"`;
+      SELECT v.name AS vendor, SUM(e.grossCents) AS gross, SUM(e.commissionCents) AS commission, SUM(e.netCents) AS net
+      FROM VendorLedgerEntry e JOIN Vendor v ON v.id = e.vendorId
+      WHERE e.type IN ('SALE','SHIPPING','REFUND') AND e.createdAt >= ${range.from} AND e.createdAt <= ${range.to}
+      GROUP BY v.name ORDER BY v.name`;
     rows = data.map((d) => ({ vendor: d.vendor, gross_sales: cents(Number(d.gross)), marketplace_commission: cents(Number(d.commission)), vendor_net: cents(Number(d.net)) }));
   } else if (params.type === "payouts") {
     const payouts = await db.payout.findMany({ where: { createdAt: { gte: range.from, lte: range.to } }, include: { vendor: { select: { name: true } } }, orderBy: { createdAt: "asc" } });

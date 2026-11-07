@@ -33,4 +33,18 @@ test.describe("UC-01 customer registration and authentication", () => {
     await page.waitForURL(/\/account$/);
     await expect(page.getByTestId("account-menu")).toBeVisible();
   });
+
+  test("forgot password shows a non-enumerating confirmation", async ({ page }) => {
+    await page.goto("/forgot-password");
+    await page.getByLabel(/email/i).fill("nobody-known@example.com");
+    await page.getByRole("button", { name: /send|reset|email/i }).click();
+    // Scope to the form notice — bare /sent/ matches hidden "Wellness Essentials" chips.
+    await expect(page.getByRole("note").filter({ hasText: /if an account exists for that email/i })).toBeVisible();
+    await expect(page.getByText(/not found|no account|doesn't exist/i)).toHaveCount(0);
+  });
+
+  test("Google Sign-In is hidden when not connected", async ({ page }) => {
+    await page.goto("/login");
+    await expect(page.getByRole("link", { name: /continue with google/i })).toHaveCount(0);
+  });
 });

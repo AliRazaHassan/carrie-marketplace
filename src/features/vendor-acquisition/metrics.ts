@@ -2,6 +2,7 @@ import type { LeadStatus, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/actor";
 import { requireAdmin } from "@/lib/auth/actor";
+import { asStringArray } from "@/lib/json-array";
 import { FUNNEL_STAGES, normalizeLeadStatus, PIPELINE_STAGES } from "./pipeline";
 
 async function countWhere(where: Prisma.VendorLeadWhereInput) {
@@ -128,13 +129,12 @@ export async function pipelineBoard(actor: Actor | null, opts: { ownerId?: strin
   const where: Prisma.VendorLeadWhereInput = {
     status: { in: PIPELINE_STAGES as LeadStatus[] },
     ...(opts.ownerId ? { ownerId: opts.ownerId } : {}),
-    ...(opts.tag ? { tags: { has: opts.tag } } : {}),
     ...(opts.q
       ? {
           OR: [
-            { businessName: { contains: opts.q, mode: "insensitive" } },
-            { contactEmail: { contains: opts.q, mode: "insensitive" } },
-            { domain: { contains: opts.q, mode: "insensitive" } },
+            { businessName: { contains: opts.q } },
+            { contactEmail: { contains: opts.q } },
+            { domain: { contains: opts.q } },
           ],
         }
       : {}),
@@ -158,9 +158,12 @@ export async function pipelineBoard(actor: Actor | null, opts: { ownerId?: strin
       updatedAt: true,
     },
   });
+  const filtered = opts.tag
+    ? leads.filter((l) => asStringArray(l.tags).includes(opts.tag!))
+    : leads;
   const columns = PIPELINE_STAGES.map((status) => ({
     status,
-    leads: leads.filter((l) => normalizeLeadStatus(l.status) === status),
+    leads: filtered.filter((l) => normalizeLeadStatus(l.status) === status),
   }));
   return { columns, total: leads.length };
 }

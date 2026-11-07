@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { requirePageActor } from "@/lib/auth/server";
 import { GlassShell } from "@/components/dashboard/glass-shell";
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requirePageActor("/admin", "ADMIN");
@@ -31,7 +34,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         { href: "/admin/acquisition/pipeline", label: "Pipeline" },
         { href: "/admin/acquisition/discover", label: "Discover" },
         { href: "/admin/acquisition/campaigns", label: "Campaigns" },
-        { href: "/admin/recruitment", label: "Leads" },
+        { href: "/admin/recruitment", label: "Recruitment" },
         { href: "/admin/acquisition/outreach", label: "Outreach" },
         { href: "/admin/acquisition/catalog", label: "Catalog imports" },
         { href: "/admin/acquisition/onboarding", label: "Onboarding" },
@@ -40,8 +43,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         { href: "/admin/acquisition/agents", label: "Agents" },
         { href: "/admin/acquisition/analytics", label: "Acq. analytics" },
         { href: "/admin/acquisition/settings", label: "Acq. settings" },
-        { href: "/admin/content", label: "Homepage" },
+        { href: "/admin/content", label: "Content" },
+        { href: "/admin/homepage", label: "Homepage" },
         { href: "/admin/chat", label: "Chat" },
+        { href: "/admin/integrations", label: "Integrations" },
         { href: "/admin/settings", label: "Settings" },
         { href: "/admin/reports", label: "Reports" },
         { href: "/admin/system", label: "Jobs & mail" },

@@ -6,12 +6,28 @@ import { getPublicProduct, searchProducts } from "@/features/catalog/service";
 import { getPageSettings, dateFmt } from "@/lib/page-data";
 import { ProductGrid } from "@/components/product-card";
 import { ProductPurchase } from "@/components/client/product-purchase";
+import { asStringArray } from "@/lib/json-array";
 
 type Params = Promise<{ slug: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const p = await getPublicProduct((await params).slug);
-  return p ? { title: p.title, description: p.description.slice(0, 160) } : { title: "Product not found" };
+  const slug = (await params).slug;
+  const p = await getPublicProduct(slug);
+  if (!p) return { title: "Product not found", robots: { index: false } };
+  const description = p.description.slice(0, 160);
+  const image = p.images[0]?.url;
+  return {
+    title: p.title,
+    description,
+    alternates: { canonical: `/products/${p.slug}` },
+    openGraph: {
+      title: p.title,
+      description,
+      type: "website",
+      url: `/products/${p.slug}`,
+      ...(image ? { images: [{ url: image }] } : {}),
+    },
+  };
 }
 
 export default async function ProductPage({ params }: { params: Params }) {
@@ -46,9 +62,9 @@ export default async function ProductPage({ params }: { params: Params }) {
         <section className="lg:col-span-2">
           <h2 className="text-xl font-semibold">About this item</h2>
           <div className="prose-plain mt-3 whitespace-pre-line text-ink-soft">{product.description}</div>
-          {product.tags.length > 0 && (
+          {asStringArray(product.tags).length > 0 && (
             <ul className="mt-4 flex flex-wrap gap-2" aria-label="Tags">
-              {product.tags.map((t) => (
+              {asStringArray(product.tags).map((t) => (
                 <li key={t}><Link href={`/products?q=${encodeURIComponent(t)}`} className="rounded-full bg-sand px-3 py-1 text-xs text-ink-soft hover:bg-line">{t}</Link></li>
               ))}
             </ul>

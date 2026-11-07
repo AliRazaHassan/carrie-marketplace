@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth/actor";
 import { audit } from "@/lib/audit";
 import { AppError, notFound } from "@/lib/errors";
 import { uniqueSlug } from "@/lib/slug";
+import { asStringArray } from "@/lib/json-array";
 import { segmentForScore, scoreLead, DEFAULT_WEIGHTS, type FactorKey } from "./scoring";
 import { setContactPermission } from "./compliance";
 
@@ -79,7 +80,7 @@ export async function updateCampaign(actor: Actor | null, id: string, input: z.i
     commissionRateBps: data.commissionRateBps === undefined ? undefined : data.commissionRateBps,
     promoDurationDays: data.promoDurationDays === undefined ? undefined : data.promoDurationDays,
     maxAcceptedVendors: data.maxAcceptedVendors === undefined ? undefined : data.maxAcceptedVendors,
-    allowedCategories: data.allowedCategories,
+    allowedCategories: data.allowedCategories === undefined ? undefined : (data.allowedCategories as Prisma.InputJsonValue),
     featuredPlacement: data.featuredPlacement,
     exclusivityRequired: data.exclusivityRequired,
     landingEnabled: data.landingEnabled,
@@ -169,7 +170,7 @@ export async function submitPublicApplication(input: z.input<typeof publicApplic
       text: `${data.businessName} ${data.productSummary} ${data.category ?? ""}`,
       leadCategory: data.category ?? null,
       leadLocation: [data.city, data.country].filter(Boolean).join(", ") || null,
-      targetCategories: settings?.recruitmentCategories ?? [],
+      targetCategories: asStringArray(settings?.recruitmentCategories),
       targetLocation: settings?.recruitmentTargetLocation ?? null,
       marketplaceCategories: cats.map((c) => ({ name: c.name, productCount: c._count.products })),
       https: !!data.websiteUrl?.startsWith("https"),
