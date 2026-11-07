@@ -19,7 +19,7 @@ export default async function AdminProducts({ searchParams }: { searchParams: Pr
   const page = Math.max(1, Number(first(sp.page)) || 1);
   const where: Prisma.ProductWhereInput = {
     ...(status !== "ALL" ? { status } : {}),
-    ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" } }, { vendor: { name: { contains: q, mode: "insensitive" } } }] } : {}),
+    ...(q ? { OR: [{ title: { contains: q } }, { vendor: { name: { contains: q } } }] } : {}),
     ...(lowStock ? { variants: { some: { isActive: true, stock: { lte: settings.lowStockThreshold } } } } : {}),
   };
   const [products, total, fmt] = await Promise.all([

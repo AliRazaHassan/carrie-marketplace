@@ -19,35 +19,36 @@ export type VendorBalance = {
 };
 
 export async function getVendorBalance(vendorId: string, client: DbClient = db): Promise<VendorBalance> {
-  const [rows] = await client.$queryRaw<
+  const rows = await client.$queryRaw<
     { gross: bigint | null; commission: bigint | null; net: bigint | null; refunds: bigint | null; paid: bigint | null; pending: bigint | null; cleared: bigint | null }[]
   >`
     SELECT
-      SUM(CASE WHEN "type" IN ('SALE','SHIPPING','REFUND','ADJUSTMENT') THEN "grossCents" ELSE 0 END) AS gross,
-      SUM("commissionCents") AS commission,
-      SUM(CASE WHEN "type" IN ('SALE','SHIPPING','REFUND','ADJUSTMENT') THEN "netCents" ELSE 0 END) AS net,
-      SUM(CASE WHEN "type" = 'REFUND' THEN -"netCents" ELSE 0 END) AS refunds,
-      SUM(CASE WHEN "type" IN ('PAYOUT','PAYOUT_REVERSAL') THEN -"netCents" ELSE 0 END) AS paid,
-      SUM(CASE WHEN "availableAt" > now() THEN "netCents" ELSE 0 END) AS pending,
-      SUM(CASE WHEN "availableAt" <= now() THEN "netCents" ELSE 0 END) AS cleared
-    FROM "VendorLedgerEntry" WHERE "vendorId" = ${vendorId}`;
+      SUM(CASE WHEN type IN ('SALE','SHIPPING','REFUND','ADJUSTMENT') THEN grossCents ELSE 0 END) AS gross,
+      SUM(commissionCents) AS commission,
+      SUM(CASE WHEN type IN ('SALE','SHIPPING','REFUND','ADJUSTMENT') THEN netCents ELSE 0 END) AS net,
+      SUM(CASE WHEN type = 'REFUND' THEN -netCents ELSE 0 END) AS refunds,
+      SUM(CASE WHEN type IN ('PAYOUT','PAYOUT_REVERSAL') THEN -netCents ELSE 0 END) AS paid,
+      SUM(CASE WHEN availableAt > NOW(3) THEN netCents ELSE 0 END) AS pending,
+      SUM(CASE WHEN availableAt <= NOW(3) THEN netCents ELSE 0 END) AS cleared
+    FROM VendorLedgerEntry WHERE vendorId = ${vendorId}`;
+  const row = rows[0];
   const reserved = await client.payout.aggregate({ where: { vendorId, status: { in: ["PENDING", "APPROVED"] } }, _sum: { amountCents: true } });
-  const n = (v: bigint | null) => Number(v ?? 0);
+  const n = (v: bigint | null | undefined) => Number(v ?? 0);
   const reservedCents = reserved._sum.amountCents ?? 0;
   return {
-    lifetimeGrossCents: n(rows?.gross ?? null),
-    lifetimeCommissionCents: n(rows?.commission ?? null),
-    lifetimeNetCents: n(rows?.net ?? null),
-    refundsCents: n(rows?.refunds ?? null),
-    paidOutCents: n(rows?.paid ?? null),
-    pendingClearanceCents: n(rows?.pending ?? null),
+    lifetimeGrossCents: n(row?.gross),
+    lifetimeCommissionCents: n(row?.commission),
+    lifetimeNetCents: n(row?.net),
+    refundsCents: n(row?.refunds),
+    paidOutCents: n(row?.paid),
+    pendingClearanceCents: n(row?.pending),
     reservedForPayoutsCents: reservedCents,
-    availableCents: n(rows?.cleared ?? null) - reservedCents,
+    availableCents: n(row?.cleared) - reservedCents,
   };
 }
 
 async function lockVendor(tx: Tx, vendorId: string) {
-  await tx.$queryRaw`SELECT "id" FROM "Vendor" WHERE "id" = ${vendorId} FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM Vendor WHERE id = ${vendorId} FOR UPDATE`;
 }
 
 export const payoutRequestSchema = z.object({ amountCents: z.number().int().positive().max(100_000_000) });

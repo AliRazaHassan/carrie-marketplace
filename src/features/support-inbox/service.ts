@@ -36,10 +36,10 @@ export async function listSupportConversations(params: {
       ...(params.q?.trim()
         ? {
             OR: [
-              { subject: { contains: params.q.trim(), mode: "insensitive" } },
-              { lastMessageText: { contains: params.q.trim(), mode: "insensitive" } },
-              { user: { email: { contains: params.q.trim(), mode: "insensitive" } } },
-              { user: { name: { contains: params.q.trim(), mode: "insensitive" } } },
+              { subject: { contains: params.q.trim() } },
+              { lastMessageText: { contains: params.q.trim() } },
+              { user: { email: { contains: params.q.trim() } } },
+              { user: { name: { contains: params.q.trim() } } },
             ],
           }
         : {}),

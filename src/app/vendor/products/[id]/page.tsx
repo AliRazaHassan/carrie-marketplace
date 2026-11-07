@@ -57,7 +57,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
             title: product.title,
             description: product.description,
             categoryId: product.categoryId,
-            tags: product.tags.join(", "),
+            tags: (Array.isArray(product.tags) ? product.tags : []).join(", "),
             shippingInfo: product.shippingInfo ?? "",
             returnInfo: product.returnInfo ?? "",
             variants: product.variants.map((v) => ({ id: v.id, name: v.name, sku: v.sku, options: Object.entries(v.options as Record<string, string>).map(([k, val]) => `${k}:${val}`).join(", "), price: (v.priceCents / 100).toFixed(2), salePrice: v.salePriceCents != null ? (v.salePriceCents / 100).toFixed(2) : "", stock: String(v.stock), isActive: v.isActive })),

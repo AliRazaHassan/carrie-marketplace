@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { STATE, expectNoHorizontalOverflow, expectToast, snap, uid } from "./helpers";
+import { STATE, VENDOR_B, ensureVendorPayoutBalance, expectNoHorizontalOverflow, expectToast, snap, uid } from "./helpers";
 
 test.describe("UC-12 commissions, vendor earnings and manual payouts", () => {
   test("vendor requests a payout; admin approves and records the manual transfer", async ({ browser, viewport }, testInfo) => {
     const opts = viewport ? { viewport } : {};
+    await ensureVendorPayoutBalance(VENDOR_B.email, 2500);
     const vendorCtx = await browser.newContext({ storageState: STATE.vendorB, ...opts });
     const vendor = await vendorCtx.newPage();
     await vendor.goto("/vendor/earnings");

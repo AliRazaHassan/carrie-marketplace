@@ -1,0 +1,29 @@
+# Local MySQL 8 for development and tests (GreenGeeks-compatible).
+# Prefer: docker compose up -d
+# Or: npm run db:start (uses Compose when Docker is available, else local mysqld).
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: carrie-marketplace-mysql
+    restart: unless-stopped
+    ports:
+      - "${DEV_DB_PORT:-3306}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: marketplace_dev_only
+      MYSQL_USER: marketplace
+      MYSQL_PASSWORD: marketplace_dev_only
+    volumes:
+      - carrie_mysql_data:/var/lib/mysql
+      - ./scripts/mysql-init:/docker-entrypoint-initdb.d:ro
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=caching_sha2_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pmarketplace_dev_only"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  carrie_mysql_data:

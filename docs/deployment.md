@@ -5,25 +5,26 @@ This document is the runbook for whoever deploys.
 
 ## Recommended shape
 
-One Node.js web service plus managed PostgreSQL, on a host with a **persistent disk** (uploads are stored on local disk):
-e.g. Render, Railway, Fly.io or a small VPS. Serverless hosts (e.g. Vercel) would need an object-storage driver, which
-is not implemented.
+One Node.js web service plus **MySQL 8** (Carrie GreenGeeks MySQL or equivalent), on a host with a **persistent disk**
+(uploads are stored on local disk): e.g. GreenGeeks Node app, Render web + remote MySQL, Railway, Fly.io or a small VPS.
+Serverless hosts (e.g. Vercel) would need an object-storage driver, which is not implemented.
+
+Carrie owns the production MySQL billing. Ask her for host, database name, user, password, and whether “Setup Node App”
+is enabled. Wire `DATABASE_URL` on the host she pays for — see [`mysql-handoff.md`](mysql-handoff.md).
 
 ## Render staging demo (Blueprint)
 
-`render.yaml` defines a **demo** on free plans: one web service and one PostgreSQL database, sandbox payments, no
-email or AI, and the labeled demo seed. In Render: **New → Blueprint → pick this GitHub repo → Apply**, and enter a
-strong `SEED_ADMIN_PASSWORD` when prompted. `APP_URL` is optional; the app falls back to Render's
-`RENDER_EXTERNAL_URL`.
+`render.yaml` defines a **demo** web service on a free plan with sandbox payments and the labeled demo seed. It does
+**not** provision Render Postgres — set `DATABASE_URL` to Carrie’s MySQL when applying the Blueprint. Enter a strong
+`SEED_ADMIN_PASSWORD` when prompted. `APP_URL` is optional; the app falls back to Render's `RENDER_EXTERNAL_URL`.
 
-Free-plan limits: the service sleeps after about 15 minutes idle (the first request then takes about a minute), the
-free database expires after 30 days, and uploaded images are lost on each deploy (the demo placeholders are restored
-automatically). Demo vendor and customer accounts use the public demo password from the README, so treat this
-deployment as public test data only.
+Free-plan limits: the service sleeps after about 15 minutes idle (the first request then takes about a minute), and
+uploaded images are lost on each deploy (the demo placeholders are restored automatically). Demo vendor and customer
+accounts use the public demo password from the README, so treat this deployment as public test data only.
 
 ## Steps
 
-1. Create a PostgreSQL 15+ database (UTF8). Note its connection string.
+1. Create a MySQL 8 database (utf8mb4). Note its connection string (`mysql://user:pass@host:3306/dbname`).
 2. Set environment variables from `.env.example`:
    - `DATABASE_URL`, `APP_URL` (the public **https** URL — cookies become `Secure` automatically)
    - `SESSION_SECRET`, `CRON_SECRET` — 48 random bytes each

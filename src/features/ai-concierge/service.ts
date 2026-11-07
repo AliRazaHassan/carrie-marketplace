@@ -195,11 +195,12 @@ async function runLlm(history: { role: string; content: string }[], message: str
 }
 
 /** Deterministic, catalog-grounded assistant used when no LLM is configured or it fails. */
-async function runCatalogMode(history: { role: string; content: string; productIds?: string[] }[], message: string, ctx: ToolContext) {
+async function runCatalogMode(history: { role: string; content: string; productIds?: unknown }[], message: string, ctx: ToolContext) {
   const intent = parseIntent(message);
   const toolLog: unknown[] = [{ intent }];
   const base = { mode: "catalog-search" as const, tokensIn: 0, tokensOut: 0, toolLog };
-  const lastShown = [...history].reverse().find((m) => m.role === "assistant" && m.productIds && m.productIds.length)?.productIds ?? [];
+  const lastShownRaw = [...history].reverse().find((m) => m.role === "assistant" && Array.isArray(m.productIds) && m.productIds.length)?.productIds;
+  const lastShown = Array.isArray(lastShownRaw) ? lastShownRaw.filter((id): id is string => typeof id === "string") : [];
 
   if (intent.kind === "greeting") {
     return { ...base, reply: "Hi! Tell me what you're shopping for — for example “a gift under $50” or “something for a new homeowner” — and I'll find matching products from our shops.", links: [] };

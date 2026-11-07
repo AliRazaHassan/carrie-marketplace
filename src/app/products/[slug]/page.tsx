@@ -6,6 +6,7 @@ import { getPublicProduct, searchProducts } from "@/features/catalog/service";
 import { getPageSettings, dateFmt } from "@/lib/page-data";
 import { ProductGrid } from "@/components/product-card";
 import { ProductPurchase } from "@/components/client/product-purchase";
+import { asStringArray } from "@/lib/json-array";
 
 type Params = Promise<{ slug: string }>;
 
@@ -61,9 +62,9 @@ export default async function ProductPage({ params }: { params: Params }) {
         <section className="lg:col-span-2">
           <h2 className="text-xl font-semibold">About this item</h2>
           <div className="prose-plain mt-3 whitespace-pre-line text-ink-soft">{product.description}</div>
-          {product.tags.length > 0 && (
+          {asStringArray(product.tags).length > 0 && (
             <ul className="mt-4 flex flex-wrap gap-2" aria-label="Tags">
-              {product.tags.map((t) => (
+              {asStringArray(product.tags).map((t) => (
                 <li key={t}><Link href={`/products?q=${encodeURIComponent(t)}`} className="rounded-full bg-sand px-3 py-1 text-xs text-ink-soft hover:bg-line">{t}</Link></li>
               ))}
             </ul>

@@ -55,15 +55,15 @@ export async function getAdminOverview(range: DateRange) {
   ]);
 
   const daily = await db.$queryRaw<{ day: Date; sales: bigint; orders: bigint }[]>`
-    SELECT date_trunc('day', "paidAt") AS day, SUM("totalCents") AS sales, COUNT(*) AS orders
-    FROM "Order" WHERE "paidAt" >= ${range.from} AND "paidAt" <= ${range.to}
-    GROUP BY 1 ORDER BY 1`;
+    SELECT DATE(paidAt) AS day, SUM(totalCents) AS sales, COUNT(*) AS orders
+    FROM \`Order\` WHERE paidAt >= ${range.from} AND paidAt <= ${range.to}
+    GROUP BY DATE(paidAt) ORDER BY day`;
 
   const topVendors = await db.$queryRaw<{ id: string; name: string; gross: bigint; commission: bigint }[]>`
-    SELECT v."id", v."name", SUM(e."grossCents") AS gross, SUM(e."commissionCents") AS commission
-    FROM "VendorLedgerEntry" e JOIN "Vendor" v ON v."id" = e."vendorId"
-    WHERE e."type" IN ('SALE','REFUND') AND e."createdAt" >= ${range.from} AND e."createdAt" <= ${range.to}
-    GROUP BY v."id", v."name" ORDER BY gross DESC LIMIT 5`;
+    SELECT v.id, v.name, SUM(e.grossCents) AS gross, SUM(e.commissionCents) AS commission
+    FROM VendorLedgerEntry e JOIN Vendor v ON v.id = e.vendorId
+    WHERE e.type IN ('SALE','REFUND') AND e.createdAt >= ${range.from} AND e.createdAt <= ${range.to}
+    GROUP BY v.id, v.name ORDER BY gross DESC LIMIT 5`;
 
   const [recentOrders, newCustomers, prevSales] = await Promise.all([
     db.order.findMany({

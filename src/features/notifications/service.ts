@@ -40,12 +40,22 @@ export async function deliverPending(limit = 25): Promise<{ sent: number; failed
     if (deferred > 0) logger.warn("notifications_deferred_no_email_provider", { deferred, provider: provider.name });
     return { sent: 0, failed: 0, deferred, provider: provider.name, configured: false };
   }
-  const due = await db.$queryRaw<{ id: string }[]>`
-    UPDATE "Notification" SET "nextAttemptAt" = now() + interval '5 minutes'
-    WHERE "id" IN (
-      SELECT "id" FROM "Notification" WHERE "status" = 'PENDING' AND "nextAttemptAt" <= now()
-      ORDER BY "createdAt" LIMIT ${limit} FOR UPDATE SKIP LOCKED
-    ) RETURNING "id"`;
+  // Claim due rows: lock with SKIP LOCKED, then bump nextAttemptAt so concurrent workers skip them.
+  const due = await db.$transaction(async (tx) => {
+    const claimed = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM Notification
+      WHERE status = 'PENDING' AND nextAttemptAt <= NOW(3)
+      ORDER BY createdAt
+      LIMIT ${limit}
+      FOR UPDATE SKIP LOCKED`;
+    for (const row of claimed) {
+      await tx.$executeRaw`
+        UPDATE Notification
+        SET nextAttemptAt = DATE_ADD(NOW(3), INTERVAL 5 MINUTE)
+        WHERE id = ${row.id}`;
+    }
+    return claimed;
+  });
   let sent = 0;
   let failed = 0;
   for (const { id } of due) {

@@ -69,7 +69,7 @@ export default async function AdminVendorPage({ params }: { params: Promise<{ id
         <Card title="Application">
           {v.application ? (
             <dl className="space-y-2 text-sm">
-              <div><dt className="text-muted">Categories</dt><dd>{v.application.productCategories.join(", ")}</dd></div>
+              <div><dt className="text-muted">Categories</dt><dd>{(Array.isArray(v.application.productCategories) ? v.application.productCategories : []).join(", ")}</dd></div>
               <div><dt className="text-muted">What they sell</dt><dd className="whitespace-pre-line">{v.application.productSummary}</dd></div>
               <div className="grid grid-cols-2 gap-2">
                 <div><dt className="text-muted">Est. products</dt><dd>{v.application.estimatedSkuCount ?? "—"}</dd></div>

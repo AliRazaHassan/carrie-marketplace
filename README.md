@@ -10,18 +10,18 @@ Built for Carrie Miller. Current delivery status, verified vs. blocked items, an
 
 ## Stack
 
-Next.js 15 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS v4 · PostgreSQL + Prisma migrations ·
+Next.js 15 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS v4 · MySQL 8 + Prisma migrations ·
 zod validation · Stripe adapter (sandbox gateway for development) · Vitest · Playwright.
 
 ## Quick start (local)
 
-Requirements: Node 20.18+ (22 recommended). No Docker or system PostgreSQL needed — development uses an embedded
-PostgreSQL server that the project downloads and runs for you.
+Requirements: Node 20.18+ (22 recommended) and MySQL 8 — either Docker Desktop (`docker compose up -d`) or a local
+MySQL install. `npm run db:start` prefers Docker Compose and falls back to local `mysqld`.
 
 ```bash
 npm install
 cp .env.example .env          # then replace the three "replace-with-…" secrets
-npm run db:start              # embedded PostgreSQL on localhost:54329 (keep this terminal open)
+npm run db:start              # MySQL on localhost:3306 (keep this terminal open if using local mysqld)
 npx prisma migrate deploy     # create tables
 npm run db:seed               # labeled demo data (fictitious shops, customers, orders)
 npm run dev                   # http://localhost:3000
@@ -48,7 +48,7 @@ Niche: **Health + Wellness + Fitness**.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` / `build` / `start` | Next.js development server, production build, production server |
-| `npm run db:start` | Embedded PostgreSQL for development (creates `marketplace`, `marketplace_test`, `marketplace_e2e`) |
+| `npm run db:start` | Local MySQL 8 for development (creates `marketplace`, `marketplace_test`, `marketplace_e2e`) |
 | `npm run db:migrate` | Create a new migration during development (`prisma migrate dev`) |
 | `npm run db:deploy` | Apply migrations (production / CI) |
 | `npm run db:seed` | Seed demo data into an **empty** database (`-- --reset` wipes a localhost DB first) |
