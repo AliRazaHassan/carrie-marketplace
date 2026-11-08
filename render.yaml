@@ -1,8 +1,7 @@
 # Render Blueprint — Carrie Vendor Acquisition (standalone)
 # Bind: npm start uses 0.0.0.0:$PORT (Render injects PORT).
 # Free Postgres already exists (carrie-vendor-acquisition-db); do not declare
-# databases here — workspace is at the 25-resource cap and fromDatabase links
-# the existing instance by name.
+# databases here — fromDatabase links the existing instance by name.
 services:
   - type: web
     name: carrie-vendor-acquisition
@@ -20,9 +19,9 @@ services:
           name: carrie-vendor-acquisition-db
           property: connectionString
       - key: SESSION_SECRET
-        value: iRbRM37EoKgkiImMDhKJ_ak9G4KKHJznHXvgtR-ptC7IdiJPxY44Kic6Rs1sJOJn
+        value: HTeVT-g8oWv7fg5UPUWKZcUALjeOvcPz3KbFW77Otb_d3wSZti9L6EwXcNu16v--
       - key: CRON_SECRET
-        value: jFp_la1h6vo86soUyjdx_X-rl0NNdTyZGM2nbHFoHO0
+        value: BYk9HkMM78whiEip4yByQ7yyJkN8byKS8Gf_BpX4WF8
       - key: APP_URL
         value: https://carrie-vendor-acquisition.onrender.com
       - key: AI_PROVIDER
@@ -36,7 +35,7 @@ services:
       - key: ADMIN_EMAIL
         value: admin@example.com
       - key: ADMIN_PASSWORD
-        value: gh5Tzut4SB1bM-VZnIWUHjJc
+        value: bzlilpggafWG6dbwEFiwX-QY
       - key: ADMIN_NAME
         value: Acquisition Admin
       - key: SEED_ALLOW_PRODUCTION

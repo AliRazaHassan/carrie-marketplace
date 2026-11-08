@@ -16,6 +16,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:push": "prisma db push",
+    "admin:sync": "tsx scripts/sync-admin.ts",
+    "campaign:open-founding": "tsx scripts/open-founding-campaign.ts",
     "test": "vitest run",
     "jobs:run": "tsx scripts/run-jobs.ts"
   },

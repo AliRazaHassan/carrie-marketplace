@@ -5,6 +5,7 @@ import { discoverySourceStatuses } from "@/features/vendor-acquisition/discovery
 import { DEFAULT_WEIGHTS, FACTOR_LABELS } from "@/features/vendor-acquisition/scoring";
 import { Card, Notice, PageHeader } from "@/components/ui";
 import { getSettings } from "@/features/settings/service";
+import { env } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Acquisition settings" };
 
@@ -12,35 +13,116 @@ export default async function AcquisitionSettingsPage() {
   await requirePageActor("/admin/acquisition/settings", "ADMIN");
   const settings = await getSettings();
   const sources = discoverySourceStatuses();
+  const e = env();
   const weights = { ...DEFAULT_WEIGHTS, ...((settings.recruitmentWeights ?? {}) as Record<string, number>) };
+  const emailReady = e.EMAIL_PROVIDER === "resend" && !!e.RESEND_API_KEY;
+  const aiReady = e.AI_PROVIDER === "openai" && !!e.OPENAI_API_KEY;
+  const placesReady = !!process.env.GOOGLE_PLACES_API_KEY?.trim();
+  const readyCount = sources.filter((s) => s.available).length;
+
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={<Link href="/admin/acquisition" className="hover:underline">← Command Center</Link>} title="Acquisition settings" description="Integration status and scoring weights. Secrets stay in environment variables." />
-      <Notice tone="neutral">Edit recruitment categories, target location, and score weights under <Link href="/admin/settings" className="underline">Admin → Settings</Link>.</Notice>
+      <PageHeader
+        eyebrow={<Link href="/admin/acquisition" className="hover:underline">← Command Center</Link>}
+        title="Acquisition settings"
+        description="Readiness checklist and scoring. Secrets stay in Render environment variables — never paste keys into chat."
+      />
+
+      <Card title="Ship-ready checklist">
+        <ul className="space-y-2 text-sm">
+          <li className="flex justify-between border-b border-line py-2">
+            <span>Manual lead create + pipeline</span>
+            <span className="text-ok-700">Ready</span>
+          </li>
+          <li className="flex justify-between border-b border-line py-2">
+            <span>Inbound Founding Sellers (campaign Live)</span>
+            <span className="text-muted">Control on Campaigns page</span>
+          </li>
+          <li className="flex justify-between border-b border-line py-2">
+            <span>Google Places discovery</span>
+            <span className={placesReady ? "text-ok-700" : "text-muted"}>{placesReady ? "Configured" : "Needs GOOGLE_PLACES_API_KEY"}</span>
+          </li>
+          <li className="flex justify-between border-b border-line py-2">
+            <span>Email delivery</span>
+            <span className={emailReady ? "text-ok-700" : "text-muted"}>
+              {emailReady ? "Resend configured" : "Log mode (EMAIL_PROVIDER=log)"}
+            </span>
+          </li>
+          <li className="flex justify-between border-b border-line py-2">
+            <span>AI outreach assist</span>
+            <span className={aiReady ? "text-ok-700" : "text-muted"}>
+              {aiReady ? "OpenAI configured" : "Heuristic / template mode (AI_PROVIDER=none)"}
+            </span>
+          </li>
+          <li className="flex justify-between py-2">
+            <span>Discovery sources ready</span>
+            <span className="tabular-nums">{readyCount}/{sources.length}</span>
+          </li>
+        </ul>
+      </Card>
+
+      {!placesReady && (
+        <Notice tone="neutral" title="Optional: Google Places">
+          Set <code className="text-xs">GOOGLE_PLACES_API_KEY</code> on the Render service to unlock Places discovery.
+          Until then, use Website URL research, manual leads, referrals, and inbound applications.
+        </Notice>
+      )}
+      {!emailReady && (
+        <Notice tone="neutral" title="Email is in log mode">
+          Outreach drafts still work and require human approval. Sends are logged server-side until you set{" "}
+          <code className="text-xs">EMAIL_PROVIDER=resend</code> and <code className="text-xs">RESEND_API_KEY</code>.
+        </Notice>
+      )}
+
       <Card title="Scoring weights (effective)">
         <ul className="space-y-1 text-sm">
           {Object.entries(FACTOR_LABELS).map(([k, label]) => (
-            <li key={k} className="flex justify-between border-b border-line py-1"><span>{label}</span><span className="tabular-nums">{weights[k as keyof typeof DEFAULT_WEIGHTS] ?? 0}</span></li>
+            <li key={k} className="flex justify-between border-b border-line py-1">
+              <span>{label}</span>
+              <span className="tabular-nums">{weights[k as keyof typeof DEFAULT_WEIGHTS] ?? 0}</span>
+            </li>
           ))}
         </ul>
       </Card>
-      <Card title="Integration config UX">
+
+      <Card title="Integration status">
         <ul className="space-y-2 text-sm">
           {sources.map((s) => (
             <li key={s.id} className="rounded-xl border border-line px-3 py-2">
-              <div className="flex justify-between"><span className="font-medium">{s.label}</span><span>{s.available ? "Configured" : "Blocked"}</span></div>
-              {s.reason && <p className="text-xs text-muted">{s.reason}</p>}
+              <div className="flex justify-between gap-3">
+                <span className="font-medium">{s.label}</span>
+                <span className={s.available ? "text-ok-700" : "text-muted"}>{s.available ? "Ready" : "Needs setup"}</span>
+              </div>
+              {s.reason && <p className="mt-1 text-xs text-muted">{s.reason}</p>}
+              {!s.available && s.id === "GOOGLE_PLACES" && (
+                <p className="mt-1 text-xs text-muted">Env: GOOGLE_PLACES_API_KEY</p>
+              )}
             </li>
           ))}
           <li className="rounded-xl border border-line px-3 py-2">
-            <div className="flex justify-between"><span className="font-medium">Email (Resend)</span><span>{process.env.EMAIL_PROVIDER === "resend" && process.env.RESEND_API_KEY ? "Configured" : "Blocked / log mode"}</span></div>
+            <div className="flex justify-between">
+              <span className="font-medium">Email</span>
+              <span className={emailReady ? "text-ok-700" : "text-muted"}>{emailReady ? "Resend" : "Log mode"}</span>
+            </div>
+            {!emailReady && <p className="mt-1 text-xs text-muted">Env: EMAIL_PROVIDER=resend, RESEND_API_KEY, EMAIL_FROM</p>}
           </li>
           <li className="rounded-xl border border-line px-3 py-2">
-            <div className="flex justify-between"><span className="font-medium">OpenAI</span><span>{process.env.AI_PROVIDER === "openai" && process.env.OPENAI_API_KEY ? "Configured" : "Template / heuristic mode"}</span></div>
+            <div className="flex justify-between">
+              <span className="font-medium">OpenAI</span>
+              <span className={aiReady ? "text-ok-700" : "text-muted"}>{aiReady ? "Configured" : "Off (heuristics)"}</span>
+            </div>
+            {!aiReady && <p className="mt-1 text-xs text-muted">Env: AI_PROVIDER=openai, OPENAI_API_KEY</p>}
           </li>
           <li className="rounded-xl border border-line px-3 py-2">
-            <div className="flex justify-between"><span className="font-medium">WhatsApp Business</span><span>{process.env.WHATSAPP_ACCESS_TOKEN ? "Configured" : "Blocked"}</span></div>
-            {!process.env.WHATSAPP_ACCESS_TOKEN && <p className="text-xs text-muted">Set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID; only approved templates with opt-in.</p>}
+            <div className="flex justify-between">
+              <span className="font-medium">WhatsApp Business</span>
+              <span className={process.env.WHATSAPP_ACCESS_TOKEN ? "text-ok-700" : "text-muted"}>
+                {process.env.WHATSAPP_ACCESS_TOKEN ? "Configured" : "Needs setup"}
+              </span>
+            </div>
+            {!process.env.WHATSAPP_ACCESS_TOKEN && (
+              <p className="mt-1 text-xs text-muted">Env: WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID (opt-in templates only)</p>
+            )}
           </li>
         </ul>
       </Card>

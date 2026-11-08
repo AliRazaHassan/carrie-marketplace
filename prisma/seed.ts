@@ -41,7 +41,20 @@ async function guard(): Promise<boolean> {
   }
   if (process.argv.includes("--if-empty")) {
     if (users > 0) {
-      console.log("Users already exist; skipping seed (--if-empty).");
+      // Still rotate/sync bootstrap admin from env so Render env updates take effect.
+      const passwordHash = await hashPassword(ADMIN_PASSWORD);
+      await db.user.upsert({
+        where: { email: ADMIN_EMAIL },
+        update: { passwordHash, name: ADMIN_NAME, role: "ADMIN", status: "ACTIVE" },
+        create: {
+          email: ADMIN_EMAIL,
+          passwordHash,
+          name: ADMIN_NAME,
+          role: "ADMIN",
+          status: "ACTIVE",
+        },
+      });
+      console.log("Users already exist; synced admin from env, skipped full seed (--if-empty).");
       return false;
     }
     return true;

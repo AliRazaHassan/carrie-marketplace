@@ -12,13 +12,9 @@ export function FoundingApplyForm({ referralCode, campaignLive }: { referralCode
 
   if (!campaignLive) {
     return (
-      <div className="rounded-2xl border border-line bg-sand/60 p-6 text-sm text-ink-soft">
-        Applications are not open yet. The Founding Seller campaign is still in draft and has not received commercial
-        approval. You can still explore selling at{" "}
-        <a className="underline" href="/sell">
-          /sell
-        </a>
-        .
+      <div className="rounded-2xl border border-line bg-sand/60 p-6 text-sm text-ink-soft" data-testid="founding-closed">
+        Applications are not open yet. An admin must open the Founding Seller campaign (Campaigns → Open applications)
+        before this form accepts submissions. Check back soon, or contact the marketplace support email on the site footer.
       </div>
     );
   }

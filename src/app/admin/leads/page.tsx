@@ -6,7 +6,7 @@ import { dateFmt, first } from "@/lib/page-data";
 import { searchDiscoveryStatus } from "@/features/vendor-recruitment/service";
 import { Card, EmptyState, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { ResearchForm } from "@/components/client/research-form";
-import { JsonForm } from "@/components/client/json-form";
+import { ManualLeadForm } from "@/components/client/manual-lead-form";
 
 export const metadata: Metadata = { title: "Vendor recruitment" };
 const STATUSES: LeadStatus[] = ["DISCOVERED", "QUALIFIED", "OUTREACH_ELIGIBLE", "CONTACTED", "REPLIED", "INTERESTED", "ONBOARDING", "ACTIVE", "REJECTED", "DO_NOT_CONTACT"];
@@ -25,15 +25,7 @@ export default async function AdminRecruitment({ searchParams }: { searchParams:
       <div className="grid gap-6 xl:grid-cols-2">
         <Card title="Research websites"><ResearchForm /></Card>
         <Card title="Add a lead manually">
-          <JsonForm url="/api/admin/leads" resetOnSuccess redirectField="lead" redirectPrefix="/admin/leads/" columns={2} fields={[
-            { name: "businessName", label: "Business name", required: true },
-            { name: "sourceUrl", label: "Where you found them (URL)", kind: "url", required: true },
-            { name: "websiteUrl", label: "Website", kind: "url" },
-            { name: "contactEmail", label: "Public contact email", kind: "email", hint: "Only use an address published by the business" },
-            { name: "category", label: "Category" },
-            { name: "location", label: "Location" },
-            { name: "description", label: "Description", kind: "textarea", wide: true },
-          ]} submitLabel="Add lead" success="Lead added" />
+          <ManualLeadForm />
         </Card>
       </div>
       <Card title={`Leads${status ? ` · ${status.toLowerCase()}` : ""}${due ? " · follow-ups due" : ""}`}>

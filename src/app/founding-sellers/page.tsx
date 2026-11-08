@@ -39,11 +39,17 @@ export default async function FoundingSellersPage({ searchParams }: { searchPara
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a href="#apply" className="rounded-full bg-brand-700 px-5 py-2.5 text-sm font-medium text-white">
-              Apply
+              {live ? "Apply now" : "Application status"}
             </a>
-            <Link href="/sell" className="rounded-full border border-brand-700/20 bg-white/70 px-5 py-2.5 text-sm font-medium backdrop-blur">
-              Standard seller application
-            </Link>
+            {live ? (
+              <a href="#apply" className="rounded-full border border-brand-700/20 bg-white/70 px-5 py-2.5 text-sm font-medium backdrop-blur">
+                Jump to form
+              </a>
+            ) : (
+              <span className="rounded-full border border-line bg-white/70 px-5 py-2.5 text-sm font-medium text-muted">
+                Applications opening soon
+              </span>
+            )}
           </div>
         </div>
         <div

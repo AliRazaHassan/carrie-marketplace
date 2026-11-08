@@ -63,7 +63,9 @@ export const campaignUpdateSchema = z.object({
     .array(z.object({ key: z.string(), label: z.string(), approved: z.boolean() }))
     .max(40)
     .optional(),
-  action: z.enum(["save", "submit_approval", "approve_commercial", "go_live", "pause", "close"]).optional(),
+  action: z
+    .enum(["save", "submit_approval", "approve_commercial", "go_live", "open_applications", "pause", "close"])
+    .optional(),
 });
 
 export async function updateCampaign(actor: Actor | null, id: string, input: z.infer<typeof campaignUpdateSchema>) {
@@ -95,11 +97,21 @@ export async function updateCampaign(actor: Actor | null, id: string, input: z.i
     patch.commercialApprovedById = admin.userId;
     patch.commercialApprovedAt = new Date();
     patch.status = "APPROVED";
+  } else if (data.action === "open_applications") {
+    // One-shot: approve commercial terms (mark incentives approved) and open public apply.
+    const incentives = Array.isArray(campaign.incentivesJson)
+      ? (campaign.incentivesJson as { key: string; label: string; approved: boolean }[]).map((i) => ({
+          ...i,
+          approved: true,
+        }))
+      : PROPOSED_FOUNDING_INCENTIVES.map((i) => ({ ...i, approved: true }));
+    patch.commercialApproved = true;
+    patch.commercialApprovedById = admin.userId;
+    patch.commercialApprovedAt = new Date();
+    patch.incentivesJson = incentives as unknown as Prisma.InputJsonValue;
+    patch.status = "LIVE";
+    patch.landingEnabled = true;
   } else if (data.action === "go_live") {
-    if (!campaign.commercialApproved && data.action === "go_live") {
-      const fresh = await db.recruitmentCampaign.findUniqueOrThrow({ where: { id } });
-      if (!fresh.commercialApproved) throw new AppError("FORBIDDEN", "Commercial approval is required before going live");
-    }
     const fresh = await db.recruitmentCampaign.findUniqueOrThrow({ where: { id } });
     if (!fresh.commercialApproved) throw new AppError("FORBIDDEN", "Commercial approval is required before going live");
     patch.status = "LIVE";
@@ -163,14 +175,17 @@ export async function submitPublicApplication(input: z.input<typeof publicApplic
 
   const settings = await db.appSettings.findUnique({ where: { id: 1 } });
   const weights = { ...DEFAULT_WEIGHTS, ...((settings?.recruitmentWeights ?? {}) as Partial<Record<FactorKey, number>>) };
+  const targetCategories = Array.isArray(settings?.recruitmentCategories)
+    ? (settings!.recruitmentCategories as string[]).filter((x) => typeof x === "string")
+    : [];
   const sc = scoreLead(
     {
       text: `${data.businessName} ${data.productSummary} ${data.category ?? ""}`,
       leadCategory: data.category ?? null,
       leadLocation: [data.city, data.country].filter(Boolean).join(", ") || null,
-      targetCategories: settings?.recruitmentCategories ?? [],
+      targetCategories,
       targetLocation: settings?.recruitmentTargetLocation ?? null,
-      marketplaceCategories: (settings?.recruitmentCategories ?? []).map((name) => ({ name, productCount: 0 })),
+      marketplaceCategories: targetCategories.map((name) => ({ name, productCount: 0 })),
       https: !!data.websiteUrl?.startsWith("https"),
       hasTitle: true,
       hasDescription: true,

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requirePageActor } from "@/lib/auth/server";
+import { LogoutButton } from "@/components/client/logout-button";
 
 const NAV = [
   { href: "/admin/acquisition", label: "Command Center" },
@@ -33,11 +34,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                 {n.label}
               </Link>
             ))}
-            <form action="/api/auth/logout" method="post">
-              <button type="submit" className="rounded-full px-3 py-1.5 text-muted hover:bg-sand">
-                Sign out
-              </button>
-            </form>
+            <LogoutButton />
           </nav>
         </div>
       </header>

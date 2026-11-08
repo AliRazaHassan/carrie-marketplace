@@ -1,0 +1,30 @@
+# Free-tier cron keepalive for the standalone Render web service.
+# Ali: add repository secrets CRON_SECRET and VENDOR_ACQ_BASE_URL
+# (https://carrie-vendor-acquisition.onrender.com) — or create a Render cron
+# after freeing one Hobby slot (see deploy doc).
+name: Vendor acquisition cron ping
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: POST /api/cron/run
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          BASE_URL: ${{ secrets.VENDOR_ACQ_BASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CRON_SECRET:-}" ] || [ -z "${BASE_URL:-}" ]; then
+            echo "Missing CRON_SECRET or VENDOR_ACQ_BASE_URL repo secrets — skipping."
+            exit 0
+          fi
+          curl -fsS -X POST "${BASE_URL%/}/api/cron/run" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+          echo
