@@ -161,7 +161,9 @@ export async function processAgentJobs(limit = 10) {
             } as Prisma.InputJsonValue,
           },
         });
-        result = { deferred: true };
+        // A deferred job is not a successful acquisition outcome.
+        // Explicitly fail until the appropriate integration/workflow is implemented.
+        throw new AppError("INTEGRATION_UNAVAILABLE", `${job.kind} agent requires its dedicated workflow; no work was executed`);
       } else if (job.kind === "CAMPAIGN" || job.kind === "ONBOARDING") {
         throw new AppError("FORBIDDEN", "This job kind requires human approval gates and dedicated workflows");
       }
@@ -174,7 +176,7 @@ export async function processAgentJobs(limit = 10) {
     } catch (err) {
       const message = err instanceof Error ? err.message.slice(0, 500) : "failed";
       const attempts = job.attempts + 1;
-      const retry = attempts < job.maxAttempts;
+      const retry = attempts < job.maxAttempts && !(err instanceof AppError && (err.message.includes("requires its dedicated workflow") || err.message.includes("requires human approval")));
       const backoffMs = Math.min(3_600_000, 1000 * 2 ** Math.min(attempts, 8));
       await db.agentJob.update({
         where: { id: job.id },
