@@ -43,8 +43,8 @@ export async function commandCenterMetrics(actor: Actor | null) {
     countWhere({ status: { in: ["APPROVED", "AGREEMENT_PENDING"] } }),
     countWhere({ status: { in: ["ACTIVE"] } }),
     countWhere({ status: { in: ["REJECTED", "DO_NOT_CONTACT"] } }),
-    // First-order activation requires Carrie marketplace bridge (optional). Until linked, report 0.
-    Promise.resolve(0),
+    // First-order attribution is not available until actual Carrie order integration exists.
+    Promise.resolve(null as number | null),
   ]);
 
   const byStatus = await db.vendorLead.groupBy({ by: ["status"], _count: true });
@@ -106,7 +106,7 @@ export async function commandCenterMetrics(actor: Actor | null) {
       vendorAcquisitionCost: null as number | null, // unknown without spend tracking
       outreachResponseRatePct: draftsSent ? conversion(draftsSent, replies) : null,
       catalogAcceptanceRatePct: catalogsTotal ? conversion(catalogsTotal, catalogsOk) : null,
-      firstOrderActivationRatePct: activated ? conversion(activated, firstOrders) : null,
+      firstOrderActivationRatePct: firstOrders === null ? null : activated ? conversion(activated, firstOrders) : null,
       vendorPerformanceAfterOnboarding: {
         note: "Pre-launch: performance reflects only recorded orders for acquisition-linked vendors.",
         activatedVendors: activated,
