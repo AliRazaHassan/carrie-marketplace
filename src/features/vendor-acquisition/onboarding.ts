@@ -112,10 +112,13 @@ export async function updateOnboardingStep(actor: Actor | null, leadId: string, 
   item.note = data.note;
 
   const nextIncomplete = ONBOARDING_STEPS.find((s) => !checklist.find((c) => c.key === s.key)?.done);
-  const allRequired = ONBOARDING_STEPS.filter((s) => s.requiredForActivation).every((s) => checklist.find((c) => c.key === s.key)?.done);
+  // Activation is the final action, not a prerequisite to itself.
+  const allRequired = ONBOARDING_STEPS.filter((s) => s.requiredForActivation && s.key !== "VENDOR_ACTIVATED").every(
+    (s) => checklist.find((c) => c.key === s.key)?.done,
+  );
 
-  if (data.key === "VENDOR_ACTIVATED" && data.done && !allRequired) {
-    throw new AppError("CONFLICT", "Cannot activate vendor until all required onboarding checks are complete");
+  if (data.key === "VENDOR_ACTIVATED" && data.done && (!allRequired || !row.vendorRef)) {
+    throw new AppError("CONFLICT", "Cannot activate vendor until all required checks are complete and a Carrie vendor reference is linked");
   }
 
   const updated = await db.vendorOnboarding.update({
@@ -129,6 +132,9 @@ export async function updateOnboardingStep(actor: Actor | null, leadId: string, 
 
   if (data.key === "VENDOR_ACTIVATED" && data.done) {
     await db.vendorLead.update({ where: { id: leadId }, data: { status: "ACTIVE", operationalReady: true } });
+  } else if (!allRequired || !checklist.find((c) => c.key === "VENDOR_ACTIVATED")?.done) {
+    // Revoking a required step must revoke local activation as well.
+    await db.vendorLead.updateMany({ where: { id: leadId, status: "ACTIVE" }, data: { status: "ONBOARDING", operationalReady: false } });
   }
 
   await db.outreachActivity.create({
