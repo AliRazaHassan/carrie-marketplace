@@ -16,7 +16,7 @@ export default async function AcquisitionCommandCenter() {
   const sources = discoverySourceStatuses();
   const o = metrics.overview;
 
-  const tiles: { label: string; value: number; href: string }[] = [
+  const tiles: { label: string; value: number | null; href: string }[] = [
     { label: "Discovered", value: o.totalDiscovered, href: "/admin/acquisition/pipeline" },
     { label: "Unique (with domain)", value: o.uniqueVendors, href: "/admin/acquisition/pipeline" },
     { label: "Verified", value: o.verifiedBusinesses, href: "/admin/acquisition/pipeline?q=" },
@@ -57,7 +57,7 @@ export default async function AcquisitionCommandCenter() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {tiles.map((t) => (
           <Link key={t.label} href={t.href} className="rounded-2xl border border-line bg-white/80 p-4 hover:bg-sand/40">
-            <div className="text-2xl font-semibold tabular-nums">{t.value}</div>
+            <div className="text-2xl font-semibold tabular-nums">{t.value ?? "—"}</div>
             <div className="mt-1 text-xs text-muted">{t.label}</div>
           </Link>
         ))}

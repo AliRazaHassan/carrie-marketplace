@@ -13,7 +13,7 @@ import { hashPassword } from "@/lib/auth/password";
 import { ensureFoundingCampaign } from "@/features/vendor-acquisition/campaigns";
 
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "admin@example.com").toLowerCase();
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || process.env.SEED_ADMIN_PASSWORD || "AdminPass-2026!";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || process.env.SEED_ADMIN_PASSWORD;
 const ADMIN_NAME = process.env.ADMIN_NAME || "Acquisition Admin";
 
 async function guard(): Promise<boolean> {
@@ -41,20 +41,8 @@ async function guard(): Promise<boolean> {
   }
   if (process.argv.includes("--if-empty")) {
     if (users > 0) {
-      // Still rotate/sync bootstrap admin from env so Render env updates take effect.
-      const passwordHash = await hashPassword(ADMIN_PASSWORD);
-      await db.user.upsert({
-        where: { email: ADMIN_EMAIL },
-        update: { passwordHash, name: ADMIN_NAME, role: "ADMIN", status: "ACTIVE" },
-        create: {
-          email: ADMIN_EMAIL,
-          passwordHash,
-          name: ADMIN_NAME,
-          role: "ADMIN",
-          status: "ACTIVE",
-        },
-      });
-      console.log("Users already exist; synced admin from env, skipped full seed (--if-empty).");
+      // Never silently reset credentials during routine deployments.
+      console.log("Users already exist; skipped bootstrap seed (--if-empty).");
       return false;
     }
     return true;
@@ -98,6 +86,9 @@ async function main() {
     },
   });
 
+  if (!ADMIN_PASSWORD || ADMIN_PASSWORD.length < 16) {
+    throw new Error("ADMIN_PASSWORD of at least 16 characters is required to bootstrap an admin.");
+  }
   const passwordHash = await hashPassword(ADMIN_PASSWORD);
   const admin = await db.user.upsert({
     where: { email: ADMIN_EMAIL },

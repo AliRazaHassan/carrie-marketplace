@@ -9,7 +9,7 @@ services:
     plan: free
     region: oregon
     buildCommand: npm ci --include=dev && npx prisma generate && npm run build
-    startCommand: npx prisma migrate deploy && npx tsx prisma/seed.ts --if-empty && npm start
+    startCommand: npx prisma migrate deploy && npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
@@ -19,9 +19,9 @@ services:
           name: carrie-vendor-acquisition-db
           property: connectionString
       - key: SESSION_SECRET
-        value: HTeVT-g8oWv7fg5UPUWKZcUALjeOvcPz3KbFW77Otb_d3wSZti9L6EwXcNu16v--
+        generateValue: true
       - key: CRON_SECRET
-        value: BYk9HkMM78whiEip4yByQ7yyJkN8byKS8Gf_BpX4WF8
+        generateValue: true
       - key: APP_URL
         value: https://carrie-vendor-acquisition.onrender.com
       - key: AI_PROVIDER
@@ -31,12 +31,10 @@ services:
       - key: MARKETPLACE_NAME
         value: Carrie Marketplace
       - key: MARKETPLACE_SUPPORT_EMAIL
-        value: support@example.com
+        sync: false
       - key: ADMIN_EMAIL
-        value: admin@example.com
+        sync: false
       - key: ADMIN_PASSWORD
-        value: bzlilpggafWG6dbwEFiwX-QY
+        sync: false
       - key: ADMIN_NAME
         value: Acquisition Admin
-      - key: SEED_ALLOW_PRODUCTION
-        value: "1"
