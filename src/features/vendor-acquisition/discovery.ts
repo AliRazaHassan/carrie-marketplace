@@ -76,7 +76,7 @@ export const placesSearchSchema = z.object({
   neighborhood: z.string().trim().max(80).optional(),
   category: z.string().trim().min(2).max(80),
   keywords: z.string().trim().max(120).optional(),
-  maxResults: z.number().int().min(1).max(20).default(10),
+  maxResults: z.number().int().min(1).max(60).default(10),
 });
 
 type PlacesCandidate = {
@@ -101,43 +101,54 @@ async function fetchPlacesCandidates(query: z.infer<typeof placesSearchSchema>):
     .filter(Boolean)
     .join(" ");
 
-  const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Goog-Api-Key": key,
-      "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.websiteUri,places.nationalPhoneNumber,places.googleMapsUri,places.types",
-    },
-    body: JSON.stringify({ textQuery, pageSize: query.maxResults }),
-  });
-
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    logger.warn("places_search_failed", { status: res.status, body: body.slice(0, 200) });
-    throw new AppError("INTEGRATION_UNAVAILABLE", `Google Places request failed (HTTP ${res.status})`);
+  const items: PlacesCandidate[] = [];
+  const seen = new Set<string>();
+  let nextPageToken: string | undefined;
+  for (let page = 0; page < Math.ceil(query.maxResults / 20); page++) {
+    const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": key,
+        "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.websiteUri,places.nationalPhoneNumber,places.googleMapsUri,places.types,nextPageToken",
+      },
+      body: JSON.stringify({ textQuery, pageSize: Math.min(20, query.maxResults - items.length), ...(nextPageToken ? { pageToken: nextPageToken } : {}) }),
+    });
+    if (!res.ok) {
+      logger.warn("places_search_failed", { status: res.status });
+      throw new AppError("INTEGRATION_UNAVAILABLE", `Google Places request failed (HTTP ${res.status})`);
+    }
+    const json = (await res.json()) as {
+      nextPageToken?: string;
+      places?: Array<{
+        id?: string;
+        displayName?: { text?: string };
+        formattedAddress?: string;
+        websiteUri?: string;
+        nationalPhoneNumber?: string;
+        googleMapsUri?: string;
+        types?: string[];
+      }>;
+    };
+    for (const p of json.places ?? []) {
+      const externalKey = p.id ?? p.googleMapsUri ?? `${p.displayName?.text ?? ""}:${p.formattedAddress ?? ""}`;
+      if (!externalKey || seen.has(externalKey)) continue;
+      seen.add(externalKey);
+      items.push({
+        externalKey,
+        businessName: p.displayName?.text ?? "Unknown business",
+        address: p.formattedAddress,
+        websiteUri: p.websiteUri,
+        phone: p.nationalPhoneNumber,
+        mapsUri: p.googleMapsUri,
+        types: p.types,
+      });
+      if (items.length >= query.maxResults) break;
+    }
+    nextPageToken = json.nextPageToken;
+    if (!nextPageToken || items.length >= query.maxResults) break;
   }
-
-  const json = (await res.json()) as {
-    places?: Array<{
-      id?: string;
-      displayName?: { text?: string };
-      formattedAddress?: string;
-      websiteUri?: string;
-      nationalPhoneNumber?: string;
-      googleMapsUri?: string;
-      types?: string[];
-    }>;
-  };
-
-  return (json.places ?? []).map((p) => ({
-    externalKey: p.id ?? p.googleMapsUri ?? p.displayName?.text ?? "unknown",
-    businessName: p.displayName?.text ?? "Unknown business",
-    address: p.formattedAddress,
-    websiteUri: p.websiteUri,
-    phone: p.nationalPhoneNumber,
-    mapsUri: p.googleMapsUri,
-    types: p.types,
-  }));
+  return items;
 }
 
 export async function startPlacesDiscovery(actor: Actor | null, input: z.infer<typeof placesSearchSchema>) {
@@ -178,7 +189,9 @@ export async function startPlacesDiscovery(actor: Actor | null, input: z.infer<t
           domain = null;
         }
       }
-      const existing = domain ? await db.vendorLead.findUnique({ where: { domain } }) : null;
+      const existing = domain
+        ? await db.vendorLead.findUnique({ where: { domain } })
+        : c.phone ? await db.vendorLead.findFirst({ where: { phone: c.phone, businessName: { equals: c.businessName, mode: "insensitive" } } }) : null;
       if (existing) {
         duplicates += 1;
         await db.discoveryResult.create({
