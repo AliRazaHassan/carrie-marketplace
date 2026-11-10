@@ -48,7 +48,7 @@ export default async function DiscoverPage() {
                 { name: "region", label: "State / region" },
                 { name: "country", label: "Country" },
                 { name: "neighborhood", label: "Neighborhood" },
-                { name: "maxResults", label: "Max results (1–20)", kind: "int" },
+                { name: "maxResults", label: "Max results (1–60)", kind: "int" },
               ]}
               initial={{ maxResults: "10" }}
               extra={{ source: "GOOGLE_PLACES" }}

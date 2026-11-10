@@ -8,6 +8,8 @@ import { AppError, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { scoreLead, DEFAULT_WEIGHTS, segmentForScore, type FactorKey } from "./scoring";
 import { getSettings } from "@/features/settings/service";
+import { placesSearchSchema, startPlacesDiscovery } from "./discovery";
+import { researchSchema, researchWebsites, generateDraft } from "@/features/vendor-recruitment/service";
 
 export const enqueueSchema = z.object({
   kind: z.enum(["DISCOVERY", "RESEARCH", "QUALIFICATION", "CAMPAIGN", "CONVERSATION", "CATALOG", "ONBOARDING", "PERFORMANCE"]),
@@ -90,6 +92,8 @@ async function runQualification(jobId: string, payload: { leadId?: string }) {
     },
     weights,
   );
+  // A numeric score alone does not verify a real vendor.
+  const qualifiedByEvidence = ["VERIFIED", "SUPPORTED"].includes(lead.verificationStatus) && sc.total >= 40;
   // Do not overwrite manually verified score overrides
   const nextScore = lead.scoreOverride ?? sc.total;
   await db.vendorLead.update({
@@ -98,7 +102,7 @@ async function runQualification(jobId: string, payload: { leadId?: string }) {
       score: nextScore,
       scoreBreakdown: (lead.scoreOverride ? lead.scoreBreakdown : (sc.factors as unknown as Prisma.InputJsonValue)) as Prisma.InputJsonValue,
       segment: segmentForScore(nextScore),
-      status: lead.status === "DISCOVERED" || lead.status === "RESEARCHING" ? "QUALIFIED" : lead.status,
+      status: qualifiedByEvidence && (lead.status === "DISCOVERED" || lead.status === "RESEARCHING") ? "QUALIFIED" : lead.status,
     },
   });
   await db.scoreAudit.create({
@@ -113,7 +117,7 @@ async function runQualification(jobId: string, payload: { leadId?: string }) {
   await db.agentActionLog.create({
     data: { jobId, agent: "QUALIFICATION", action: "SCORED", entityType: "VendorLead", entityId: lead.id, detail: { score: nextScore } },
   });
-  return { leadId: lead.id, score: nextScore };
+  return { leadId: lead.id, score: nextScore, qualified: qualifiedByEvidence };
 }
 
 async function runPerformance(jobId: string) {
@@ -147,23 +151,26 @@ export async function processAgentJobs(limit = 10) {
         result = await runQualification(job.id, payload as { leadId?: string });
       } else if (job.kind === "PERFORMANCE") {
         result = await runPerformance(job.id);
-      } else if (job.kind === "DISCOVERY" || job.kind === "RESEARCH" || job.kind === "CATALOG" || job.kind === "CONVERSATION") {
-        // Low-risk bookkeeping only — heavy side effects stay in dedicated services with human gates.
-        await db.agentActionLog.create({
-          data: {
-            jobId: job.id,
-            agent: job.kind,
-            action: "NOOP_GUIDANCE",
-            detail: {
-              message:
-                "Use the dedicated admin tools for this agent type. Automated side effects for outreach/catalog publishing remain approval-gated.",
-              payload,
-            } as Prisma.InputJsonValue,
-          },
-        });
-        // A deferred job is not a successful acquisition outcome.
-        // Explicitly fail until the appropriate integration/workflow is implemented.
-        throw new AppError("INTEGRATION_UNAVAILABLE", `${job.kind} agent requires its dedicated workflow; no work was executed`);
+      } else if (job.kind === "DISCOVERY" || job.kind === "RESEARCH" || job.kind === "CONVERSATION") {
+        // Use existing permission-checked services. No automatic sending or publishing.
+        const creator = job.createdById ? await db.user.findUnique({ where: { id: job.createdById } }) : null;
+        if (!creator || creator.status !== "ACTIVE" || creator.role !== "ADMIN") {
+          throw new AppError("FORBIDDEN", "Job creator must be an active admin");
+        }
+        const actor: Actor = { userId: creator.id, email: creator.email, name: creator.name, role: creator.role };
+        if (job.kind === "DISCOVERY") {
+          const discovery = await startPlacesDiscovery(actor, placesSearchSchema.parse(payload));
+          result = { discoveryJobId: discovery.id, progress: discovery.progressJson };
+        } else if (job.kind === "RESEARCH") {
+          const records = await researchWebsites(actor, researchSchema.parse(payload));
+          result = { researched: records.length, created: records.filter((r) => r.status === "created").length, records };
+        } else {
+          const { leadId } = z.object({ leadId: z.string().min(1) }).parse(payload);
+          const draft = await generateDraft(actor, leadId);
+          result = { leadId, draftId: draft.id, status: "DRAFT", requiresHumanApproval: true };
+        }
+      } else if (job.kind === "CATALOG") {
+        throw new AppError("INTEGRATION_UNAVAILABLE", "Catalog publishing requires an approved marketplace bridge");
       } else if (job.kind === "CAMPAIGN" || job.kind === "ONBOARDING") {
         throw new AppError("FORBIDDEN", "This job kind requires human approval gates and dedicated workflows");
       }
@@ -176,7 +183,7 @@ export async function processAgentJobs(limit = 10) {
     } catch (err) {
       const message = err instanceof Error ? err.message.slice(0, 500) : "failed";
       const attempts = job.attempts + 1;
-      const retry = attempts < job.maxAttempts && !(err instanceof AppError && (err.message.includes("requires its dedicated workflow") || err.message.includes("requires human approval")));
+      const retry = attempts < job.maxAttempts && !(err instanceof AppError && (err.message.includes("requires an approved marketplace bridge") || err.message.includes("requires human approval")));
       const backoffMs = Math.min(3_600_000, 1000 * 2 ** Math.min(attempts, 8));
       await db.agentJob.update({
         where: { id: job.id },
