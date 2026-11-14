@@ -30,7 +30,7 @@ function NavItems({ items }: { items: typeof primary }) {
         const active = pathname === href || (!("exact" in extra) && pathname.startsWith(href + "/"));
         return (
           <Link key={href} href={href} aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors ${active ? "border border-indigo-300/25 bg-indigo-400/20 text-white shadow-[inset_3px_0_0_#9abaff,0_10px_30px_rgba(55,85,215,.15)]" : "border border-transparent text-slate-300 hover:border-white/10 hover:bg-white/10 hover:text-white"}`}>
+            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors ${active ? "glass-nav-active border font-semibold shadow-[inset_3px_0_0_#6385e5]" : "glass-nav-inactive border border-transparent"}`}>
             <Icon size={17} strokeWidth={1.9} aria-hidden="true" />
             <span>{label}</span>
           </Link>
@@ -47,7 +47,7 @@ export function AcquisitionNavigation() {
         <NavItems items={primary} />
       </div>
       <details className="group" open={false}>
-        <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl px-3 py-2 text-[12px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-white/10 hover:text-white">
+        <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl px-3 py-2 text-[12px] font-semibold uppercase tracking-wider text-slate-500 hover:bg-white/70 hover:text-slate-800">
           More tools <ChevronDown size={15} className="transition group-open:rotate-180" />
         </summary>
         <div className="mt-2"><NavItems items={secondary} /></div>
