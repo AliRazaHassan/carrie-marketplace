@@ -69,15 +69,27 @@ export const POST = api(async ({ actor, req }) => {
     };
   }
 
-  if (/find .*vendor|discover|promising/.test(q)) {
+  if (/find .*vendor|discover|promising|search for .*shop/.test(q)) {
+    // Accept an explicit category and location only. An unstructured message
+    // must never produce a bogus queued job that fails schema validation.
+    const match = message.match(/(?:find|discover|search for)\s+(.{2,80}?)\s+(?:vendors?|suppliers?|shops?|stores?)\s+(?:in|near)\s+(.{2,80})/i);
+    if (!match) {
+      return {
+        reply: "To search real California businesses, ask 'Find beauty vendors in Los Angeles' or open Discover vendors and select a category and city. I won't invent businesses.",
+      };
+    }
+    const category = match[1].replace(/^(?:some|local|california)\s+/i, "").trim();
+    const city = match[2].replace(/[.!?]+$/, "").replace(/,?\s*(?:california|ca|usa|united states)$/i, "").trim();
+    if (!category || !city || !process.env.GOOGLE_PLACES_API_KEY?.trim()) {
+      return { reply: "Google Places needs a configured API key, a business category, and a California city. Check Acquisition Settings or use Website URL research." };
+    }
     const job = await enqueueAgentJob(actor, {
       kind: "DISCOVERY",
-      payload: { message },
-      idempotencyKey: `concierge-discovery:${Date.now()}`,
+      payload: { category, city, region: "California", country: "USA", maxResults: 20 },
+      idempotencyKey: `concierge-discovery:${Date.now()}:${actor?.userId ?? "admin"}`,
     });
     return {
-      reply:
-        "Queued a discovery guidance job. Use Discover Vendors (Places / URL research / inbound) for real candidates — I will not invent businesses.",
+      reply: `Queued Google Places discovery for ${category} in ${city}, California (up to 20 candidates). Check Agent Jobs for execution status; no outreach will be sent automatically.`,
       jobId: job.id,
     };
   }
