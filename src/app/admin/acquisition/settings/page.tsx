@@ -25,8 +25,8 @@ export default async function AcquisitionSettingsPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow={<Link href="/admin/acquisition" className="hover:underline">← Command Center</Link>}
-        title="Acquisition settings"
-        description="Readiness checklist and scoring. Secrets stay in Render environment variables — never paste keys into chat."
+        title="Integrations & settings"
+        description="Connect the services needed for discovery, AI assistance, and outreach. API keys are entered securely in Render."
       />
 
       <Card title="Ship-ready checklist">
@@ -83,7 +83,7 @@ export default async function AcquisitionSettingsPage() {
         </div>
       </Card>
 
-      <Card title="Scoring weights (effective)">
+      <details className="glass-panel p-5"><summary className="cursor-pointer text-sm font-semibold text-white">Advanced: Scoring weights</summary><div className="mt-5"><Card title="Scoring weights (effective)">
         <ul className="space-y-1 text-sm">
           {Object.entries(FACTOR_LABELS).map(([k, label]) => (
             <li key={k} className="flex justify-between border-b border-line py-1">
@@ -94,7 +94,8 @@ export default async function AcquisitionSettingsPage() {
         </ul>
       </Card>
 
-      <Card title="Integration status">
+      </div></details>
+      <details className="glass-panel p-5" open><summary className="cursor-pointer text-sm font-semibold text-white">All integrations</summary><div className="mt-5"><Card title="Integration status">
         <ul className="space-y-2 text-sm">
           {sources.map((s) => (
             <li key={s.id} className="rounded-xl border border-line px-3 py-2">
@@ -135,6 +136,7 @@ export default async function AcquisitionSettingsPage() {
           </li>
         </ul>
       </Card>
+      </div></details>
     </div>
   );
 }
