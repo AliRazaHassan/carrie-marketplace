@@ -74,6 +74,16 @@ export async function updateCampaign(actor: Actor | null, id: string, input: z.i
   const campaign = await db.recruitmentCampaign.findUnique({ where: { id } });
   if (!campaign) throw notFound("Campaign");
 
+  // Commercial approval covers specific terms. Any material change to a live
+  // offer must revoke approval and close applications until Carrie re-approves.
+  const changedTerms =
+    (data.commissionRateBps !== undefined && data.commissionRateBps !== campaign.commissionRateBps) ||
+    (data.promoDurationDays !== undefined && data.promoDurationDays !== campaign.promoDurationDays) ||
+    (data.featuredPlacement !== undefined && data.featuredPlacement !== campaign.featuredPlacement) ||
+    (data.exclusivityRequired !== undefined && data.exclusivityRequired !== campaign.exclusivityRequired) ||
+    (data.vendorFacingTerms !== undefined && data.vendorFacingTerms !== campaign.vendorFacingTerms) ||
+    (data.incentivesJson !== undefined && JSON.stringify(data.incentivesJson) !== JSON.stringify(campaign.incentivesJson));
+
   const patch: Prisma.RecruitmentCampaignUpdateInput = {
     name: data.name,
     description: data.description === undefined ? undefined : data.description,
@@ -134,6 +144,14 @@ export async function updateCampaign(actor: Actor | null, id: string, input: z.i
   if (data.action === "save" && data.landingEnabled === true && !campaign.commercialApproved) {
     throw new AppError("FORBIDDEN", "Commercial approval is required before enabling the public landing page");
   }
+  if ((data.action === "save" || data.action === undefined) && changedTerms && campaign.commercialApproved) {
+    patch.commercialApproved = false;
+    patch.commercialApprovedById = null;
+    patch.commercialApprovedAt = null;
+    patch.landingEnabled = false;
+    patch.status = "PENDING_APPROVAL";
+  }
+
   const updated = await db.recruitmentCampaign.update({ where: { id }, data: patch });
   await audit(db, admin, "acquisition.campaign_update", "RecruitmentCampaign", id, { action: data.action ?? "save" });
   return updated;

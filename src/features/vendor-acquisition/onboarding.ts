@@ -117,7 +117,9 @@ export async function updateOnboardingStep(actor: Actor | null, leadId: string, 
     (s) => checklist.find((c) => c.key === s.key)?.done,
   );
 
-  if (data.key === "VENDOR_ACTIVATED" && data.done && (!allRequired || !row.vendorRef)) {
+  const lead = await db.vendorLead.findUnique({ where: { id: leadId }, select: { convertedVendorRef: true } });
+  const verifiedReference = row.vendorRef ?? lead?.convertedVendorRef;
+  if (data.key === "VENDOR_ACTIVATED" && data.done && (!allRequired || !verifiedReference)) {
     throw new AppError("CONFLICT", "Cannot activate vendor until all required checks are complete and a Carrie vendor reference is linked");
   }
 
@@ -125,6 +127,7 @@ export async function updateOnboardingStep(actor: Actor | null, leadId: string, 
     where: { leadId },
     data: {
       checklistJson: checklist as unknown as Prisma.InputJsonValue,
+      vendorRef: row.vendorRef ?? lead?.convertedVendorRef ?? undefined,
       currentStep: nextIncomplete?.key ?? "VENDOR_ACTIVATED",
       completedAt: allRequired && checklist.find((c) => c.key === "VENDOR_ACTIVATED")?.done ? new Date() : null,
     },
