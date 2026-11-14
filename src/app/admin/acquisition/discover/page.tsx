@@ -2,93 +2,123 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePageActor } from "@/lib/auth/server";
 import { discoverySourceStatuses, listDiscoveryJobs } from "@/features/vendor-acquisition/discovery";
-import { Card, EmptyState, Notice, PageHeader } from "@/components/ui";
+import { Card, EmptyState } from "@/components/ui";
 import { ResearchForm } from "@/components/client/research-form";
 import { JsonForm } from "@/components/client/json-form";
 import { dateFmt } from "@/lib/page-data";
+import { Search, MapPin, ArrowLeft, ArrowRight, CheckCircle2, AlertTriangle, Globe2, Clock3 } from "lucide-react";
 
-export const metadata: Metadata = { title: "Discover vendors" };
+export const metadata: Metadata = { title: "Find California vendors | Carrie" };
 
 export default async function DiscoverPage() {
   const actor = await requirePageActor("/admin/acquisition/discover", "ADMIN");
   const sources = discoverySourceStatuses();
   const jobs = await listDiscoveryJobs(actor);
-  const places = sources.find((s) => s.id === "GOOGLE_PLACES");
-
+  const placesReady = !!sources.find((s) => s.id === "GOOGLE_PLACES")?.available;
   return (
-    <div className="space-y-6">
-      <PageHeader eyebrow={<Link href="/admin/acquisition" className="hover:underline">← Command Center</Link>} title="Discover vendors" description="Search California, USA for real business prospects. Choose a category and optionally a city. No invented results." />
-      <Card title="Source status">
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {sources.map((s) => (
-            <li key={s.id} className="rounded-xl border border-line px-3 py-2 text-sm">
-              <div className="flex justify-between gap-2">
-                <span className="font-medium">{s.label}</span>
-                <span className={s.available ? "text-ok-700" : "text-muted"}>{s.available ? "Ready" : "Blocked"}</span>
-              </div>
-              {s.reason && <p className="mt-1 text-xs text-muted">{s.reason}</p>}
-            </li>
-          ))}
-        </ul>
-      </Card>
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Card title="Google Places search">
-          {!places?.available ? (
-            <Notice tone="warn" title="Places API not configured">
-              Set <code>GOOGLE_PLACES_API_KEY</code> in the Render environment, then verify it with a small test search. Results attribution: Powered by Google.
-            </Notice>
-          ) : (
+    <div className="space-y-7">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <Link href="/admin/acquisition" className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft size={14}/> Overview</Link>
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-slate-500"><Search size={15}/> Step 1 of 4</div>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Find the right vendors</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Search real California businesses by category and city. Save the promising ones for review before contacting anyone.</p>
+        </div>
+        <Link href="/admin/acquisition/pipeline" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Next: Review vendors <ArrowRight size={16}/></Link>
+      </div>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,0.7fr)]">
+        <section className="rounded-[20px] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="rounded-xl bg-[#eef3fb] p-3 text-[#27456b]"><MapPin size={21}/></span>
+              <div><h2 className="text-lg font-bold text-slate-900">Search businesses</h2><p className="mt-0.5 text-xs text-slate-500">Powered by Google Places</p></div>
+            </div>
+            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${placesReady ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+              {placesReady ? "Key configured" : "Setup required"}
+            </span>
+          </div>
+          {placesReady ? (
             <JsonForm
               url="/api/admin/acquisition/discovery"
               columns={2}
               fields={[
-                { name: "category", label: "Business category / type", required: true },
-                { name: "keywords", label: "Keywords" },
-                { name: "city", label: "City" },
-                { name: "region", label: "State / region" },
-                { name: "country", label: "Country" },
-                { name: "neighborhood", label: "Neighborhood" },
-                { name: "maxResults", label: "Max results (1–60)", kind: "int" },
+                { name: "category", label: "What kind of businesses?", placeholder: "e.g. beauty stores, pet boutiques, home decor", required: true, wide: true },
+                { name: "city", label: "City", placeholder: "e.g. Los Angeles, San Diego" },
+                { name: "keywords", label: "Optional search keywords", placeholder: "e.g. independent retailer" },
+                { name: "region", label: "State", placeholder: "California" },
+                { name: "country", label: "Country", placeholder: "USA" },
+                { name: "maxResults", label: "Maximum results", kind: "int", hint: "Use 5 for a small test. Up to 60." },
               ]}
-              initial={{ region: "California", country: "USA", maxResults: "20" }}
+              initial={{ region: "California", country: "USA", maxResults: "10" }}
               extra={{ source: "GOOGLE_PLACES" }}
-              submitLabel="Search Places"
-              success="Discovery job finished"
+              submitLabel="Find businesses"
+              success="Business search completed. Review the discovered vendors in Pipeline."
             />
+          ) : (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+              <div className="flex items-center gap-2 font-semibold text-amber-900"><AlertTriangle size={18}/> Google Places connection needed</div>
+              <p className="mt-2 text-[13px] leading-6 text-amber-900/80">Add a valid Google Places API (New) key in Render to search businesses. You can still research a known website below.</p>
+              <Link className="mt-3 inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[13px] font-semibold text-amber-900 shadow-sm" href="/admin/acquisition/settings">Open integration settings <ArrowRight size={14}/></Link>
+            </div>
           )}
-        </Card>
-        <Card title="Website URL research">
-          <ResearchForm />
-        </Card>
+        </section>
+        <div className="space-y-5">
+          <section className="rounded-[20px] border border-slate-200 bg-white p-6">
+            <h2 className="text-base font-bold text-slate-900">How this works</h2>
+            <div className="mt-5 space-y-5">
+              {[
+                ["1", "Choose a category", "Start with the products you want to recruit."],
+                ["2", "Select a city", "Search Los Angeles or another California market."],
+                ["3", "Review the leads", "Check each prospect in your vendor pipeline."],
+              ].map(([n, title, desc]) => (
+                <div key={n} className="flex gap-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700">{n}</span>
+                  <div><h3 className="text-[13px] font-semibold text-slate-800">{title}</h3><p className="mt-1 text-xs leading-5 text-slate-500">{desc}</p></div>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="rounded-[20px] border border-slate-200 bg-white p-6">
+            <div className="flex items-start gap-3"><CheckCircle2 size={19} className="mt-0.5 shrink-0 text-emerald-600"/><div><h3 className="text-[13px] font-semibold text-slate-800">No automatic outreach</h3><p className="mt-1 text-xs leading-5 text-slate-500">Search results are leads to review, not verified sellers. Messaging remains approval-gated.</p></div></div>
+          </section>
+        </div>
       </div>
-      <Card title="Recent discovery jobs">
+      <details className="group rounded-[20px] border border-slate-200 bg-white p-6">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-slate-800">
+          <span className="flex items-center gap-2"><Globe2 size={19} className="text-slate-500"/> Have a business website already? Research it here</span>
+          <span className="text-xs font-medium text-slate-500 group-open:hidden">Expand</span>
+        </summary>
+        <div className="mt-5 border-t border-slate-100 pt-5"><ResearchForm /></div>
+      </details>
+      <section className="rounded-[20px] border border-slate-200 bg-white p-6">
+        <div className="mb-5 flex items-center gap-2"><Clock3 size={19} className="text-slate-500"/><h2 className="text-lg font-bold text-slate-900">Recent searches</h2></div>
         {jobs.length === 0 ? (
-          <EmptyState title="No discovery jobs yet" description="Run a Places search when credentials are available." />
+          <EmptyState title="No searches yet" description="Use the search above to start collecting California business prospects." />
         ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Source</th>
-                  <th>Status</th>
-                  <th>When</th>
-                  <th>Results</th>
-                </tr>
-              </thead>
-              <tbody>
-                {jobs.map((j) => (
-                  <tr key={j.id}>
-                    <td>{j.source}</td>
-                    <td>{j.status}</td>
-                    <td className="text-muted">{dateFmt(j.createdAt, true)}</td>
-                    <td>{j._count.results}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <div className="overflow-x-auto"><table className="table">
+            <thead><tr><th>Source</th><th>Status</th><th>When</th><th>Businesses</th></tr></thead>
+            <tbody>{jobs.slice(0, 15).map((j) => (
+              <tr key={j.id}>
+                <td>{j.source === "GOOGLE_PLACES" ? "Google Places" : j.source}</td>
+                <td><span className="font-medium text-slate-700">{j.status.toLowerCase().replace(/_/g, " ")}</span></td>
+                <td className="text-slate-500">{dateFmt(j.createdAt, true)}</td>
+                <td className="font-semibold">{j._count.results}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
         )}
-      </Card>
+      </section>
+      <details className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+        <summary className="cursor-pointer font-semibold text-slate-600">Other discovery integrations (advanced)</summary>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          {sources.filter((s) => s.id !== "GOOGLE_PLACES").map((s) => (
+            <div key={s.id} className="rounded-lg bg-slate-50 p-3">
+              <div className="flex items-center justify-between gap-2"><strong className="text-xs text-slate-700">{s.label}</strong><span className="text-xs">{s.available ? "Available" : "Not connected"}</span></div>
+              {s.reason && <p className="mt-1 text-xs leading-5 text-slate-500">{s.reason}</p>}
+            </div>
+          ))}
+        </div>
+      </details>
     </div>
   );
 }
