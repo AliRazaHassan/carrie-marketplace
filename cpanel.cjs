@@ -1,3 +1,5 @@
+// Passenger loads this startup file as CommonJS.
+/* eslint-disable @typescript-eslint/no-require-imports */
 const { createServer } = require("node:http");
 const next = require("next");
 
