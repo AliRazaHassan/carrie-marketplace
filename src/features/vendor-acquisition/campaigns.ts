@@ -331,7 +331,9 @@ export async function submitPublicApplication(input: z.input<typeof publicApplic
   });
 
   if (data.marketingConsent && lead.isNewLead) {
-    // Only grant new marketing permission on a new lead; anonymous repeat\n    // applications cannot reverse prior unsubscribe decisions.\n    // Record email consent from inbound form (actor-less system write via admin-shaped audit skip).
+    // Only grant new marketing permission on a new lead; anonymous repeat
+    // applications cannot reverse prior unsubscribe decisions.
+    // Record email consent from inbound form (actor-less system write via admin-shaped audit skip).
     await db.contactPermission.upsert({
       where: { leadId_channel: { leadId: lead.lead.id, channel: "EMAIL" } },
       create: {
