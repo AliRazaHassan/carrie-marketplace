@@ -11,8 +11,10 @@ const schema = z
     ADMIN_NAME: z.string().default("Acquisition Admin"),
     MARKETPLACE_NAME: z.string().default("Carrie Marketplace"),
     MARKETPLACE_SUPPORT_EMAIL: z.string().email().default("support@example.com"),
-    AI_PROVIDER: z.enum(["openai", "none"]).default("none"),
+    AI_PROVIDER: z.enum(["openai", "gemini", "none"]).default("none"),
     OPENAI_API_KEY: z.string().optional(),
+    GEMINI_API_KEY: z.string().optional(),
+    GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
     OPENAI_BASE_URL: z.string().url().default("https://api.openai.com/v1"),
     OPENAI_MODEL: z.string().default("gpt-4o-mini"),
     EMAIL_PROVIDER: z.enum(["log", "resend"]).default("log"),
@@ -28,6 +30,9 @@ const schema = z
   .superRefine((v, ctx) => {
     if (v.AI_PROVIDER === "openai" && !v.OPENAI_API_KEY) {
       ctx.addIssue({ code: "custom", path: ["OPENAI_API_KEY"], message: "required when AI_PROVIDER=openai" });
+    }
+    if (v.AI_PROVIDER === "gemini" && !v.GEMINI_API_KEY) {
+      ctx.addIssue({ code: "custom", path: ["GEMINI_API_KEY"], message: "required when AI_PROVIDER=gemini" });
     }
     if (v.EMAIL_PROVIDER === "resend" && !v.RESEND_API_KEY) {
       ctx.addIssue({ code: "custom", path: ["RESEND_API_KEY"], message: "required when EMAIL_PROVIDER=resend" });
