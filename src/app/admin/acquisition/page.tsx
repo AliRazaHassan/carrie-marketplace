@@ -51,14 +51,14 @@ export default async function AcquisitionCommandCenter() {
             Your California seller recruitment, all in one place. Start by finding businesses, then guide them through to onboarding.
           </p>
         </div>
-        <Link href="/admin/acquisition/discover" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-700">
+        <Link href="/admin/acquisition/discover" className="glass-button inline-flex min-h-12 items-center gap-2 px-5 text-sm font-semibold">
           <Search size={17}/> Find vendors <ArrowRight size={16}/>
         </Link>
       </div>
 
       <section aria-label="Recruitment statistics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(({ label, value, note, icon: Icon, href }) => (
-          <Link key={label} href={href} className="group rounded-[18px] border border-slate-200 bg-white p-5 shadow-[0_5px_20px_rgba(15,23,42,0.025)] transition hover:-translate-y-0.5 hover:shadow-md">
+          <Link key={label} href={href} className="glass-panel group p-5 transition hover:-translate-y-0.5 hover:border-indigo-300/35">
             <div className="flex items-center justify-between">
               <span className="text-[13px] font-medium text-slate-500">{label}</span>
               <span className="rounded-xl bg-slate-100 p-2.5 text-slate-600"><Icon size={18}/></span>
@@ -81,7 +81,7 @@ export default async function AcquisitionCommandCenter() {
         </div>
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
           {steps.map(({ number, title, description, icon: Icon, href, action, count, countLabel }) => (
-            <Link key={number} href={href} className="group flex flex-col rounded-[18px] border border-slate-200 bg-white p-5 transition hover:border-slate-400 hover:shadow-md">
+            <Link key={number} href={href} className="glass-panel group flex flex-col p-5 transition hover:-translate-y-0.5 hover:border-indigo-300/35">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold tracking-wider text-slate-400">STEP {number}</span>
                 <span className="rounded-xl bg-[#eef3fb] p-3 text-[#27456b]"><Icon size={21} strokeWidth={1.8}/></span>
@@ -99,7 +99,7 @@ export default async function AcquisitionCommandCenter() {
       </section>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(320px,0.9fr)]">
-        <section className="rounded-[20px] border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="glass-elevated p-6">
           <div className="mb-5 flex items-start gap-3">
             <span className="rounded-xl bg-[#eef3fb] p-2.5 text-[#27456b]"><Sparkles size={20}/></span>
             <div>
@@ -109,7 +109,7 @@ export default async function AcquisitionCommandCenter() {
           </div>
           <AcquisitionConcierge />
         </section>
-        <section className="rounded-[20px] border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="glass-elevated p-6">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-slate-900">Connection readiness</h2>
@@ -131,10 +131,10 @@ export default async function AcquisitionCommandCenter() {
               </div>
             ))}
           </div>
-          <Link href="/admin/acquisition/settings" className="mt-6 inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50">Manage connections <ArrowRight size={15}/></Link>
+          <Link href="/admin/acquisition/settings" className="mt-6 inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-[13px] font-semibold text-white transition hover:bg-white/20">Manage connections <ArrowRight size={15}/></Link>
         </section>
       </div>
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-[13px] text-slate-600">
+      <div className="glass-panel flex flex-wrap items-center gap-2 px-5 py-4 text-[13px] text-slate-300">
         <MapPin size={17} className="text-[#27456b]"/>
         <span className="font-semibold text-slate-800">Target market:</span> California, United States
         <span className="mx-2 text-slate-300">•</span>
