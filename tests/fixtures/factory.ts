@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Role, VendorStatus } from "@prisma/client";
 import { db } from "@/lib/db";
+import { clearMysqlData } from "@/lib/clear-mysql-data";
 import type { Actor } from "@/lib/auth/actor";
 import { hashPassword } from "@/lib/auth/password";
 import { getSettings } from "@/features/settings/service";
@@ -8,16 +9,7 @@ import { getSettings } from "@/features/settings/service";
 const uid = () => randomUUID().slice(0, 8);
 
 export async function resetDb() {
-  const tables = await db.$queryRaw<{ name: string }[]>`
-    SELECT TABLE_NAME AS name FROM information_schema.tables
-    WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND TABLE_NAME <> '_prisma_migrations'`;
-  if (tables.length) {
-    await db.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 0");
-    for (const t of tables) {
-      await db.$executeRawUnsafe(`TRUNCATE TABLE \`${t.name}\``);
-    }
-    await db.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 1");
-  }
+  await clearMysqlData();
   await getSettings();
   await db.marketplaceSettings.update({ where: { id: 1 }, data: { requireProductModeration: false, payoutHoldDays: 0, minimumPayoutCents: 100, shippingFlatPerVendorCents: 500, freeShippingThresholdCents: 10_000, taxRateBps: 0 } });
   await db.commissionRule.create({ data: { scope: "DEFAULT", rateBps: 1000 } });

@@ -66,7 +66,10 @@ export async function completeGoogleOAuth(code: string, state: string, expectedS
   if (!user) {
     const byEmail = await db.user.findUnique({ where: { email } });
     if (byEmail) {
-      // Link Google to the existing email account (verified Google email).
+      if (byEmail.role === "CUSTOMER" && !byEmail.emailVerifiedAt) {
+        throw new AppError("FORBIDDEN", "Verify your existing account email or use password recovery before connecting Google.");
+      }
+      // Link Google to the existing verified email account.
       await db.oAuthAccount.create({
         data: { userId: byEmail.id, provider: "google", providerAccountId: profile.id, email },
       });
@@ -80,6 +83,7 @@ export async function completeGoogleOAuth(code: string, state: string, expectedS
             email,
             name: profile.name?.trim() || email.split("@")[0],
             passwordHash: null,
+            emailVerifiedAt: new Date(),
             role: "CUSTOMER",
           },
         });

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requirePageActor } from "@/lib/auth/server";
@@ -25,6 +26,19 @@ export default async function CheckoutPage() {
         <div className="mt-6 max-w-xl"><Notice tone="warn" title="Checkout is temporarily unavailable">Online payment isn&apos;t set up yet, so orders can&apos;t be placed. Your cart is saved — please check back soon.</Notice></div>
       </div>
     );
+  }
+  if (payment.live && actor.role === "CUSTOMER") {
+    const customer = await db.user.findUnique({ where: { id: actor.userId }, select: { emailVerifiedAt: true } });
+    if (!customer?.emailVerifiedAt) {
+      return (
+        <div className="container-page max-w-xl py-8">
+          <h1 className="mb-6 text-3xl font-semibold">Checkout</h1>
+          <Notice title="Verify your email before checking out">
+            <Link href="/account" className="font-medium underline">Go to your account</Link> to request a verification link.
+          </Notice>
+        </div>
+      );
+    }
   }
   const provider = payment.mode;
   return (

@@ -14,6 +14,7 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import type { Role, VendorStatus } from "@prisma/client";
 import { db } from "@/lib/db";
+import { clearMysqlData } from "@/lib/clear-mysql-data";
 import type { Actor } from "@/lib/auth/actor";
 import { hashPassword } from "@/lib/auth/password";
 import { setPaymentProviderForTests } from "@/lib/payments";
@@ -44,16 +45,6 @@ function actorOf(user: { id: string; email: string; name: string; role: Role }, 
   return { userId: user.id, email: user.email, name: user.name, role: user.role, vendorId: vendor?.id ?? null, vendorStatus: vendor?.status ?? null };
 }
 
-async function wipeAllTables() {
-  const tables = await db.$queryRaw<{ name: string }[]>`
-    SELECT TABLE_NAME AS name FROM information_schema.tables
-    WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND TABLE_NAME <> '_prisma_migrations'`;
-  if (!tables.length) return;
-  await db.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 0");
-  for (const t of tables) await db.$executeRawUnsafe(`TRUNCATE TABLE \`${t.name}\``);
-  await db.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 1");
-}
-
 /** Returns false when the database is already populated and `--if-empty` asked to skip seeding. */
 async function guard(): Promise<boolean> {
   const url = process.env.DATABASE_URL ?? "";
@@ -64,7 +55,7 @@ async function guard(): Promise<boolean> {
   const force = process.argv.includes("--force") || process.env.SEED_FORCE === "1";
   if (force) {
     if (!local && !process.env.SEED_ALLOW_PRODUCTION) throw new Error("--force / SEED_FORCE requires SEED_ALLOW_PRODUCTION=1 outside localhost.");
-    await wipeAllTables();
+    await clearMysqlData();
     console.log("Database wiped (--force / SEED_FORCE); reseeding.");
     return true;
   }
@@ -79,7 +70,7 @@ async function guard(): Promise<boolean> {
   }
   if (process.argv.includes("--reset")) {
     if (!local) throw new Error("--reset is only allowed against a localhost database.");
-    await wipeAllTables();
+    await clearMysqlData();
     console.log("Local database wiped (--reset).");
   } else if (users > 0) {
     throw new Error(`Database already has ${users} users. The seed only runs on an empty database (use --reset on a local database, or SEED_FORCE=1 with SEED_ALLOW_PRODUCTION on staging).`);

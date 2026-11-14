@@ -10,6 +10,10 @@ export const TEMPLATES = {
     subject: `Welcome to ${d.marketplace}`,
     body: `Hi ${d.name},\n\nYour account is ready. You can track orders and manage addresses from your account page: ${d.url}`,
   }),
+  "user.verify_email": (d) => ({
+    subject: `Verify your ${d.marketplace} email`,
+    body: `Hi ${d.name},\n\nConfirm your email address within 24 hours:\n\n${d.url}\n\nIf you did not create an account, you can ignore this email.`,
+  }),
   "user.password_reset": (d) => ({
     subject: `Reset your ${d.marketplace} password`,
     body: `Hi ${d.name},\n\nWe received a request to reset your password. Use this link within ${d.expiresMinutes} minutes:\n\n${d.url}\n\nIf you did not request this, you can ignore this email. Your password will stay the same.`,

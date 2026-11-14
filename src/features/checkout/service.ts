@@ -6,7 +6,7 @@ import { requireActor } from "@/lib/auth/actor";
 import { audit } from "@/lib/audit";
 import { AppError, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
-import { getPaymentProvider } from "@/lib/payments";
+import { getPaymentProvider, paymentMode } from "@/lib/payments";
 import { resolveCommissionRate } from "@/features/commissions/engine";
 import { appUrl } from "@/features/notifications/service";
 import { getSettings } from "@/features/settings/service";
@@ -50,6 +50,10 @@ type CheckoutResult = { orderId: string; orderNumber: string; checkoutUrl: strin
 export async function createCheckout(actor: Actor | null, input: z.infer<typeof checkoutSchema>): Promise<CheckoutResult> {
   const user = requireActor(actor);
   const data = checkoutSchema.parse(input);
+  if (user.role === "CUSTOMER" && paymentMode().live) {
+    const customer = await db.user.findUnique({ where: { id: user.userId }, select: { emailVerifiedAt: true } });
+    if (!customer?.emailVerifiedAt) throw new AppError("FORBIDDEN", "Verify your email from your account before checking out.");
+  }
 
   const prior = await db.order.findUnique({ where: { idempotencyKey: data.idempotencyKey }, include: { payments: { orderBy: { createdAt: "desc" }, take: 1 } } });
   if (prior) {

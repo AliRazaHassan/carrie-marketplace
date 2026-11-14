@@ -4,7 +4,9 @@ import { db } from "@/lib/db";
 import { requirePageActor } from "@/lib/auth/server";
 import { dateFmt, money } from "@/lib/page-data";
 import { ORDER_STATUS_LABEL } from "@/features/orders/states";
-import { Card, PageHeader, StatusBadge } from "@/components/ui";
+import { Card, Notice, PageHeader, StatusBadge } from "@/components/ui";
+import { ActionButton } from "@/components/client/action-button";
+import { getEmailProvider } from "@/lib/email";
 import { PasswordForm, ProfileForm } from "@/components/client/account-forms";
 
 export const metadata: Metadata = { title: "My account" };
@@ -12,13 +14,21 @@ export const metadata: Metadata = { title: "My account" };
 export default async function AccountPage() {
   const actor = await requirePageActor("/account");
   const [user, orders, fmt] = await Promise.all([
-    db.user.findUniqueOrThrow({ where: { id: actor.userId }, select: { name: true, email: true, phone: true, role: true, createdAt: true } }),
+    db.user.findUniqueOrThrow({ where: { id: actor.userId }, select: { name: true, email: true, phone: true, emailVerifiedAt: true, role: true, createdAt: true } }),
     db.order.findMany({ where: { customerId: actor.userId }, orderBy: { createdAt: "desc" }, take: 3, select: { number: true, status: true, totalCents: true, createdAt: true } }),
     money(),
   ]);
   return (
     <div className="space-y-6">
       <PageHeader title={`Hi, ${user.name.split(" ")[0]}`} description={`${user.email} · member since ${dateFmt(user.createdAt)}`} />
+      {user.role === "CUSTOMER" && !user.emailVerifiedAt && getEmailProvider().configured && (
+        <Notice title="Verify your email">
+          <div className="flex flex-wrap items-center gap-3">
+            <p>Confirm your email to receive order updates and complete checkout.</p>
+            <ActionButton url="/api/auth/resend-verification" success="A new verification link has been queued.">Resend verification link</ActionButton>
+          </div>
+        </Notice>
+      )}
       {orders.length > 0 && (
         <Card title="Recent orders" action={<Link href="/account/orders" className="text-sm font-medium text-brand-700 hover:underline">All orders</Link>}>
           <ul className="divide-y divide-line">

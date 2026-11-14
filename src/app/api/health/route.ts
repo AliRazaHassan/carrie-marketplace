@@ -19,7 +19,7 @@ export async function GET() {
     status: database === "ok" ? "ok" : "degraded",
     database,
     payments: payments.mode,
-    paymentsLive: payments.mode === "stripe" && (process.env.STRIPE_SECRET_KEY ?? "").startsWith("sk_live_"),
+    paymentsLive: payments.live,
     email: getEmailProvider().configured ? getEmailProvider().name : "not_configured",
     ai: aiConfigured() ? "llm" : "catalog-search",
     latencyMs: Date.now() - started,

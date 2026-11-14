@@ -9,6 +9,7 @@ export async function runJobs() {
   const notifications = await deliverPending();
   const refunds = await reconcileRefunds();
   const sessions = await db.session.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+  await db.emailVerificationToken.deleteMany({ where: { expiresAt: { lte: new Date() } } });
   const buckets = await db.rateLimitBucket.deleteMany({ where: { resetAt: { lt: new Date(Date.now() - 86_400_000) } } });
   return { reservations, notifications, refunds, prunedSessions: sessions.count, prunedRateBuckets: buckets.count, ranAt: new Date().toISOString() };
 }
