@@ -24,7 +24,7 @@ export function AcquisitionConcierge() {
   }
 
   return (
-    <div className="rounded-2xl border border-line bg-white/80 p-4">
+    <div className="space-y-4">
       <h3 className="font-semibold">Acquisition concierge</h3>
       <p className="mt-1 text-xs text-muted">Answers from live lead data. Write actions stay approval-gated.</p>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -34,18 +34,18 @@ export function AcquisitionConcierge() {
           "Which vendor sources have the best activation rate?",
           "Prepare recruitment drafts for 10 qualified suppliers",
         ].map((q) => (
-          <button key={q} type="button" className="rounded-full border border-line px-3 py-1 text-xs hover:bg-sand" disabled={pending} onClick={() => ask(q)}>
+          <button key={q} type="button" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-white" disabled={pending} onClick={() => ask(q)}>
             {q}
           </button>
         ))}
       </div>
-      <div className="mt-3 flex gap-2">
-        <input className="input" value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ask about acquisition…" />
-        <button type="button" className={buttonClass("primary", "sm") + " shrink-0"} disabled={pending} onClick={() => ask()}>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input className="input" value={message} onChange={(e) => setMessage(e.target.value)} placeholder="e.g. Find beauty vendors in Los Angeles" />
+        <button type="button" className={buttonClass("primary", "md") + " shrink-0"} disabled={pending} onClick={() => ask()}>
           Ask
         </button>
       </div>
-      {reply && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-sand/70 p-3 text-sm">{reply}</p>}
+      {reply && <p className="whitespace-pre-wrap rounded-xl border border-blue-100 bg-[#f3f7fc] p-4 text-[13px] leading-6 text-slate-700">{reply}</p>}
     </div>
   );
 }
