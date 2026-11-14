@@ -9,7 +9,7 @@ export function buttonClass(variant: Variant = "primary", size: Size = "md", ext
   return clsx(
     "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap",
     {
-      primary: "glass-button text-white shadow-sm hover:brightness-110",
+      primary: "bg-brand-700 text-white shadow-sm hover:bg-brand-600",
       secondary: "border border-white/20 bg-white/10 text-white shadow-sm hover:bg-white/15",
       ghost: "text-ink-soft hover:bg-white/10",
       danger: "bg-danger-600 text-white shadow-sm hover:brightness-95",
