@@ -34,7 +34,7 @@ export function AcquisitionConcierge() {
           "Which vendor sources have the best activation rate?",
           "Prepare recruitment drafts for 10 qualified suppliers",
         ].map((q) => (
-          <button key={q} type="button" className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-left text-xs font-medium text-slate-200 transition hover:border-white/30 hover:bg-white/15" disabled={pending} onClick={() => ask(q)}>
+          <button key={q} type="button" className="rounded-xl border border-slate-200/70 bg-white/55 px-3 py-2 text-left text-xs font-medium text-slate-700 transition hover:border-white/30 hover:bg-white/15" disabled={pending} onClick={() => ask(q)}>
             {q}
           </button>
         ))}
@@ -45,7 +45,7 @@ export function AcquisitionConcierge() {
           Ask
         </button>
       </div>
-      {reply && <p className="whitespace-pre-wrap rounded-xl border border-white/15 bg-white/10 p-4 text-[13px] leading-6 text-slate-100">{reply}</p>}
+      {reply && <p className="whitespace-pre-wrap rounded-xl border border-slate-200/70 bg-white/65 p-4 text-[13px] leading-6 text-slate-100">{reply}</p>}
     </div>
   );
 }
