@@ -42,3 +42,8 @@ export async function verifyCustomerEmail(token: string) {
     await audit(tx, { userId: row.userId, role: "CUSTOMER" }, "user.email_verified", "User", row.userId);
   });
 }
+
+export async function requireVerifiedCustomerEmail(userId: string) {
+  const customer = await db.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true } });
+  if (!customer?.emailVerifiedAt) throw new AppError("FORBIDDEN", "Verify your email from your account before checking out.");
+}

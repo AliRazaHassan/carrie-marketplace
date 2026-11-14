@@ -11,7 +11,14 @@ describe("payment provider selection", () => {
     expect(() => getPaymentProvider()).toThrow(/not configured/);
     expect(paymentMode()).toMatchObject({ mode: "unavailable" });
     vi.stubEnv("ALLOW_SANDBOX_PAYMENTS_IN_PRODUCTION", "true");
-    expect(paymentMode()).toEqual({ mode: "sandbox", reason: null });
+    expect(paymentMode()).toEqual({ mode: "sandbox", reason: null, live: false });
+  });
+
+  it.each(["sk_test_abc", "sk_live_abc", "rk_live_abc"])("reports the effective Stripe mode for %s", (key) => {
+    vi.stubEnv("PAYMENT_PROVIDER", "stripe");
+    vi.stubEnv("STRIPE_SECRET_KEY", key);
+    vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_sample");
+    expect(paymentMode()).toEqual({ mode: "stripe", reason: null, live: key.includes("_live_") });
   });
 
   it("requires both Stripe secrets before enabling Stripe", () => {

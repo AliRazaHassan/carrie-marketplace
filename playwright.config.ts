@@ -29,11 +29,12 @@ export default defineConfig({
     { name: "mobile", dependencies: ["setup"], use: { ...devices["Desktop Chrome"], viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
   ],
   webServer: {
-    command: `npx next start -p ${PORT}`,
+    command: process.env.CI ? "node cpanel.cjs" : `npx next start -p ${PORT}`,
     url: `${E2E_BASE_URL}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {
+      PORT: String(PORT),
       DATABASE_URL: E2E_DATABASE_URL,
       APP_URL: E2E_BASE_URL,
       PAYMENT_PROVIDER: "sandbox",
