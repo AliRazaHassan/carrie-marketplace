@@ -3,7 +3,11 @@ import { env } from "@/lib/env";
 
 export async function getSettings() {
   const existing = await db.appSettings.findUnique({ where: { id: 1 } });
-  if (existing) return existing;
+  const target = process.env.RECRUITMENT_TARGET_LOCATION?.trim() || null;
+  if (existing) {
+    // Apply a deployment-level default without overriding explicit DB targeting.
+    return existing.recruitmentTargetLocation ? existing : { ...existing, recruitmentTargetLocation: target };
+  }
   const e = env();
   return db.appSettings.upsert({
     where: { id: 1 },
@@ -13,7 +17,7 @@ export async function getSettings() {
       marketplaceName: e.MARKETPLACE_NAME,
       supportEmail: e.MARKETPLACE_SUPPORT_EMAIL,
       recruitmentCategories: ["wellness", "fitness", "beauty", "home"],
-      recruitmentTargetLocation: null,
+      recruitmentTargetLocation: target,
       recruitmentWeights: {},
       acquisitionConfig: {},
     },

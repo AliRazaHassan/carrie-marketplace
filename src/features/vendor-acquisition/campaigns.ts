@@ -278,38 +278,31 @@ export async function submitPublicApplication(input: z.input<typeof publicApplic
       ] as unknown as Prisma.InputJsonValue,
     };
 
-    const saved = existing
-      ? await tx.vendorLead.update({
-          where: { id: existing.id },
-          data: {
-            ...leadData,
-            activities: {
-              create: {
-                type: "INBOUND_APPLICATION",
-                body: `Inbound application from ${data.contactName}`,
-                metadata: { ip: meta.ip ?? null },
-              },
-            },
+    // An anonymous application cannot prove ownership of an existing business.
+    // Keep the existing lead, contact details, permissions, and pipeline status intact.
+    // Record every submission as its own reviewable application.
+    const saved = existing ?? await tx.vendorLead.create({
+      data: {
+        ...leadData,
+        createdById: systemActorId,
+        activities: {
+          create: {
+            type: "INBOUND_APPLICATION",
+            body: `Inbound application from ${data.contactName}`,
+            metadata: { ip: meta.ip ?? null },
           },
-        })
-      : await tx.vendorLead.create({
-          data: {
-            ...leadData,
-            createdById: systemActorId,
-            activities: {
-              create: {
-                type: "INBOUND_APPLICATION",
-                body: `Inbound application from ${data.contactName}`,
-                metadata: { ip: meta.ip ?? null },
-              },
-            },
-          },
-        });
+        },
+      },
+    });
+    // A matching website domain without a matching email is not ownership proof.
+    const linkedLeadId = existing && existing.contactEmail?.toLowerCase() !== data.contactEmail.toLowerCase()
+      ? null
+      : saved.id;
 
     const application = await tx.sellerApplication.create({
       data: {
         campaignId: campaign?.id,
-        leadId: saved.id,
+        leadId: linkedLeadId,
         businessName: data.businessName,
         contactName: data.contactName,
         contactEmail: data.contactEmail.toLowerCase(),
@@ -329,15 +322,17 @@ export async function submitPublicApplication(input: z.input<typeof publicApplic
 
     if (data.referralCode) {
       const ref = await tx.vendorReferral.findUnique({ where: { code: data.referralCode } });
-      if (ref && !ref.referredLeadId) {
+      if (ref && !ref.referredLeadId && linkedLeadId) {
         await tx.vendorReferral.update({ where: { id: ref.id }, data: { referredLeadId: saved.id, status: "ATTRIBUTED" } });
       }
     }
 
-    return { lead: saved, application };
+    return { lead: saved, application, isNewLead: !existing };
   });
 
-  if (data.marketingConsent) {
+  if (data.marketingConsent && lead.isNewLead) {
+    // Only grant new marketing permission on a new lead; anonymous repeat
+    // applications cannot reverse prior unsubscribe decisions.
     // Record email consent from inbound form (actor-less system write via admin-shaped audit skip).
     await db.contactPermission.upsert({
       where: { leadId_channel: { leadId: lead.lead.id, channel: "EMAIL" } },
