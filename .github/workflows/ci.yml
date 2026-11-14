@@ -64,6 +64,7 @@ jobs:
       - name: Unit and integration tests
         run: npm test
       - run: npm run build
+      - run: node --check cpanel.cjs
 
       - run: npx playwright install --with-deps chromium
       - name: End-to-end tests (desktop and mobile)
