@@ -96,24 +96,32 @@ export async function updateCampaign(actor: Actor | null, id: string, input: z.i
     patch.commercialApproved = true;
     patch.commercialApprovedById = admin.userId;
     patch.commercialApprovedAt = new Date();
+    // This explicit administrator action is the commercial approval gate.
+    // Do not use it until Carrie has approved the offer.
+    const incentives = Array.isArray(campaign.incentivesJson)
+      ? (campaign.incentivesJson as { key: string; label: string; approved: boolean }[])
+      : PROPOSED_FOUNDING_INCENTIVES;
+    patch.incentivesJson = incentives.map((i) => ({ ...i, approved: true })) as unknown as Prisma.InputJsonValue;
     patch.status = "APPROVED";
   } else if (data.action === "open_applications") {
-    // One-shot: approve commercial terms (mark incentives approved) and open public apply.
-    const incentives = Array.isArray(campaign.incentivesJson)
-      ? (campaign.incentivesJson as { key: string; label: string; approved: boolean }[]).map((i) => ({
-          ...i,
-          approved: true,
-        }))
-      : PROPOSED_FOUNDING_INCENTIVES.map((i) => ({ ...i, approved: true }));
-    patch.commercialApproved = true;
-    patch.commercialApprovedById = admin.userId;
-    patch.commercialApprovedAt = new Date();
-    patch.incentivesJson = incentives as unknown as Prisma.InputJsonValue;
+    // Opening a campaign must not silently approve commercial terms.
+    if (!campaign.commercialApproved) {
+      throw new AppError("FORBIDDEN", "Approve commercial terms with the client before opening applications");
+    }
+    const approved = Array.isArray(campaign.incentivesJson)
+      ? (campaign.incentivesJson as { key: string; label: string; approved: boolean }[]).every((i) => i.approved)
+      : false;
+    if (!approved) {
+      throw new AppError("FORBIDDEN", "Review and approve all published incentives before opening applications");
+    }
     patch.status = "LIVE";
     patch.landingEnabled = true;
   } else if (data.action === "go_live") {
     const fresh = await db.recruitmentCampaign.findUniqueOrThrow({ where: { id } });
     if (!fresh.commercialApproved) throw new AppError("FORBIDDEN", "Commercial approval is required before going live");
+    if (!Array.isArray(fresh.incentivesJson) || !(fresh.incentivesJson as { approved: boolean }[]).every((i) => i.approved)) {
+      throw new AppError("FORBIDDEN", "Incentives must be approved before going live");
+    }
     patch.status = "LIVE";
     patch.landingEnabled = true;
   } else if (data.action === "pause") {
@@ -123,6 +131,9 @@ export async function updateCampaign(actor: Actor | null, id: string, input: z.i
     patch.landingEnabled = false;
   }
 
+  if (data.action === "save" && data.landingEnabled === true && !campaign.commercialApproved) {
+    throw new AppError("FORBIDDEN", "Commercial approval is required before enabling the public landing page");
+  }
   const updated = await db.recruitmentCampaign.update({ where: { id }, data: patch });
   await audit(db, admin, "acquisition.campaign_update", "RecruitmentCampaign", id, { action: data.action ?? "save" });
   return updated;
@@ -161,7 +172,7 @@ export async function submitPublicApplication(input: z.input<typeof publicApplic
     ? await db.recruitmentCampaign.findUnique({ where: { slug: data.campaignSlug } })
     : await db.recruitmentCampaign.findFirst({ where: { status: "LIVE", landingEnabled: true } });
 
-  if (campaign && campaign.status !== "LIVE") {
+  if (!campaign || campaign.status !== "LIVE" || !campaign.landingEnabled || !campaign.commercialApproved) {
     throw new AppError("FORBIDDEN", "This campaign is not open for applications yet");
   }
   if (campaign?.maxAcceptedVendors) {

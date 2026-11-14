@@ -24,7 +24,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
         </Notice>
       ) : (
         <Notice tone="warn" title="Applications closed">
-          Status is {campaign.status}. Use <strong>Open applications</strong> to approve commercial terms and open the public form in one step, or approve then Go live separately.
+          Status is {campaign.status}. First confirm Carrie approved the commercial offer, then click <strong>Approve commercial terms</strong>, followed by <strong>Open applications</strong>.
         </Notice>
       )}
       <Card title="Controls">
@@ -33,17 +33,19 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
             url={url}
             body={{ action: "open_applications" }}
             variant="primary"
+            disabled={!campaign.commercialApproved}
+            disabledReason="Obtain Carrie’s commercial approval first"
             success="Applications open"
             confirm={{
               title: "Open public applications?",
-              message: "This marks commercial terms approved, marks proposed incentives as approved for display, and sets the campaign LIVE with landing enabled.",
+              message: "This opens the public application form using already-approved commercial terms. It does not approve any new incentives.",
               confirmLabel: "Open applications",
             }}
           >
             Open applications
           </ActionButton>
           <ActionButton url={url} body={{ action: "submit_approval" }} success="Submitted for approval">Submit for approval</ActionButton>
-          <ActionButton url={url} body={{ action: "approve_commercial" }} success="Commercially approved">Approve commercial terms</ActionButton>
+          <ActionButton url={url} body={{ action: "approve_commercial" }} success="Commercially approved" confirm={{ title: "Confirm Carrie approved these commercial terms", message: "Only proceed after the client has explicitly approved the proposed 0% commission period and all listed seller benefits. This marks the incentives commercially approved.", confirmLabel: "Confirm approval" }}>Approve commercial terms</ActionButton>
           <ActionButton url={url} body={{ action: "go_live" }} success="Campaign live" disabled={!campaign.commercialApproved} disabledReason="Approve commercial terms first">Go live</ActionButton>
           <ActionButton url={url} body={{ action: "pause" }} success="Paused">Pause</ActionButton>
           <ActionButton url={url} body={{ action: "close" }} variant="danger" success="Closed">Close</ActionButton>
