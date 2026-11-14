@@ -19,7 +19,8 @@
     "admin:sync": "tsx scripts/sync-admin.ts",
     "campaign:open-founding": "tsx scripts/open-founding-campaign.ts",
     "test": "vitest run",
-    "jobs:run": "tsx scripts/run-jobs.ts"
+    "jobs:run": "tsx scripts/run-jobs.ts",
+    "prestart": "node scripts/verify-provider-setup.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
