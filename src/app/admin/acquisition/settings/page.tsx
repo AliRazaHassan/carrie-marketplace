@@ -6,6 +6,7 @@ import { DEFAULT_WEIGHTS, FACTOR_LABELS } from "@/features/vendor-acquisition/sc
 import { Card, Notice, PageHeader } from "@/components/ui";
 import { getSettings } from "@/features/settings/service";
 import { env } from "@/lib/env";
+import { ActionButton } from "@/components/client/action-button";
 
 export const metadata: Metadata = { title: "Acquisition settings" };
 
@@ -16,7 +17,7 @@ export default async function AcquisitionSettingsPage() {
   const e = env();
   const weights = { ...DEFAULT_WEIGHTS, ...((settings.recruitmentWeights ?? {}) as Record<string, number>) };
   const emailReady = e.EMAIL_PROVIDER === "resend" && !!e.RESEND_API_KEY;
-  const aiReady = e.AI_PROVIDER === "openai" && !!e.OPENAI_API_KEY;
+  const aiReady = (e.AI_PROVIDER === "openai" && !!e.OPENAI_API_KEY) || (e.AI_PROVIDER === "gemini" && !!e.GEMINI_API_KEY);
   const placesReady = !!process.env.GOOGLE_PLACES_API_KEY?.trim();
   const readyCount = sources.filter((s) => s.available).length;
 
@@ -40,18 +41,18 @@ export default async function AcquisitionSettingsPage() {
           </li>
           <li className="flex justify-between border-b border-line py-2">
             <span>Google Places discovery</span>
-            <span className={placesReady ? "text-ok-700" : "text-muted"}>{placesReady ? "Configured" : "Needs GOOGLE_PLACES_API_KEY"}</span>
+            <span className={placesReady ? "text-ok-700" : "text-muted"}>{placesReady ? "Key present — test required" : "Needs GOOGLE_PLACES_API_KEY"}</span>
           </li>
           <li className="flex justify-between border-b border-line py-2">
             <span>Email delivery</span>
             <span className={emailReady ? "text-ok-700" : "text-muted"}>
-              {emailReady ? "Resend configured" : "Log mode (EMAIL_PROVIDER=log)"}
+              {emailReady ? "Resend key present" : "Log mode (EMAIL_PROVIDER=log)"}
             </span>
           </li>
           <li className="flex justify-between border-b border-line py-2">
             <span>AI outreach assist</span>
             <span className={aiReady ? "text-ok-700" : "text-muted"}>
-              {aiReady ? "OpenAI configured" : "Heuristic / template mode (AI_PROVIDER=none)"}
+              {aiReady ? `${e.AI_PROVIDER === "gemini" ? "Gemini" : "OpenAI"} key configured` : "Template mode (AI_PROVIDER=none or missing key)"}
             </span>
           </li>
           <li className="flex justify-between py-2">
@@ -73,6 +74,14 @@ export default async function AcquisitionSettingsPage() {
           <code className="text-xs">EMAIL_PROVIDER=resend</code> and <code className="text-xs">RESEND_API_KEY</code>.
         </Notice>
       )}
+
+      <Card title="Safe integration smoke tests">
+        <p className="mb-3 text-sm text-muted">Tests make one small external API request. They do not save vendors, send emails, or publish listings. Provider billing may apply.</p>
+        <div className="flex flex-wrap gap-2">
+          <ActionButton url="/api/admin/acquisition/integrations/test" body={{ provider: "places" }} success="Google Places API responded successfully" disabled={!placesReady} disabledReason="Add GOOGLE_PLACES_API_KEY first">Test Google Places</ActionButton>
+          <ActionButton url="/api/admin/acquisition/integrations/test" body={{ provider: "ai" }} success="AI provider responded successfully" disabled={!aiReady} disabledReason="Configure AI_PROVIDER and provider API key first">Test AI</ActionButton>
+        </div>
+      </Card>
 
       <Card title="Scoring weights (effective)">
         <ul className="space-y-1 text-sm">
@@ -108,10 +117,10 @@ export default async function AcquisitionSettingsPage() {
           </li>
           <li className="rounded-xl border border-line px-3 py-2">
             <div className="flex justify-between">
-              <span className="font-medium">OpenAI</span>
-              <span className={aiReady ? "text-ok-700" : "text-muted"}>{aiReady ? "Configured" : "Off (heuristics)"}</span>
+              <span className="font-medium">AI provider</span>
+              <span className={aiReady ? "text-ok-700" : "text-muted"}>{aiReady ? `${e.AI_PROVIDER} key present` : "Off (templates)"}</span>
             </div>
-            {!aiReady && <p className="mt-1 text-xs text-muted">Env: AI_PROVIDER=openai, OPENAI_API_KEY</p>}
+            {!aiReady && <p className="mt-1 text-xs text-muted">Env: AI_PROVIDER=gemini with GEMINI_API_KEY, or AI_PROVIDER=openai with OPENAI_API_KEY</p>}
           </li>
           <li className="rounded-xl border border-line px-3 py-2">
             <div className="flex justify-between">
