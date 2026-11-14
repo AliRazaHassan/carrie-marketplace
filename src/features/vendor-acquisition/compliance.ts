@@ -116,9 +116,12 @@ export async function setContactPermission(actor: Actor | null, leadId: string, 
       revokedAt: data.granted ? null : new Date(),
     },
   });
+  // Recompute from active channel permissions; a revoked sole permission
+  // must not leave the lead incorrectly labeled outreach-eligible.
+  const activePermissions = await db.contactPermission.count({ where: { leadId, granted: true } });
   await db.vendorLead.update({
     where: { id: leadId },
-    data: { outreachEligible: data.granted ? true : lead.outreachEligible },
+    data: { outreachEligible: activePermissions > 0 && lead.status !== "DO_NOT_CONTACT" && lead.status !== "REJECTED" },
   });
   await db.outreachActivity.create({
     data: {
