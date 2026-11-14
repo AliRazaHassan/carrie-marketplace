@@ -17,7 +17,7 @@ export default async function DiscoverPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={<Link href="/admin/acquisition" className="hover:underline">← Command Center</Link>} title="Discover vendors" description="Legitimate sources only. Blocked integrations show why — no fake results." />
+      <PageHeader eyebrow={<Link href="/admin/acquisition" className="hover:underline">← Command Center</Link>} title="Discover vendors" description="Search California, USA for real business prospects. Choose a category and optionally a city. No invented results." />
       <Card title="Source status">
         <ul className="grid gap-2 sm:grid-cols-2">
           {sources.map((s) => (
@@ -35,7 +35,7 @@ export default async function DiscoverPage() {
         <Card title="Google Places search">
           {!places?.available ? (
             <Notice tone="warn" title="Places API not configured">
-              Set <code>GOOGLE_PLACES_API_KEY</code> in the environment. Results attribution: Powered by Google.
+              Set <code>GOOGLE_PLACES_API_KEY</code> in the Render environment, then verify it with a small test search. Results attribution: Powered by Google.
             </Notice>
           ) : (
             <JsonForm
@@ -50,7 +50,7 @@ export default async function DiscoverPage() {
                 { name: "neighborhood", label: "Neighborhood" },
                 { name: "maxResults", label: "Max results (1–60)", kind: "int" },
               ]}
-              initial={{ maxResults: "10" }}
+              initial={{ region: "California", country: "USA", maxResults: "20" }}
               extra={{ source: "GOOGLE_PLACES" }}
               submitLabel="Search Places"
               success="Discovery job finished"
