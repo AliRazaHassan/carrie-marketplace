@@ -131,7 +131,7 @@ export default async function AcquisitionCommandCenter() {
               </div>
             ))}
           </div>
-          <Link href="/admin/acquisition/settings" className="mt-6 inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-[13px] font-semibold text-white transition hover:bg-white/20">Manage connections <ArrowRight size={15}/></Link>
+          <Link href="/admin/acquisition/settings" className="mt-6 inline-flex items-center gap-2 rounded-xl border border-slate-200/70 bg-white/65 px-4 py-2.5 text-[13px] font-semibold text-slate-700 transition hover:bg-white/90">Manage connections <ArrowRight size={15}/></Link>
         </section>
       </div>
       <div className="glass-panel flex flex-wrap items-center gap-2 px-5 py-4 text-[13px] text-slate-300">

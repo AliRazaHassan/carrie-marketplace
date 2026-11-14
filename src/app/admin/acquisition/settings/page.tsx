@@ -83,7 +83,7 @@ export default async function AcquisitionSettingsPage() {
         </div>
       </Card>
 
-      <details className="glass-panel p-5"><summary className="cursor-pointer text-sm font-semibold text-white">Advanced: Scoring weights</summary><div className="mt-5"><Card title="Scoring weights (effective)">
+      <details className="glass-panel p-5"><summary className="cursor-pointer text-sm font-semibold text-slate-900">Advanced: Scoring weights</summary><div className="mt-5"><Card title="Scoring weights (effective)">
         <ul className="space-y-1 text-sm">
           {Object.entries(FACTOR_LABELS).map(([k, label]) => (
             <li key={k} className="flex justify-between border-b border-line py-1">
@@ -95,7 +95,7 @@ export default async function AcquisitionSettingsPage() {
       </Card>
 
       </div></details>
-      <details className="glass-panel p-5" open><summary className="cursor-pointer text-sm font-semibold text-white">All integrations</summary><div className="mt-5"><Card title="Integration status">
+      <details className="glass-panel p-5" open><summary className="cursor-pointer text-sm font-semibold text-slate-900">All integrations</summary><div className="mt-5"><Card title="Integration status">
         <ul className="space-y-2 text-sm">
           {sources.map((s) => (
             <li key={s.id} className="rounded-xl border border-line px-3 py-2">

@@ -53,65 +53,68 @@
   .table td { @apply border-b border-slate-100 px-5 py-4 align-middle; }
 }
 
-/* Carrie Vendor Growth: scoped dark glass system. Public seller pages keep their own theme. */
+/* Carrie Vendor Growth: white glass workspace, scoped to admin only. */
 .acq-shell {
-  --glass-panel: rgba(18, 31, 57, .66);
-  --glass-border: rgba(177, 205, 255, .17);
-  --glass-highlight: rgba(255,255,255,.095);
-  color: #eaf2ff;
+  --glass-panel: rgba(255,255,255,.73);
+  --glass-border: rgba(180,193,220,.50);
+  --glass-highlight: rgba(255,255,255,.95);
+  color: #17233d;
   background:
-    radial-gradient(ellipse 760px 550px at 9% 3%, rgba(77, 112, 232, .26), transparent 67%),
-    radial-gradient(ellipse 690px 600px at 96% 7%, rgba(104, 60, 190, .21), transparent 70%),
-    radial-gradient(ellipse 750px 550px at 64% 86%, rgba(17, 116, 144, .11), transparent 70%),
-    #081225;
+    radial-gradient(ellipse 800px 620px at 4% 0%, rgba(130,164,245,.20), transparent 72%),
+    radial-gradient(ellipse 730px 560px at 95% 9%, rgba(197,175,246,.17), transparent 74%),
+    radial-gradient(ellipse 680px 450px at 65% 87%, rgba(129,205,211,.11), transparent 73%),
+    linear-gradient(160deg,#f9fbff 0%, #f4f7fc 55%, #fbfcff 100%);
   background-attachment: fixed;
 }
 .acq-shell .glass-panel, .acq-shell .card {
-  background: linear-gradient(143deg, rgba(255,255,255,.105), rgba(255,255,255,.027)) !important;
+  background: linear-gradient(144deg,rgba(255,255,255,.88),rgba(255,255,255,.58)) !important;
   border: 1px solid var(--glass-border) !important;
   border-radius: 24px;
-  box-shadow: 0 20px 55px rgba(0,0,0,.15), inset 0 1px rgba(255,255,255,.08);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
+  box-shadow: 0 16px 46px rgba(42,69,119,.065), inset 0 1px rgba(255,255,255,.95);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
 }
 .acq-shell .glass-elevated {
-  background: linear-gradient(150deg, rgba(37,58,100,.76), rgba(21,35,64,.62)) !important;
-  border: 1px solid rgba(185,207,255,.20) !important;
+  background: linear-gradient(154deg,rgba(255,255,255,.94),rgba(250,252,255,.73)) !important;
+  border: 1px solid rgba(188,202,228,.64) !important;
   border-radius: 26px;
-  box-shadow: 0 22px 65px rgba(0,0,0,.23), inset 0 1px rgba(255,255,255,.09);
+  box-shadow: 0 22px 58px rgba(42,69,119,.08), inset 0 1px rgba(255,255,255,.98);
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
 }
 .acq-shell .glass-button {
   color: #fff !important;
-  background: linear-gradient(110deg, #6475f7, #457dc9) !important;
-  border: 1px solid rgba(224,232,255,.26) !important;
-  box-shadow: 0 10px 30px rgba(57,84,199,.27);
+  background: linear-gradient(110deg,#5367de,#4678c6) !important;
+  border: 1px solid rgba(79,107,187,.28) !important;
+  box-shadow: 0 10px 25px rgba(69,94,177,.19);
   border-radius: 14px;
-  transition: transform .2s, filter .2s, box-shadow .2s;
+  transition: transform .2s,filter .2s,box-shadow .2s;
 }
-.acq-shell .glass-button:hover { transform: translateY(-1px); filter: brightness(1.10); box-shadow: 0 12px 36px rgba(57,84,199,.36); }
-.acq-shell :is(h1,h2,h3) { color: #f7faff; }
-.acq-shell .text-slate-950, .acq-shell .text-slate-900, .acq-shell .text-slate-800 { color: #eef4ff !important; }
-.acq-shell .text-slate-700, .acq-shell .text-slate-600, .acq-shell .text-ink-soft { color: #cbd8f3 !important; }
-.acq-shell .text-slate-500, .acq-shell .text-slate-400, .acq-shell .text-muted { color: #9caecd !important; }
-.acq-shell :is(.bg-white,.bg-white\/95,.bg-white\/80,.bg-white\/70,.bg-slate-50,.bg-slate-100,.bg-\[\#eef3fb\],.bg-sand) { background-color: rgba(255,255,255,.065) !important; }
-.acq-shell :is(.border-slate-100,.border-slate-200,.border-line) { border-color: rgba(181,200,244,.17) !important; }
-.acq-shell :is(.input,input,select,textarea) { color: #e9f1ff; background: rgba(9,20,42,.58); border-color: rgba(180,202,246,.24); border-radius: 12px; }
-.acq-shell :is(input,textarea)::placeholder { color: #8ca0c0; }
-.acq-shell :is(input,textarea,select):focus-visible { outline: 2px solid rgba(121,158,255,.77); outline-offset: 1px; }
-.acq-shell option { background: #14213c; color: #f0f6ff; }
-.acq-shell .table th { background: rgba(255,255,255,.06) !important; color: #b8c9e7 !important; }
-.acq-shell .table td { border-color: rgba(181,200,244,.1) !important; }
-.acq-shell .table tbody tr:hover { background: rgba(255,255,255,.035); }
-.acq-shell a:focus-visible, .acq-shell button:focus-visible { outline: 2px solid #99b9ff; outline-offset: 3px; }
-.acq-shell .text-\[\#27456b\] { color: #a7c8ff !important; }
-.acq-shell .text-amber-900 { color: #ffdfac !important; }
-.acq-shell .text-emerald-700 { color: #86efc0 !important; }
-.acq-shell .bg-amber-50 { background: rgba(165,113,36,.14) !important; }
-.acq-shell .bg-emerald-50 { background: rgba(24,126,93,.16) !important; }
-.acq-shell .border-amber-200 { border-color: rgba(250,201,121,.23) !important; }
+.acq-shell .glass-button:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 13px 28px rgba(68,93,180,.23); }
+.acq-shell :is(h1,h2,h3) { color: #15243e; }
+.acq-shell .text-slate-950, .acq-shell .text-slate-900, .acq-shell .text-slate-800 { color: #15243e !important; }
+.acq-shell .text-slate-700, .acq-shell .text-slate-600, .acq-shell .text-ink-soft { color: #43536e !important; }
+.acq-shell .text-slate-500, .acq-shell .text-slate-400, .acq-shell .text-muted { color: #64748b !important; }
+.acq-shell :is(.bg-white,.bg-white\/95,.bg-white\/80,.bg-white\/70,.bg-slate-50,.bg-slate-100,.bg-\[\#eef3fb\],.bg-sand) { background-color: rgba(255,255,255,.65) !important; }
+.acq-shell :is(.border-slate-100,.border-slate-200,.border-line) { border-color: rgba(182,197,220,.53) !important; }
+.acq-shell :is(.input,input,select,textarea) { color: #1d2c47; background: rgba(255,255,255,.82); border-color: rgba(172,190,222,.65); border-radius: 12px; }
+.acq-shell :is(input,textarea)::placeholder { color: #7888a3; }
+.acq-shell :is(input,textarea,select):focus-visible { outline: 2px solid rgba(78,112,203,.66); outline-offset: 1px; }
+.acq-shell option { background: #fff; color: #20314c; }
+.acq-shell .table th { background: rgba(238,244,252,.68) !important; color: #53637c !important; }
+.acq-shell .table td { border-color: rgba(194,207,229,.48) !important; }
+.acq-shell .table tbody tr:hover { background: rgba(223,234,250,.30); }
+.acq-shell a:focus-visible, .acq-shell button:focus-visible { outline: 2px solid #587fdb; outline-offset: 3px; }
+.acq-shell .text-\[\#27456b\] { color: #335cad !important; }
+.acq-shell .text-amber-900 { color: #8e5316 !important; }
+.acq-shell .text-emerald-700 { color: #146b51 !important; }
+.acq-shell .bg-amber-50 { background: rgba(250,237,208,.72) !important; }
+.acq-shell .bg-emerald-50 { background: rgba(219,245,235,.65) !important; }
+.acq-shell .border-amber-200 { border-color: rgba(234,195,131,.65) !important; }
 .acq-shell .bg-slate-900 { background-color: #5369e8 !important; }
+.acq-shell .glass-nav-active { background: rgba(91,115,220,.12); border-color: rgba(104,135,221,.26); color: #294d98; }
+.acq-shell .glass-nav-inactive { color: #52647d; }
+.acq-shell .glass-nav-inactive:hover { background: rgba(236,243,254,.84); color: #223f7e; }
 @media (prefers-reduced-motion: reduce) {
   .acq-shell .glass-button, .acq-shell * { scroll-behavior: auto; transition-duration: .01ms !important; }
 }

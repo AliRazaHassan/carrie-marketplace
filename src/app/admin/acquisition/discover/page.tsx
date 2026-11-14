@@ -24,7 +24,7 @@ export default async function DiscoverPage() {
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Find the right vendors</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Search real California businesses by category and city. Save the promising ones for review before contacting anyone.</p>
         </div>
-        <Link href="/admin/acquisition/pipeline" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20">Next: Review vendors <ArrowRight size={16}/></Link>
+        <Link href="/admin/acquisition/pipeline" className="inline-flex items-center gap-2 rounded-xl border border-slate-200/70 bg-white/65 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-white/90">Next: Review vendors <ArrowRight size={16}/></Link>
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,0.7fr)]">
         <section className="glass-elevated p-6 sm:p-8">
