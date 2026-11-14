@@ -4,6 +4,7 @@ import { requirePageActor } from "@/lib/auth/server";
 import { pipelineBoard } from "@/features/vendor-acquisition/metrics";
 import { first } from "@/lib/page-data";
 import { PageHeader } from "@/components/ui";
+import { ArrowRight } from "lucide-react";
 import { PipelineBoard } from "@/components/client/acquisition/pipeline-board";
 
 export const metadata: Metadata = { title: "Recruitment pipeline" };
@@ -17,11 +18,12 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <PageHeader
         eyebrow={<Link href="/admin/acquisition" className="hover:underline">← Command Center</Link>}
-        title="Recruitment pipeline"
-        description={`${board.total} leads on the board. Stage moves enforce mandatory gates (consent, onboarding).`}
+        title="Review your vendors"
+        description={`${board.total} saved business prospects. Open a vendor to check details, prepare a message, or move them to the next stage.`}
       />
+      <div className="mb-5 flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wider text-slate-500">Step 2 of 4 · Review</span><Link href="/admin/acquisition/outreach" className="inline-flex items-center gap-2 text-sm font-semibold text-[#27456b] hover:underline">Next: Contact sellers <ArrowRight size={15}/></Link></div>
       <form className="flex flex-wrap gap-2">
-        <input name="q" defaultValue={first(sp.q) ?? ""} placeholder="Search business, email, domain" className="input max-w-sm" />
+        <input name="q" defaultValue={first(sp.q) ?? ""} placeholder="Search businesses, emails or websites" className="input max-w-sm" />
         <button className="rounded-lg border border-line bg-white px-3 py-2 text-sm">Filter</button>
       </form>
       <PipelineBoard columns={board.columns} />

@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 import { useApi } from "@/components/client/use-api";
 import { useToast } from "@/components/client/toast";
 import { PIPELINE_LABELS } from "@/features/vendor-acquisition/pipeline";
 import type { LeadStatus } from "@prisma/client";
+import { Search, ArrowUpRight, UsersRound } from "lucide-react";
 
 type LeadCard = {
   id: string;
@@ -20,6 +23,14 @@ export function PipelineBoard({ columns }: { columns: { status: LeadStatus; lead
   const { call, pending } = useApi();
   const { push } = useToast();
   const router = useRouter();
+  const [filter, setFilter] = useState("ALL");
+  const [search, setSearch] = useState("");
+  const leads = useMemo(() => columns.flatMap((c) => c.leads), [columns]);
+  const shown = leads.filter((lead) =>
+    (filter === "ALL" || lead.status === filter) &&
+    [lead.businessName, lead.category ?? "", lead.sourceType].join(" ").toLowerCase().includes(search.toLowerCase()),
+  );
+  const activeStages = columns.filter((c) => c.leads.length > 0);
 
   async function move(leadId: string, status: LeadStatus) {
     const res = await call("POST", "/api/admin/acquisition/pipeline", { action: "move", leadId, status });
@@ -27,52 +38,62 @@ export function PipelineBoard({ columns }: { columns: { status: LeadStatus; lead
       if (res.error.code !== "IN_FLIGHT") push("error", res.error.message);
       return;
     }
-    push("success", "Stage updated");
+    push("success", "Vendor stage updated");
     router.refresh();
   }
 
   return (
-    <div className="flex gap-3 overflow-x-auto pb-4">
-      {columns.map((col) => (
-        <section key={col.status} className="w-64 shrink-0 rounded-2xl border border-line bg-white/70 p-3">
-          <header className="mb-3 flex items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold">{PIPELINE_LABELS[col.status]}</h3>
-            <span className="text-xs text-muted">{col.leads.length}</span>
-          </header>
-          <ul className="space-y-2">
-            {col.leads.length === 0 ? (
-              <li className="rounded-xl border border-dashed border-line px-3 py-6 text-center text-xs text-muted">Empty</li>
-            ) : (
-              col.leads.map((lead) => (
-                <li key={lead.id} className="rounded-xl border border-line bg-white p-3 shadow-sm">
-                  <a href={`/admin/recruitment/${lead.id}`} className="text-sm font-medium hover:underline">
-                    {lead.businessName}
-                  </a>
-                  <div className="mt-1 text-xs text-muted">
-                    {lead.score}/100 · {lead.segment.replace("_", " ")}
-                    {lead.category ? ` · ${lead.category}` : ""}
-                  </div>
-                  <label className="mt-2 block text-[11px] text-muted">
-                    Move to
-                    <select
-                      className="input mt-1 py-1 text-xs"
-                      disabled={pending}
-                      defaultValue={lead.status}
-                      onChange={(e) => move(lead.id, e.target.value as LeadStatus)}
-                    >
-                      {columns.map((c) => (
-                        <option key={c.status} value={c.status}>
-                          {PIPELINE_LABELS[c.status]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </li>
-              ))
-            )}
-          </ul>
-        </section>
-      ))}
-    </div>
+    <section className="rounded-[20px] border border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-col gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <span className="rounded-xl bg-[#eef3fb] p-3 text-[#27456b]"><UsersRound size={21}/></span>
+          <div><h2 className="font-bold text-slate-900">All vendor prospects</h2><p className="text-xs text-slate-500">{leads.length} saved leads</p></div>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3">
+            <Search size={16} className="text-slate-400" />
+            <input aria-label="Filter vendors" placeholder="Filter businesses..." className="w-full bg-transparent py-2.5 text-sm outline-none sm:w-48" value={search} onChange={(e) => setSearch(e.target.value)}/>
+          </label>
+          <select aria-label="Filter by stage" className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700" value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="ALL">All stages</option>
+            {activeStages.map((c) => <option key={c.status} value={c.status}>{PIPELINE_LABELS[c.status]} ({c.leads.length})</option>)}
+          </select>
+        </div>
+      </div>
+      {shown.length === 0 ? (
+        <div className="px-6 py-14 text-center">
+          <UsersRound size={28} className="mx-auto text-slate-300"/>
+          <p className="mt-3 font-semibold text-slate-800">{leads.length ? "No vendors match your filters" : "No vendor prospects yet"}</p>
+          <p className="mt-1 text-sm text-slate-500">{leads.length ? "Try a different search or stage." : "Start by searching for California businesses."}</p>
+          {!leads.length && <Link href="/admin/acquisition/discover" className="mt-4 inline-block rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Find vendors</Link>}
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="table">
+            <thead><tr><th>Business</th><th>Match score</th><th>Current stage</th><th>Next action</th></tr></thead>
+            <tbody>
+              {shown.map((lead) => (
+                <tr key={lead.id}>
+                  <td>
+                    <Link href={`/admin/leads/${lead.id}`} className="inline-flex items-center gap-1 font-semibold text-slate-800 hover:text-[#27456b] hover:underline">{lead.businessName}<ArrowUpRight size={14}/></Link>
+                    <div className="mt-1 text-xs text-slate-500">{lead.category ?? "Category unknown"} · {lead.sourceType.replace(/_/g, " ").toLowerCase()}</div>
+                  </td>
+                  <td><span className="text-sm font-bold text-slate-900">{lead.score}</span><span className="text-xs text-slate-400"> / 100</span></td>
+                  <td><span className="inline-block rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700">{PIPELINE_LABELS[lead.status]}</span></td>
+                  <td>
+                    <div className="flex items-center gap-2">
+                      <select aria-label={`Move ${lead.businessName} to stage`} className="max-w-[190px] rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-700" disabled={pending} value={lead.status} onChange={(e) => move(lead.id, e.target.value as LeadStatus)}>
+                        {columns.map((c) => <option key={c.status} value={c.status}>{PIPELINE_LABELS[c.status]}</option>)}
+                      </select>
+                      <Link href={`/admin/leads/${lead.id}`} className="shrink-0 text-xs font-semibold text-[#27456b] hover:underline">Details</Link>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
