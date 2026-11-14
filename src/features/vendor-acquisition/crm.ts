@@ -31,8 +31,14 @@ export async function moveLead(actor: Actor | null, leadId: string, input: z.inf
     const onboarding = await db.vendorOnboarding.findUnique({ where: { leadId } });
     const checklist = (onboarding?.checklistJson as { key: string; done: boolean }[] | undefined) ?? [];
     const activated = checklist.find((c) => c.key === "VENDOR_ACTIVATED")?.done;
-    if (!activated && !lead.convertedVendorRef) {
-      throw new AppError("CONFLICT", "Cannot mark Active without completed onboarding activation or linked vendor account");
+    const required = [
+      "ACCOUNT_CREATED", "BUSINESS_IDENTITY_REVIEWED", "BUSINESS_INFO_COMPLETED",
+      "SELLER_AGREEMENT_ACCEPTED", "PAYOUT_CONFIGURED", "FULFILLMENT_SETTINGS",
+      "RETURN_POLICY_ACCEPTED", "PRODUCTS_REVIEWED", "VENDOR_ACTIVATED",
+    ];
+    const allRequired = required.every((key) => checklist.some((c) => c.key === key && c.done));
+    if (!onboarding || !allRequired || !activated || !(onboarding.vendorRef || lead.convertedVendorRef)) {
+      throw new AppError("CONFLICT", "Cannot mark Active before the required onboarding checks and a linked Carrie vendor reference are recorded");
     }
   }
 
