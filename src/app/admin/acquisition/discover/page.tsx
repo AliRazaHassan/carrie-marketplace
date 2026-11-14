@@ -24,10 +24,10 @@ export default async function DiscoverPage() {
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Find the right vendors</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Search real California businesses by category and city. Save the promising ones for review before contacting anyone.</p>
         </div>
-        <Link href="/admin/acquisition/pipeline" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Next: Review vendors <ArrowRight size={16}/></Link>
+        <Link href="/admin/acquisition/pipeline" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20">Next: Review vendors <ArrowRight size={16}/></Link>
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,0.7fr)]">
-        <section className="rounded-[20px] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <section className="glass-elevated p-6 sm:p-8">
           <div className="mb-6 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="rounded-xl bg-[#eef3fb] p-3 text-[#27456b]"><MapPin size={21}/></span>
@@ -63,7 +63,7 @@ export default async function DiscoverPage() {
           )}
         </section>
         <div className="space-y-5">
-          <section className="rounded-[20px] border border-slate-200 bg-white p-6">
+          <section className="glass-panel p-6">
             <h2 className="text-base font-bold text-slate-900">How this works</h2>
             <div className="mt-5 space-y-5">
               {[
@@ -78,19 +78,19 @@ export default async function DiscoverPage() {
               ))}
             </div>
           </section>
-          <section className="rounded-[20px] border border-slate-200 bg-white p-6">
+          <section className="glass-panel p-6">
             <div className="flex items-start gap-3"><CheckCircle2 size={19} className="mt-0.5 shrink-0 text-emerald-600"/><div><h3 className="text-[13px] font-semibold text-slate-800">No automatic outreach</h3><p className="mt-1 text-xs leading-5 text-slate-500">Search results are leads to review, not verified sellers. Messaging remains approval-gated.</p></div></div>
           </section>
         </div>
       </div>
-      <details className="group rounded-[20px] border border-slate-200 bg-white p-6">
+      <details className="glass-panel group p-6">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-slate-800">
           <span className="flex items-center gap-2"><Globe2 size={19} className="text-slate-500"/> Have a business website already? Research it here</span>
           <span className="text-xs font-medium text-slate-500 group-open:hidden">Expand</span>
         </summary>
         <div className="mt-5 border-t border-slate-100 pt-5"><ResearchForm /></div>
       </details>
-      <section className="rounded-[20px] border border-slate-200 bg-white p-6">
+      <section className="glass-panel p-6">
         <div className="mb-5 flex items-center gap-2"><Clock3 size={19} className="text-slate-500"/><h2 className="text-lg font-bold text-slate-900">Recent searches</h2></div>
         {jobs.length === 0 ? (
           <EmptyState title="No searches yet" description="Use the search above to start collecting California business prospects." />
@@ -108,7 +108,7 @@ export default async function DiscoverPage() {
           </table></div>
         )}
       </section>
-      <details className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+      <details className="glass-panel p-4 text-sm text-slate-300">
         <summary className="cursor-pointer font-semibold text-slate-600">Other discovery integrations (advanced)</summary>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {sources.filter((s) => s.id !== "GOOGLE_PLACES").map((s) => (

@@ -16,7 +16,11 @@ export default async function AgentsPage() {
   return (
     <div className="space-y-6">
       <PageHeader eyebrow={<Link href="/admin/acquisition" className="hover:underline">← Command Center</Link>} title="Agent activity" description="Run bounded agent jobs for testing. Research and draft generation do not send outreach or publish catalogs." />
-      <Card title="Manual execution">\n        <p className="mb-3 text-sm text-muted">Process up to five queued jobs now. Useful when the cron worker is not configured; actions may consume approved Google Places or AI API quota.</p>\n        <ActionButton url="/api/admin/acquisition/agents/run" body={{}} success="Queued job processing completed">Run queued jobs (max 5)</ActionButton>\n      </Card>\n      <Card title="Performance snapshot job">
+      <Card title="Manual execution">
+        <p className="mb-3 text-sm text-muted">Process up to five queued jobs now. Useful when the cron worker is not configured; actions may consume approved Google Places or AI API quota.</p>
+        <ActionButton url="/api/admin/acquisition/agents/run" body={{}} success="Queued job processing completed">Run queued jobs (max 5)</ActionButton>
+      </Card>
+      <Card title="Performance snapshot job">
         <JsonForm url="/api/admin/acquisition/agents" fields={[
           { name: "kind", label: "Kind", kind: "select", options: [{ value: "PERFORMANCE", label: "PERFORMANCE (read-only)" }] },
           { name: "idempotencyKey", label: "Idempotency key (optional)" },
