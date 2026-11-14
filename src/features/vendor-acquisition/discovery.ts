@@ -24,7 +24,7 @@ export function discoverySourceStatuses(): DiscoverySourceStatus[] {
       label: "Google Places",
       available: !!placesKey,
       reason: placesKey
-        ? undefined
+        ? "API key detected; availability and billing must still be verified by running a test search."
         : "GOOGLE_PLACES_API_KEY is not configured. Add it in environment settings to enable Places discovery.",
     },
     {
