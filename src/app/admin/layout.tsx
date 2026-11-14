@@ -1,44 +1,49 @@
 import Link from "next/link";
 import { requirePageActor } from "@/lib/auth/server";
 import { LogoutButton } from "@/components/client/logout-button";
-
-const NAV = [
-  { href: "/admin/acquisition", label: "Command Center" },
-  { href: "/admin/acquisition/pipeline", label: "Pipeline" },
-  { href: "/admin/acquisition/discover", label: "Discover" },
-  { href: "/admin/leads", label: "Leads" },
-  { href: "/admin/acquisition/campaigns", label: "Campaigns" },
-  { href: "/admin/acquisition/outreach", label: "Outreach" },
-  { href: "/admin/acquisition/catalog", label: "Catalog" },
-  { href: "/admin/acquisition/onboarding", label: "Onboarding" },
-  { href: "/admin/acquisition/suppliers", label: "Suppliers" },
-  { href: "/admin/acquisition/referrals", label: "Referrals" },
-  { href: "/admin/acquisition/agents", label: "Agents" },
-  { href: "/admin/acquisition/analytics", label: "Analytics" },
-  { href: "/admin/acquisition/settings", label: "Settings" },
-];
+import { AcquisitionNavigation } from "@/components/client/acquisition/workspace-navigation";
+import { ArrowUpRight, MapPin } from "lucide-react";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requirePageActor("/admin/acquisition", "ADMIN");
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-line bg-white/70 backdrop-blur">
-        <div className="container-page flex flex-wrap items-center justify-between gap-3 py-3">
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-muted">Carrie</div>
-            <div className="font-semibold">Vendor Acquisition</div>
+    <div className="min-h-screen bg-[#f6f8fb] lg:flex">
+      <aside className="hidden w-[248px] shrink-0 border-r border-slate-200/80 bg-white lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen">
+        <Link href="/admin/acquisition" className="flex h-20 items-center gap-3 border-b border-slate-100 px-6">
+          <div className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-[#172b48] text-lg font-bold text-white">C</div>
+          <div className="leading-tight">
+            <div className="text-[16px] font-bold tracking-tight text-slate-900">Carrie</div>
+            <div className="mt-0.5 text-[11px] font-medium text-slate-500">Vendor Growth</div>
           </div>
-          <nav className="flex max-w-full flex-wrap gap-1 overflow-x-auto text-sm">
-            {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="rounded-full px-3 py-1.5 hover:bg-sand">
-                {n.label}
-              </Link>
-            ))}
+        </Link>
+        <div className="flex-1 overflow-y-auto px-3 py-6"><AcquisitionNavigation /></div>
+        <div className="border-t border-slate-100 p-4">
+          <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600"><MapPin size={15} className="text-slate-500" /> California, USA</div>
+          <div className="mt-3 flex justify-between gap-2 px-2 text-xs">
+            <Link className="flex items-center gap-1 font-medium text-slate-500 hover:text-slate-900" href="/founding-sellers">Seller page <ArrowUpRight size={13}/></Link>
             <LogoutButton />
-          </nav>
+          </div>
         </div>
-      </header>
-      <main className="container-page py-8">{children}</main>
+      </aside>
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/95 px-5 backdrop-blur sm:px-8 lg:px-10">
+          <div className="flex items-center gap-3">
+            <Link href="/admin/acquisition" className="text-base font-bold text-slate-900 lg:hidden">Carrie <span className="font-normal text-slate-500">/ Growth</span></Link>
+            <span className="hidden text-xs font-medium text-slate-500 lg:inline">Vendor recruitment workspace</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">California, USA</span>
+            <Link href="/admin/acquisition/settings" className="text-xs font-semibold text-slate-600 hover:text-slate-900">Settings</Link>
+          </div>
+        </header>
+        <div className="border-b border-slate-200 bg-white p-3 lg:hidden">
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold text-slate-700">☰ Browse workspace</summary>
+            <div className="mt-3 max-h-80 overflow-y-auto"><AcquisitionNavigation /></div>
+          </details>
+        </div>
+        <main className="mx-auto w-full max-w-[1500px] px-5 py-8 sm:px-8 lg:px-10 lg:py-10">{children}</main>
+      </div>
     </div>
   );
 }
