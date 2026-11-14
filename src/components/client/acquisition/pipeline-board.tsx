@@ -43,7 +43,7 @@ export function PipelineBoard({ columns }: { columns: { status: LeadStatus; lead
   }
 
   return (
-    <section className="rounded-[20px] border border-slate-200 bg-white shadow-sm">
+    <section className="glass-panel overflow-hidden">
       <div className="flex flex-col gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <span className="rounded-xl bg-[#eef3fb] p-3 text-[#27456b]"><UsersRound size={21}/></span>
@@ -79,7 +79,7 @@ export function PipelineBoard({ columns }: { columns: { status: LeadStatus; lead
                     <div className="mt-1 text-xs text-slate-500">{lead.category ?? "Category unknown"} · {lead.sourceType.replace(/_/g, " ").toLowerCase()}</div>
                   </td>
                   <td><span className="text-sm font-bold text-slate-900">{lead.score}</span><span className="text-xs text-slate-400"> / 100</span></td>
-                  <td><span className="inline-block rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700">{PIPELINE_LABELS[lead.status]}</span></td>
+                  <td><span className="inline-block rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-medium text-slate-200">{PIPELINE_LABELS[lead.status]}</span></td>
                   <td>
                     <div className="flex items-center gap-2">
                       <select aria-label={`Move ${lead.businessName} to stage`} className="max-w-[190px] rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-700" disabled={pending} value={lead.status} onChange={(e) => move(lead.id, e.target.value as LeadStatus)}>
