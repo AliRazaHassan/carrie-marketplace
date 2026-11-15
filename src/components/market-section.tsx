@@ -103,9 +103,9 @@ export function MarketTrustBar({ freeShippingLabel }: { freeShippingLabel?: stri
     <div className="border-b border-line bg-white">
       <div className="container-page grid grid-cols-2 gap-px bg-line py-0 lg:grid-cols-4">
         {items.map((item) => (
-          <div key={item.title} className="bg-white px-4 py-4 sm:px-5 sm:py-5">
-            <div className="text-xs font-bold uppercase tracking-[0.14em] text-brand-700">{item.title}</div>
-            <p className="mt-1 text-sm text-muted">{item.body}</p>
+          <div key={item.title} className="bg-white px-3 py-2 sm:px-5 sm:py-4">
+            <div className="text-xs font-semibold text-brand-700 sm:uppercase sm:tracking-[0.14em]">{item.title}</div>
+            <p className="mt-1 hidden text-sm text-muted sm:block">{item.body}</p>
           </div>
         ))}
       </div>

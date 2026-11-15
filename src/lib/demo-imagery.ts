@@ -16,7 +16,7 @@ export function photoFor(label: string): string {
   if (/sleep mask|contoured sleep|3d sleep/.test(l)) return "/demo/sleep.jpg";
   if (/posture corrector|back brace|posture/.test(l)) return "/demo/posture.jpg";
   if (/compression sock|copper sock/.test(l)) return "/demo/compression-socks.jpg";
-  if (/neck.?shoulder massager|neck massager|shiatsu/.test(l)) return "/demo/neck-massager.jpg";
+  if (/neck.*shoulder massager|neck massager|shiatsu/.test(l)) return "/demo/neck-massager.jpg";
   if (/heating pad|heat pad|electric heat/.test(l)) return "/demo/heating-pad.jpg";
   if (/push-?up board|pushup board|foldable push/.test(l)) return "/demo/pushup-board.jpg";
   if (/ab roller|ab wheel/.test(l)) return "/demo/ab-roller.jpg";
@@ -45,7 +45,6 @@ export function photoFor(label: string): string {
   if (/magnesium|sleep sachet|sleep ear|sleep/.test(l)) return "/demo/sleep.jpg";
   if (/recovery kit|roller/.test(l)) return "/demo/recovery.jpg";
   if (/journal|gratitude|habit tracker/.test(l)) return "/demo/journal.jpg";
-  if (/hero|marketplace|shop|abundance|wellness|fitness|gym/.test(l)) return "/demo/hero.jpg";
 
   // Categories
   if (/fitness equipment|equipment/.test(l)) return "/demo/fitness.jpg";
@@ -65,5 +64,6 @@ export function photoFor(label: string): string {
   if (/lotus breath.*(banner|shop)/.test(l) || /lotus breath/.test(l)) return "/demo/lotus-banner.jpg";
   if (/restore lab.*(banner|shop)/.test(l) || /restore lab/.test(l)) return "/demo/restore-banner.jpg";
 
+  if (/hero|marketplace|shop|abundance|gym/.test(l)) return "/demo/hero.jpg";
   return "/demo/wellness.jpg";
 }

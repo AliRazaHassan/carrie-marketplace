@@ -474,22 +474,28 @@ async function restorePlaceholders() {
       await db.productImage.create({ data: { productId: p.id, url, alt: p.title, sortOrder: 0 } });
       continue;
     }
-    for (const image of p.images) await db.productImage.update({ where: { id: image.id }, data: { url, alt: p.title } });
+    for (const image of p.images) {
+      if (!image.url.startsWith("/demo/") && !image.url.startsWith("/uploads/seed/")) continue;
+      await db.productImage.update({ where: { id: image.id }, data: { url, alt: p.title } });
+    }
   }
   const vendors = await db.vendor.findMany({ select: { id: true, name: true } });
   for (const v of vendors) {
     await db.vendor.update({ where: { id: v.id }, data: { logoUrl: photoFor(`${v.name} logo`), bannerUrl: photoFor(`${v.name} shop banner`) } });
   }
-  const categories = await db.category.findMany({ where: { parentId: null }, select: { id: true, name: true } });
-  for (const c of categories) await db.category.update({ where: { id: c.id }, data: { imageUrl: photoFor(c.name) } });
+  const categories = await db.category.findMany({ where: { parentId: null }, select: { id: true, name: true, imageUrl: true } });
+  for (const c of categories) {
+    if (c.imageUrl && !c.imageUrl.startsWith("/demo/") && !c.imageUrl.startsWith("/uploads/seed/")) continue;
+    await db.category.update({ where: { id: c.id }, data: { imageUrl: photoFor(c.name) } });
+  }
   await ensureCmsContent();
   await db.marketplaceSettings.updateMany({
     where: { id: 1 },
     data: {
       marketplaceName: "Abundance Exchange",
       tagline: "Health, wellness & fitness bestsellers from independent makers.",
-      heroHeadline: "Feel better. Move better. Shop bestsellers.",
-      heroSubheadline: "Recovery tools, home fitness and daily wellness picks that shoppers actually reorder — from reviewed independent brands.",
+      heroHeadline: "Fitness, recovery & everyday wellness",
+      heroSubheadline: "Shop fitness and wellness gear from independent brands in one checkout.",
       recruitmentCategories: ["Health & Wellness", "Fitness", "Recovery", "Nutrition", "Yoga"],
     },
   });
@@ -699,8 +705,8 @@ async function main() {
     data: {
       marketplaceName: "Abundance Exchange",
       tagline: "Health, wellness & fitness bestsellers from independent makers.",
-      heroHeadline: "Feel better. Move better. Shop bestsellers.",
-      heroSubheadline: "Recovery tools, home fitness and daily wellness picks that shoppers actually reorder — from reviewed independent brands.",
+      heroHeadline: "Fitness, recovery & everyday wellness",
+      heroSubheadline: "Shop fitness and wellness gear from independent brands in one checkout.",
       recruitmentCategories: ["Health & Wellness", "Fitness", "Recovery", "Nutrition", "Yoga"],
     },
   });

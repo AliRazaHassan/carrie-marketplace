@@ -21,6 +21,10 @@ test.describe("UC-05 browse, search and filter the catalog", () => {
   test("guest searches and filters; unpublished products stay private", async ({ page }, testInfo) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Shop by category" })).toBeVisible();
+    if (testInfo.project.name === "mobile") {
+      await expect(page.getByRole("heading", { name: "Shop by category" })).toBeInViewport();
+    }
     await expectNoHorizontalOverflow(page);
     await snap(page, testInfo, "home");
 
@@ -49,6 +53,8 @@ test.describe("UC-06 product detail and vendor storefront", () => {
   test("variant selection updates price, sale price, stock and SKU", async ({ page }, testInfo) => {
     await page.goto("/products/foldable-push-up-board");
     await expect(page.getByRole("heading", { level: 1, name: "Foldable Push-Up Board" })).toBeVisible();
+    await expect(page.getByText("Ships within 3 business days.")).toBeVisible();
+    await expect(page.getByText(/30-day returns if unused/)).toBeVisible();
     const price = page.getByTestId("price");
     const stock = page.getByTestId("stock");
     await expect(price).toContainText("$24.99");

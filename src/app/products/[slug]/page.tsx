@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Star } from "lucide-react";
+import { RotateCcw, Star, Truck } from "lucide-react";
 import { getPublicProduct, searchProducts } from "@/features/catalog/service";
 import { getPageSettings, dateFmt } from "@/lib/page-data";
 import { ProductGrid } from "@/components/product-card";
@@ -56,7 +56,24 @@ export default async function ProductPage({ params }: { params: Params }) {
           reviewCount: product.reviews.length,
         }}
         lowStockThreshold={settings.lowStockThreshold}
-      />
+      >
+        <dl className="mt-5 grid gap-3 rounded-2xl border border-line bg-white p-4 text-sm sm:grid-cols-2">
+          <div className="flex items-start gap-2">
+            <Truck className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden />
+            <div>
+              <dt className="font-semibold">Shipping</dt>
+              <dd className="mt-1 whitespace-pre-line text-muted">{product.shippingInfo || settings.shippingPolicy}</dd>
+            </div>
+          </div>
+          <div className="flex items-start gap-2">
+            <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden />
+            <div>
+              <dt className="font-semibold">Returns</dt>
+              <dd className="mt-1 whitespace-pre-line text-muted">{product.returnInfo || settings.returnPolicy}</dd>
+            </div>
+          </div>
+        </dl>
+      </ProductPurchase>
 
       <div className="mt-12 grid gap-8 lg:grid-cols-3">
         <section className="lg:col-span-2">
@@ -71,14 +88,6 @@ export default async function ProductPage({ params }: { params: Params }) {
           )}
         </section>
         <aside className="space-y-4 text-sm">
-          <div className="card p-4">
-            <h3 className="font-semibold" style={{ fontFamily: "var(--font-sans)" }}>Shipping</h3>
-            <p className="mt-1 whitespace-pre-line text-muted">{product.shippingInfo ?? settings.shippingPolicy}</p>
-          </div>
-          <div className="card p-4">
-            <h3 className="font-semibold" style={{ fontFamily: "var(--font-sans)" }}>Returns</h3>
-            <p className="mt-1 whitespace-pre-line text-muted">{product.returnInfo ?? settings.returnPolicy}</p>
-          </div>
           <Link href={`/vendors/${product.vendor.slug}`} className="card flex items-center gap-3 p-4 hover:border-brand-200">
             {product.vendor.logoUrl ? <img src={product.vendor.logoUrl} alt="" className="h-10 w-10 rounded-full object-cover" /> : <div className="h-10 w-10 rounded-full bg-brand-100" />}
             <div>

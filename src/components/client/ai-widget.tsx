@@ -16,13 +16,13 @@ export function AiWidget({ currency }: { currency: string }) {
     <>
       {!open && (
         <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
-          <Link href="/chat" className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink-soft shadow-sm hover:bg-sand">
+          <Link href="/chat" className="hidden rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink-soft shadow-sm hover:bg-sand sm:inline-flex">
             Open full chat
           </Link>
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="inline-flex h-12 w-12 items-center justify-center gap-2 rounded-full bg-brand-700 text-sm font-medium text-white shadow-lg hover:bg-brand-800 sm:w-auto sm:px-4"
+            className="inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full bg-brand-700 text-sm font-medium text-white shadow-lg hover:bg-brand-800 sm:w-auto sm:px-4"
             data-testid="ai-open"
           >
             <MessageCircle className="h-5 w-5" aria-hidden />
