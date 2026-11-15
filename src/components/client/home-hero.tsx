@@ -44,7 +44,7 @@ export function HomeHero({
           <div className="w-[72%] px-5 py-6 sm:w-[62%] sm:p-8 lg:p-10">
             <h1 className="text-[clamp(1.5rem,5vw,2.25rem)] font-semibold leading-tight tracking-tight lg:text-5xl">{headline}</h1>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/85 sm:text-base">{subheadline}</p>
-            <Link href={primaryHref} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-brand-950 hover:bg-sky-100 sm:mt-6">
+            <Link href={primaryHref} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-brand-900 hover:bg-sky-100 sm:mt-6">
               {primaryLabel}
               <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
             </Link>

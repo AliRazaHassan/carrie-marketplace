@@ -21,6 +21,9 @@ test.describe("UC-05 browse, search and filter the catalog", () => {
   test("guest searches and filters; unpublished products stay private", async ({ page }, testInfo) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const shopCta = page.getByRole("link", { name: "Shop all products", exact: true });
+    await expect(shopCta).toBeVisible();
+    await expect(shopCta).toHaveCSS("color", "rgb(4, 16, 31)");
     await expect(page.getByRole("heading", { name: "Shop by category" })).toBeVisible();
     if (testInfo.project.name === "mobile") {
       await expect(page.getByRole("heading", { name: "Shop by category" })).toBeInViewport();
