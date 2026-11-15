@@ -58,7 +58,7 @@ export default async function HomePage() {
   const heroHeadline = heroSlide?.headline || settings.heroHeadline;
   const heroSubheadline = heroSlide?.subheadline || settings.heroSubheadline;
   const heroPrimaryHref = heroSlide?.ctaUrl || "/products";
-  const heroPrimaryLabel = heroSlide?.ctaLabel || "Shop bestsellers";
+  const heroPrimaryLabel = heroSlide?.ctaLabel || "Shop all products";
   const spotlight = data.vendors.map((v) => ({
     id: v.id,
     slug: v.slug,
@@ -72,7 +72,7 @@ export default async function HomePage() {
 
   const shipLabel =
     settings.freeShippingThresholdCents != null && settings.freeShippingThresholdCents > 0
-      ? `Free shipping over ${formatMoney(settings.freeShippingThresholdCents, settings.currency)}`
+      ? `Free shipping from ${formatMoney(settings.freeShippingThresholdCents, settings.currency)} per shop`
       : "Shipping calculated at checkout";
 
   const blocks: Record<string, React.ReactNode> = {
@@ -102,7 +102,7 @@ export default async function HomePage() {
               const image = c.imageUrl || photoFor(c.name);
               return (
                 <Link key={c.id} href={`/products?category=${c.slug}`} className="group relative block overflow-hidden rounded-2xl">
-                  <div className="aspect-[3/4] overflow-hidden bg-brand-100">
+                  <div className="aspect-[4/3] overflow-hidden bg-brand-100 lg:aspect-[3/4]">
                     <img src={image} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.06]" />
                   </div>
                   <div className="absolute inset-0 bg-gradient-to-t from-brand-950/85 via-brand-950/20 to-transparent" />
@@ -123,7 +123,7 @@ export default async function HomePage() {
       bestShelf.grid.length > 0 ? (
         <>
           <MarketSection
-            {...sectionCopy(data.byKey.get("bestsellers"), "Best sellers", "Top picks shoppers keep coming back for.")}
+            {...sectionCopy(data.byKey.get("bestsellers"), "Featured picks", "Fitness and wellness products from independent shops.")}
             href={sectionCopy(data.byKey.get("bestsellers"), "").href || "/products"}
             linkLabel={sectionCopy(data.byKey.get("bestsellers"), "").linkLabel || "Browse all"}
             tone="band"

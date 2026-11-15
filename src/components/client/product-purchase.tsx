@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Minus, Plus, Star } from "lucide-react";
 import clsx from "clsx";
 import { buttonClass } from "@/components/ui";
@@ -16,10 +16,11 @@ type Img = { id: string; url: string; alt: string; variantId: string | null };
 type Props = {
   currency: string;
   lowStockThreshold: number;
+  children?: ReactNode;
   product: { id: string; title: string; description: string; vendor: { name: string; slug: string }; images: Img[]; variants: Variant[]; rating: number | null; reviewCount: number };
 };
 
-export function ProductPurchase({ product, currency, lowStockThreshold }: Props) {
+export function ProductPurchase({ product, currency, lowStockThreshold, children }: Props) {
   const { push } = useToast();
   const { call, pending } = useApi();
   const { format, approximate, baseCurrency, currency: displayCurrency } = useStorefront();
@@ -152,6 +153,7 @@ export function ProductPurchase({ product, currency, lowStockThreshold }: Props)
           </button>
         </div>
         <p className="mt-4 text-xs text-muted">Prices, stock and shipping are confirmed again at checkout. Checkout always charges {baseCurrency}.</p>
+        {children}
       </div>
     </div>
   );

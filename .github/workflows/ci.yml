@@ -23,12 +23,10 @@ jobs:
           MYSQL_DATABASE: marketplace_test
         ports: ["3306:3306"]
         options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pci_only_password"
+          --health-cmd "mysql -h 127.0.0.1 -umarketplace -pci_only_password marketplace_test -e 'SELECT 1'"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 30
-          --character-set-server=utf8mb4
-          --collation-server=utf8mb4_unicode_ci
     env:
       E2E_DATABASE_URL: mysql://marketplace:ci_only_password@127.0.0.1:3306/marketplace_e2e
     steps:
@@ -43,9 +41,8 @@ jobs:
 
       - name: Create CI databases and environment files
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq mysql-client
           rand() { node -e "console.log(require('crypto').randomBytes(36).toString('base64url'))"; }
-          mysql -h 127.0.0.1 -uroot -pci_only_password -e "CREATE DATABASE IF NOT EXISTS marketplace_e2e CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON marketplace_e2e.* TO 'marketplace'@'%'; FLUSH PRIVILEGES;"
+          docker exec -e MYSQL_PWD=ci_only_password "${{ job.services.mysql.id }}" mysql -uroot -e "CREATE DATABASE IF NOT EXISTS marketplace_e2e CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON marketplace_e2e.* TO 'marketplace'@'%'; FLUSH PRIVILEGES;"
           cat > .env <<EOF
           DATABASE_URL="$E2E_DATABASE_URL"
           APP_URL="http://localhost:3100"
@@ -67,6 +64,7 @@ jobs:
       - name: Unit and integration tests
         run: npm test
       - run: npm run build
+      - run: node --check cpanel.cjs
 
       - run: npx playwright install --with-deps chromium
       - name: End-to-end tests (desktop and mobile)

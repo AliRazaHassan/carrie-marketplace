@@ -7,6 +7,7 @@ import { AppError } from "@/lib/errors";
 import { audit } from "@/lib/audit";
 import { enqueue, appUrl } from "@/features/notifications/service";
 import { getSettings } from "@/features/settings/service";
+import { queueEmailVerification } from "./email-verification";
 
 const RESET_TTL_MINUTES = 30;
 
@@ -50,6 +51,7 @@ export async function registerCustomer(input: z.infer<typeof registerSchema>, me
         data: { name: u.name, marketplace: settings.marketplaceName, url: appUrl("/account") },
         dedupeKey: `user.registered:${u.id}`,
       });
+      await queueEmailVerification(tx, u, settings.marketplaceName);
       await audit(tx, { userId: u.id, role: u.role }, "user.register", "User", u.id, {}, meta.ip);
       return u;
     });
@@ -177,11 +179,11 @@ export async function resetPasswordWithToken(input: z.infer<typeof resetPassword
   const passwordHash = await hashPassword(data.password);
   await db.$transaction(async (tx) => {
     const claimed = await tx.passwordResetToken.updateMany({
-      where: { id: row.id, usedAt: null },
+      where: { id: row.id, usedAt: null, expiresAt: { gt: new Date() } },
       data: { usedAt: new Date() },
     });
     if (claimed.count !== 1) throw new AppError("CONFLICT", "This reset link was already used. Request a new one.");
-    await tx.user.update({ where: { id: row.userId }, data: { passwordHash, failedLoginCount: 0, lockedUntil: null } });
+    await tx.user.update({ where: { id: row.userId }, data: { passwordHash, failedLoginCount: 0, lockedUntil: null, emailVerifiedAt: row.user.emailVerifiedAt ?? new Date() } });
     await tx.session.deleteMany({ where: { userId: row.userId } });
     await tx.passwordResetToken.updateMany({
       where: { userId: row.userId, usedAt: null, NOT: { id: row.id } },

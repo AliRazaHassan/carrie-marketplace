@@ -14,6 +14,7 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import type { Role, VendorStatus } from "@prisma/client";
 import { db } from "@/lib/db";
+import { clearMysqlData } from "@/lib/clear-mysql-data";
 import type { Actor } from "@/lib/auth/actor";
 import { hashPassword } from "@/lib/auth/password";
 import { setPaymentProviderForTests } from "@/lib/payments";
@@ -44,16 +45,6 @@ function actorOf(user: { id: string; email: string; name: string; role: Role }, 
   return { userId: user.id, email: user.email, name: user.name, role: user.role, vendorId: vendor?.id ?? null, vendorStatus: vendor?.status ?? null };
 }
 
-async function wipeAllTables() {
-  const tables = await db.$queryRaw<{ name: string }[]>`
-    SELECT TABLE_NAME AS name FROM information_schema.tables
-    WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND TABLE_NAME <> '_prisma_migrations'`;
-  if (!tables.length) return;
-  await db.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 0");
-  for (const t of tables) await db.$executeRawUnsafe(`TRUNCATE TABLE \`${t.name}\``);
-  await db.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 1");
-}
-
 /** Returns false when the database is already populated and `--if-empty` asked to skip seeding. */
 async function guard(): Promise<boolean> {
   const url = process.env.DATABASE_URL ?? "";
@@ -64,7 +55,7 @@ async function guard(): Promise<boolean> {
   const force = process.argv.includes("--force") || process.env.SEED_FORCE === "1";
   if (force) {
     if (!local && !process.env.SEED_ALLOW_PRODUCTION) throw new Error("--force / SEED_FORCE requires SEED_ALLOW_PRODUCTION=1 outside localhost.");
-    await wipeAllTables();
+    await clearMysqlData();
     console.log("Database wiped (--force / SEED_FORCE); reseeding.");
     return true;
   }
@@ -79,7 +70,7 @@ async function guard(): Promise<boolean> {
   }
   if (process.argv.includes("--reset")) {
     if (!local) throw new Error("--reset is only allowed against a localhost database.");
-    await wipeAllTables();
+    await clearMysqlData();
     console.log("Local database wiped (--reset).");
   } else if (users > 0) {
     throw new Error(`Database already has ${users} users. The seed only runs on an empty database (use --reset on a local database, or SEED_FORCE=1 with SEED_ALLOW_PRODUCTION on staging).`);
@@ -483,22 +474,28 @@ async function restorePlaceholders() {
       await db.productImage.create({ data: { productId: p.id, url, alt: p.title, sortOrder: 0 } });
       continue;
     }
-    for (const image of p.images) await db.productImage.update({ where: { id: image.id }, data: { url, alt: p.title } });
+    for (const image of p.images) {
+      if (!image.url.startsWith("/demo/") && !image.url.startsWith("/uploads/seed/")) continue;
+      await db.productImage.update({ where: { id: image.id }, data: { url, alt: p.title } });
+    }
   }
   const vendors = await db.vendor.findMany({ select: { id: true, name: true } });
   for (const v of vendors) {
     await db.vendor.update({ where: { id: v.id }, data: { logoUrl: photoFor(`${v.name} logo`), bannerUrl: photoFor(`${v.name} shop banner`) } });
   }
-  const categories = await db.category.findMany({ where: { parentId: null }, select: { id: true, name: true } });
-  for (const c of categories) await db.category.update({ where: { id: c.id }, data: { imageUrl: photoFor(c.name) } });
+  const categories = await db.category.findMany({ where: { parentId: null }, select: { id: true, name: true, imageUrl: true } });
+  for (const c of categories) {
+    if (c.imageUrl && !c.imageUrl.startsWith("/demo/") && !c.imageUrl.startsWith("/uploads/seed/")) continue;
+    await db.category.update({ where: { id: c.id }, data: { imageUrl: photoFor(c.name) } });
+  }
   await ensureCmsContent();
   await db.marketplaceSettings.updateMany({
     where: { id: 1 },
     data: {
       marketplaceName: "Abundance Exchange",
       tagline: "Health, wellness & fitness bestsellers from independent makers.",
-      heroHeadline: "Feel better. Move better. Shop bestsellers.",
-      heroSubheadline: "Recovery tools, home fitness and daily wellness picks that shoppers actually reorder — from reviewed independent brands.",
+      heroHeadline: "Fitness, recovery & everyday wellness",
+      heroSubheadline: "Shop fitness and wellness gear from independent brands in one checkout.",
       recruitmentCategories: ["Health & Wellness", "Fitness", "Recovery", "Nutrition", "Yoga"],
     },
   });
@@ -708,8 +705,8 @@ async function main() {
     data: {
       marketplaceName: "Abundance Exchange",
       tagline: "Health, wellness & fitness bestsellers from independent makers.",
-      heroHeadline: "Feel better. Move better. Shop bestsellers.",
-      heroSubheadline: "Recovery tools, home fitness and daily wellness picks that shoppers actually reorder — from reviewed independent brands.",
+      heroHeadline: "Fitness, recovery & everyday wellness",
+      heroSubheadline: "Shop fitness and wellness gear from independent brands in one checkout.",
       recruitmentCategories: ["Health & Wellness", "Fitness", "Recovery", "Nutrition", "Yoga"],
     },
   });

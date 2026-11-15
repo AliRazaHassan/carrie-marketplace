@@ -34,8 +34,8 @@ export const DEFAULT_SETTINGS = {
     "Each shop ships its own items separately. A flat shipping fee applies per vendor in the cart unless that vendor's subtotal meets the free-shipping threshold. Tracking is added by the selling shop after fulfilment. Draft template — replace with counsel-approved wording before launch.",
   returnPolicy:
     "Eligible items may be returned within the marketplace return window unless a listing states a lawful product-specific rule. Start a return from your order page; the selling shop reviews the request. Defective or misdescribed items are refunded or replaced. Draft template — replace with counsel-approved wording before launch.",
-  heroHeadline: "Feel better. Move better. Shop bestsellers.",
-  heroSubheadline: "Recovery tools, home fitness and daily wellness picks that shoppers actually reorder — from reviewed independent brands.",
+  heroHeadline: "Fitness, recovery & everyday wellness",
+  heroSubheadline: "Shop fitness and wellness gear from independent brands in one checkout.",
   aiAssistantEnabled: true,
   aiDailyMessageLimit: 500,
   aiPerClientHourlyLimit: 30,

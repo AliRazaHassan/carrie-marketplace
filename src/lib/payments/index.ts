@@ -12,15 +12,15 @@ export function setPaymentProviderForTests(p: PaymentProvider | null) {
   override = p;
 }
 
-export type PaymentMode = { mode: "stripe" | "sandbox" | "unavailable"; reason: string | null };
+export type PaymentMode = { mode: "stripe" | "sandbox" | "unavailable"; reason: string | null; live: boolean };
 
 /** Non-throwing variant for status displays. */
 export function paymentMode(): PaymentMode {
   try {
-    const name = getPaymentProvider().name;
-    return { mode: name === "stripe" ? "stripe" : "sandbox", reason: null };
+    const provider = getPaymentProvider();
+    return { mode: provider.name === "stripe" ? "stripe" : "sandbox", reason: null, live: provider.live };
   } catch (err) {
-    return { mode: "unavailable", reason: err instanceof Error ? err.message : "Payments are not configured" };
+    return { mode: "unavailable", live: false, reason: err instanceof Error ? err.message : "Payments are not configured" };
   }
 }
 
