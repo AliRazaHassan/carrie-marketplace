@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePageActor } from "@/lib/auth/server";
 import { listOnboardings, ONBOARDING_STEPS } from "@/features/vendor-acquisition/onboarding";
+import { getRequiredOnboardingProgress } from "@/features/vendor-acquisition/onboarding-progress";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { dateFmt } from "@/lib/page-data";
 import { UserRoundCheck, ArrowRight } from "lucide-react";
@@ -21,12 +22,12 @@ export default async function OnboardingListPage() {
             <thead><tr><th>Business</th><th>Step</th><th>Progress</th><th>Updated</th></tr></thead>
             <tbody>{rows.map((r) => {
               const checklist = (r.checklistJson as { key: string; done: boolean }[]) ?? [];
-              const done = checklist.filter((c) => c.done).length;
+              const progress = getRequiredOnboardingProgress(ONBOARDING_STEPS, checklist);
               return (
                 <tr key={r.id}>
                   <td><Link href={`/admin/leads/${r.leadId}`} className="hover:underline">{r.lead.businessName}</Link></td>
                   <td>{ONBOARDING_STEPS.find((s) => s.key === r.currentStep)?.label ?? r.currentStep}</td>
-                  <td><div className="flex min-w-[120px] items-center gap-3"><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#27456b]" style={{ width: `${Math.round(done / ONBOARDING_STEPS.length * 100)}%` }}/></div><span className="text-xs font-semibold text-slate-600">{Math.round(done / ONBOARDING_STEPS.length * 100)}%</span></div></td>
+                  <td><div className="flex min-w-[120px] items-center gap-3"><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#27456b]" style={{ width: `${progress.percent}%` }}/></div><span className="text-xs font-semibold text-slate-600">{progress.done}/{progress.total} required · {progress.percent}%</span></div></td>
                   <td className="text-muted">{dateFmt(r.updatedAt)}</td>
                 </tr>
               );
