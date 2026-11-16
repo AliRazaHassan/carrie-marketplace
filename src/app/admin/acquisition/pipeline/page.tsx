@@ -21,7 +21,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
         title="Review your vendors"
         description={`${board.total} saved business prospects. Open a vendor to check details, prepare a message, or move them to the next stage.`}
       />
-      <div className="mb-5 flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wider text-slate-500">Step 2 of 4 · Review</span><Link href="/admin/acquisition/outreach" className="inline-flex items-center gap-2 text-sm font-semibold text-[#27456b] hover:underline">Next: Contact sellers <ArrowRight size={15}/></Link></div>
+      <div className="mb-5 flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wider text-slate-500">Stage 2 of 3 · Review & prepare outreach</span><Link href="/admin/acquisition/outreach" className="inline-flex items-center gap-2 text-sm font-semibold text-[#27456b] hover:underline">Next: Outreach drafts <ArrowRight size={15}/></Link></div>
       <form className="glass-panel flex flex-wrap gap-2 p-4">
         <input name="q" defaultValue={first(sp.q) ?? ""} placeholder="Search businesses, emails or websites" className="input max-w-sm" />
         <button className="rounded-lg border border-line bg-white px-3 py-2 text-sm">Filter</button>

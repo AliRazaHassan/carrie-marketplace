@@ -17,7 +17,7 @@ export default async function OutreachInboxPage() {
   return (
     <div className="space-y-6">
       <PageHeader eyebrow={<Link href="/admin/acquisition" className="hover:underline">← Command Center</Link>} title="Messages & drafts" description="Create personalized invitations, approve the wording, and track what has been sent. No message is sent without permission." />
-      <div className="flex items-center justify-between glass-panel px-5 py-4"><span className="text-xs font-bold uppercase tracking-wider text-slate-500">Step 3 of 4 · Contact</span><Link href="/admin/acquisition/onboarding" className="inline-flex items-center gap-2 text-sm font-semibold text-[#27456b] hover:underline">Next: Onboarding <ArrowRight size={15}/></Link></div>
+      <div className="flex items-center justify-between glass-panel px-5 py-4"><span className="text-xs font-bold uppercase tracking-wider text-slate-500">Outreach workspace · approval required</span><Link href="/admin/acquisition/onboarding" className="inline-flex items-center gap-2 text-sm font-semibold text-[#27456b] hover:underline">Next: Onboarding <ArrowRight size={15}/></Link></div>
       {!emailReady && (
         <Notice tone="neutral" title="Log mode — email is not delivered externally">
           Drafts and approvals still work. Approved sends are written to server logs until Resend is configured

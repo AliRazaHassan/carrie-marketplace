@@ -20,7 +20,7 @@ export default async function DiscoverPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <Link href="/admin/acquisition" className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft size={14}/> Overview</Link>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-slate-500"><Search size={15}/> Step 1 of 4</div>
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-slate-500"><Search size={15}/> Stage 1 of 3</div>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Find the right vendors</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Search real California businesses by category and city. Save the promising ones for review before contacting anyone.</p>
         </div>
@@ -108,7 +108,7 @@ export default async function DiscoverPage() {
           </table></div>
         )}
       </section>
-      <details className="glass-panel p-4 text-sm text-slate-300">
+      <details className="glass-panel p-4 text-sm text-slate-700">
         <summary className="cursor-pointer font-semibold text-slate-600">Other discovery integrations (advanced)</summary>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {sources.filter((s) => s.id !== "GOOGLE_PLACES").map((s) => (

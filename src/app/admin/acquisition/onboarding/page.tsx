@@ -14,7 +14,7 @@ export default async function OnboardingListPage() {
   return (
     <div className="space-y-6">
       <PageHeader eyebrow={<Link href="/admin/acquisition" className="hover:underline">← Command Center</Link>} title="Seller onboarding" description="Track approved sellers as they finish their account, business verification, payouts, and products." />
-      <div className="glass-panel px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">Step 4 of 4 · Activate sellers</div>
+      <div className="glass-panel px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">Stage 3 of 3 · Onboard sellers</div>
       <Card title={<span className="flex items-center gap-2"><UserRoundCheck size={19}/> Seller setup progress</span>}>
         {rows.length === 0 ? <EmptyState title="No sellers in onboarding yet" description="Review a vendor, approve their application, then start onboarding from the vendor details page." action={<Link href="/admin/acquisition/pipeline" className="inline-flex items-center gap-2 glass-button px-4 py-2.5 text-sm font-semibold text-slate-900">Review vendors <ArrowRight size={15}/></Link>} /> : (
           <div className="table-wrap"><table className="table">

@@ -62,7 +62,7 @@ export function PipelineBoard({ columns }: { columns: { status: LeadStatus; lead
       </div>
       {shown.length === 0 ? (
         <div className="px-6 py-14 text-center">
-          <UsersRound size={28} className="mx-auto text-slate-300"/>
+          <UsersRound size={28} className="mx-auto text-slate-400"/>
           <p className="mt-3 font-semibold text-slate-800">{leads.length ? "No vendors match your filters" : "No vendor prospects yet"}</p>
           <p className="mt-1 text-sm text-slate-500">{leads.length ? "Try a different search or stage." : "Start by searching for California businesses."}</p>
           {!leads.length && <Link href="/admin/acquisition/discover" className="mt-4 inline-block rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Find vendors</Link>}
@@ -79,7 +79,7 @@ export function PipelineBoard({ columns }: { columns: { status: LeadStatus; lead
                     <div className="mt-1 text-xs text-slate-500">{lead.category ?? "Category unknown"} · {lead.sourceType.replace(/_/g, " ").toLowerCase()}</div>
                   </td>
                   <td><span className="text-sm font-bold text-slate-900">{lead.score}</span><span className="text-xs text-slate-400"> / 100</span></td>
-                  <td><span className="inline-block rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-medium text-slate-200">{PIPELINE_LABELS[lead.status]}</span></td>
+                  <td><span className="inline-block rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700">{PIPELINE_LABELS[lead.status]}</span></td>
                   <td>
                     <div className="flex items-center gap-2">
                       <select aria-label={`Move ${lead.businessName} to stage`} className="max-w-[190px] rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-700" disabled={pending} value={lead.status} onChange={(e) => move(lead.id, e.target.value as LeadStatus)}>
