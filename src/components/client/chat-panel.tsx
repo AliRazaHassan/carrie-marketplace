@@ -5,6 +5,7 @@ import { Paperclip, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { apiCall, useApi } from "./use-api";
 import { EmojiPicker } from "./emoji-picker";
+import { useStorefront } from "./storefront-provider";
 
 type ProductRef = { id: string; slug: string; title: string; vendorName: string; priceCents: number; inStock: boolean; imageUrl: string | null; url: string };
 type Reply = { conversationId: string; reply: string; products: ProductRef[]; mode: "llm" | "catalog-search" | "human"; links: { label: string; url: string }[]; status?: string };
@@ -22,7 +23,7 @@ type Msg = {
 const SUGGESTIONS = [
   "Yoga mats under $100",
   "Best plant protein?",
-  "Recovery tools for sore legs",
+  "Recovery tools under $50",
   "Speak to a human agent",
   "Where is my order?",
 ];
@@ -31,6 +32,7 @@ const ACCEPT = ".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,image/jpeg,image/png,
 
 export function ChatPanel({
   currency,
+  productSlug,
   embedded = false,
   onNavigate,
   initialConversationId,
@@ -39,6 +41,7 @@ export function ChatPanel({
   onConversationChange,
 }: {
   currency: string;
+  productSlug?: string;
   embedded?: boolean;
   onNavigate?: () => void;
   initialConversationId?: string;
@@ -46,6 +49,7 @@ export function ChatPanel({
   initialMessages?: Msg[];
   onConversationChange?: () => void;
 }) {
+  const { openQuickView } = useStorefront();
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Msg[]>(initialMessages ?? []);
   const [conversationId, setConversationId] = useState<string | undefined>(initialConversationId);
@@ -131,7 +135,7 @@ export function ChatPanel({
     setInput("");
     setUploadError(null);
     setMessages((m) => [...m, { role: "user", text: message }]);
-    const res = await call<Reply>("POST", "/api/ai/shop-assistant", { message, conversationId });
+    const res = await call<Reply>("POST", "/api/ai/shop-assistant", { message, conversationId, productSlug });
     if (!res.ok) {
       setMessages((m) => [...m, { role: "assistant", text: res.error.message, error: true }]);
       return;
@@ -183,6 +187,8 @@ export function ChatPanel({
 
   const fmt = (c: number) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(c / 100);
   const busy = pending || uploading;
+  const recentOffer = messages.reduce((latest, message, index) => message.products?.length ? index : latest, -1);
+  const starters = productSlug ? ["Show shipping & returns", "Compare with a cheaper option", ...SUGGESTIONS.slice(0, 2)] : SUGGESTIONS;
 
   return (
     <section
@@ -191,7 +197,7 @@ export function ChatPanel({
       className={
         embedded
           ? "flex min-h-[32rem] flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-sm"
-          : "flex max-h-[85dvh] flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl"
+          : "flex h-full min-h-0 flex-col overflow-hidden border border-line bg-white/95 shadow-2xl backdrop-blur-xl sm:h-auto sm:max-h-[85dvh] sm:rounded-2xl"
       }
       data-testid="ai-panel"
       onDragOver={(e) => e.preventDefault()}
@@ -205,13 +211,13 @@ export function ChatPanel({
           </div>
         </div>
       </header>
-      <div ref={scroller} className="min-h-48 flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
+      <div ref={scroller} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:min-h-48" aria-live="polite">
         {messages.length === 0 && (
           <div>
-            <p className="text-sm text-muted">Find gear, supplements, yoga tools, or check an order. I only use real listings from this marketplace. You can also attach images or documents.</p>
+            <p className="text-sm text-muted">What are you shopping for? Tell me your goal and budget, and I’ll show options from our shops.</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              {SUGGESTIONS.map((s) => (
-                <button key={s} type="button" onClick={() => void send(s)} className="rounded-full border border-line px-3 py-1 text-xs hover:bg-sand">
+              {starters.map((s) => (
+                <button key={s} type="button" disabled={busy} onClick={() => void send(s)} className="min-h-9 rounded-full border border-line bg-white px-3 py-1 text-xs hover:bg-sand disabled:opacity-50">
                   {s}
                 </button>
               ))}
@@ -245,19 +251,33 @@ export function ChatPanel({
               {!!m.products?.length && (
                 <ul className="mt-2 space-y-2">
                   {m.products.map((p) => (
-                    <li key={p.id}>
-                      <Link href={p.url} className="flex items-center gap-3 rounded-xl border border-line p-2 hover:bg-sand" onClick={onNavigate}>
+                    <li key={p.id} className="rounded-xl border border-line bg-white p-2">
+                      <Link href={p.url} className="flex items-center gap-3 rounded-lg p-1 hover:bg-sand" onClick={onNavigate}>
                         {p.imageUrl ? <img src={p.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" /> : <div className="h-12 w-12 shrink-0 rounded-lg bg-sand" />}
                         <div className="min-w-0">
-                          <div className="truncate font-medium">{p.title}</div>
+                          <div className="break-words font-medium">{p.title}</div>
                           <div className="text-xs text-muted">
-                            {p.vendorName} · {fmt(p.priceCents)} · {p.inStock ? "In stock" : "Out of stock"}
+                            {p.vendorName} · from {fmt(p.priceCents)} · {p.inStock ? "In stock" : "Out of stock"}
                           </div>
                         </div>
                       </Link>
+                      {p.inStock && (
+                        <button type="button" onClick={() => openQuickView(p.slug)} className="mt-1 min-h-9 rounded-lg bg-brand-50 px-3 text-xs font-semibold text-brand-800 hover:bg-brand-100" aria-label={`Choose options for ${p.title}`}>
+                          Choose options
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
+              )}
+              {i === recentOffer && !busy && mode !== "human" && (m.products?.length ?? 0) >= 2 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {["Compare the first two", "Choose the cheaper one"].map((label, index) => (
+                    <button key={label} type="button" onClick={() => void send(index === 0 ? label : "Add the cheaper one")} className="min-h-9 rounded-full border border-line px-3 text-xs font-semibold text-brand-800 hover:bg-sand">
+                      {label}
+                    </button>
+                  ))}
+                </div>
               )}
               {!!m.links?.length && (
                 <div className="mt-2 flex flex-wrap gap-2">

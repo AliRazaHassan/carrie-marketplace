@@ -13,6 +13,7 @@ import { runTool, TOOL_DEFS, type ProductRef, type ToolContext } from "./tools";
 export const assistantRequestSchema = z.object({
   message: z.string().trim().min(1, "Type a question").max(600, "Please keep questions under 600 characters"),
   conversationId: z.string().max(40).optional(),
+  productSlug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(120).optional(),
 });
 
 export const conversationPollSchema = z.object({
@@ -38,7 +39,8 @@ Rules you must follow:
 - Never invent products, discounts, coupons, delivery dates, or shipping guarantees. If information is missing, say so.
 - Refer to products by their exact title. Prices come from tool results only.
 - Order information is only available through get_my_orders for the signed-in customer. Never reveal anything about other customers or vendors' private data.
-- Be concise and helpful: recommend at most 4 products, explain briefly why each fits, and mention stock if limited.
+- Be concise and helpful: recommend at most 3 products, explain briefly why each fits, and mention stock if limited.
+- When a shopper wants to buy, invite them to choose their variant and confirm using the product card. The chat cannot add items itself.
 - If the request is unrelated to shopping on this marketplace, politely steer back.${note ? `\nMarketplace guidance: ${note}` : ""}`;
 
 async function enforceBudgets(clientKey: string, settings: Awaited<ReturnType<typeof getSettings>>) {
@@ -111,12 +113,16 @@ export async function askAssistant(actor: Actor | null, clientKey: string, input
   }
 
   const ctx: ToolContext = { actor, currency: settings.currency, seen: new Map() };
-  let result: { reply: string; mode: AssistantReply["mode"]; tokensIn: number; tokensOut: number; toolLog: unknown[]; links: AssistantReply["links"]; error?: string };
+  let result: ShoppingReply;
   try {
-    result = aiConfigured() ? await runLlm(history, data.message, ctx, settings) : await runCatalogMode(history, data.message, ctx);
+    const guided = await runShoppingFollowUp(history, data.message, ctx, data.productSlug);
+    result = guided ?? (aiConfigured() && !isRecoveryBrowse(data.message)
+      ? await runLlm(history, data.message, ctx, settings)
+      : await runCatalogMode(history, data.message, ctx));
   } catch (err) {
     logger.error("ai_assistant_failed", { message: err instanceof Error ? err.message : String(err) });
     // Graceful fallback: deterministic catalog mode never depends on the external provider.
+    ctx.seen.clear();
     result = { ...(await runCatalogMode(history, data.message, ctx)), error: err instanceof Error ? err.message.slice(0, 300) : "llm_failed" };
   }
 
@@ -146,7 +152,7 @@ export function groundedProducts(reply: string, seen: Map<string, ProductRef>): 
   const all = [...seen.values()];
   const lower = reply.toLowerCase();
   const mentioned = all.filter((p) => lower.includes(p.title.toLowerCase()) || lower.includes(`/products/${p.slug}`));
-  return (mentioned.length ? mentioned : all).slice(0, 4);
+  return (mentioned.length ? mentioned : all).slice(0, 3);
 }
 
 /** Removes links to product pages that were not returned by tools (hallucination guard). */
@@ -195,6 +201,103 @@ async function runLlm(history: { role: string; content: string }[], message: str
 }
 
 /** Deterministic, catalog-grounded assistant used when no LLM is configured or it fails. */
+type ShoppingHistory = { role: string; content: string; productIds?: unknown }[];
+type ShoppingReply = {
+  reply: string;
+  mode: AssistantReply["mode"];
+  tokensIn: number;
+  tokensOut: number;
+  toolLog: unknown[];
+  links: AssistantReply["links"];
+  error?: string;
+};
+type ShoppingDetails = {
+  title: string;
+  vendor: string;
+  category_slug: string;
+  shipping_info: string | null;
+  return_info: string | null;
+  error?: string;
+};
+
+function isRecoveryBrowse(message: string) {
+  const query = message.trim();
+  return /^(?:(?:show me|find|recommend|i need)\s+)?(?:the best\s+|best\s+)?recovery (?:tools|gear|products|essentials)\b/i.test(query);
+}
+
+function recentOfferIds(history: ShoppingHistory, needsComparison: boolean) {
+  const offer = [...history].reverse().find((entry) =>
+    entry.role === "assistant" && Array.isArray(entry.productIds) && entry.productIds.length >= (needsComparison ? 2 : 1),
+  );
+  return (offer?.productIds as unknown[] | undefined)?.filter((id): id is string => typeof id === "string").slice(0, 3) ?? [];
+}
+
+async function runShoppingFollowUp(history: ShoppingHistory, message: string, ctx: ToolContext, productSlug?: string): Promise<ShoppingReply | null> {
+  const text = message.toLowerCase().trim();
+  const addRequest = /^(?:please )?(?:add|i(?:'ll| will) take)\b/.test(text) && !/\bto (?:my |the )?wishlist\b/.test(text);
+  const positional = /\b(first|second|third|1st|2nd|3rd)(?: (?:one|option|item))?(?=\s*(?:to (?:my |the )?(?:cart|bag)\b|[.!?]*$))/.exec(text)?.[1];
+  const specificPosition = positional ? Math.floor(["first", "1st", "second", "2nd", "third", "3rd"].indexOf(positional) / 2) : undefined;
+  const cheapestRequested = /\b(?:cheaper|cheapest|least expensive|lowest priced)\b/.test(text);
+  const shipping = /\b(?:shipping|delivery|returns?|refund policy)\b/.test(text);
+  const alternatives = /\b(?:too (?:expensive|pricey|much)|cheaper option|lower.price(?:d)? option|more affordable option)\b/.test(text);
+  const compareTwo = /\bcompare (?:the )?(?:first|top) two\b/.test(text);
+  const compareRecent = compareTwo || /^(?:compare (?:them|these|those)|which (?:one )?is (?:cheaper|cheapest))[.?! ]*$/.test(text);
+  if (!addRequest && !shipping && !alternatives && !compareRecent) return null;
+  if (parseIntent(message).kind === "order_status") return null;
+  const base = { mode: "catalog-search" as const, tokensIn: 0, tokensOut: 0, toolLog: [], links: [] };
+  const ids = recentOfferIds(history, compareRecent);
+  const products = ids.length ? await db.product.findMany({ where: { id: { in: ids } }, select: { id: true, slug: true } }) : [];
+  const readDetails = async (slug: string) => (await runTool("get_product_details", { slug }, ctx)) as ShoppingDetails;
+  const offered = new Map(products.map((product) => [product.id, product.slug]));
+  const contextSlug = productSlug ?? offered.get(ids[0]);
+
+  if (addRequest || compareRecent) {
+    const positions = compareTwo ? ids.slice(0, 2) : ids;
+    for (const id of positions) {
+      const slug = offered.get(id);
+      if (slug) await readDetails(slug);
+    }
+    if (!ctx.seen.size && productSlug) await readDetails(productSlug);
+    const items = [...ctx.seen.values()];
+    if (addRequest) {
+      const available = items.filter((item) => item.inStock);
+      const ordinalSlug = specificPosition === undefined ? undefined : offered.get(ids[specificPosition]);
+      const requested = specificPosition !== undefined
+        ? available.find((item) => item.slug === ordinalSlug)
+        : cheapestRequested
+          ? [...available].sort((a, b) => a.priceCents - b.priceCents)[0]
+          : available.find((item) => text.includes(item.title.toLowerCase())) ?? (available.length === 1 && /\b(?:it|this|that|one)\b/.test(text) ? available[0] : undefined);
+      if (!requested) return { ...base, reply: available.length ? "Which item would you like? Use Choose options on its card to confirm the variant." : "Which product would you like to add? Ask me to find it and I’ll show the available options." };
+      ctx.seen.clear();
+      ctx.seen.set(requested.slug, requested);
+      return { ...base, reply: `Choose options for ${requested.title} below to select a variant and confirm Add to cart.` };
+    }
+    if (items.length < 2) return { ...base, reply: "I need two available listings to compare. Tell me what you're looking for and I'll find options." };
+    const lowest = items.filter((item) => item.inStock).sort((a, b) => a.priceCents - b.priceCents)[0];
+    const lines = items.map((item) => `• ${item.title} · ${item.vendorName} · ${item.inStock ? `from ${formatMoney(item.priceCents, ctx.currency)}` : "out of stock"}`);
+    if (lowest) lines.push(`\nLowest in-stock item price: ${lowest.title}. Shipping is calculated separately for each shop.`);
+    return { ...base, reply: lines.join("\n") };
+  }
+
+  if (!contextSlug) return null;
+  const detail = await readDetails(contextSlug);
+  const current = ctx.seen.get(contextSlug);
+  if (!current || detail.error) return null;
+  if (shipping && !alternatives) {
+    return { ...base, reply: `${detail.title}\nShipping: ${detail.shipping_info || "See the product page for the current shipping policy."}\nReturns: ${detail.return_info || "See the product page for the current return policy."}\nIf your cart includes multiple shops, shipping is calculated separately for each shop.` };
+  }
+  ctx.seen.clear();
+  if (current.priceCents <= 0) return { ...base, reply: "I couldn't find a lower item price in this category." };
+  await runTool("search_products", { category: detail.category_slug, max_price_cents: current.priceCents - 1, sort: "price_asc", in_stock_only: true }, ctx);
+  for (const [slug, option] of ctx.seen) {
+    if (slug === contextSlug || !option.inStock || option.priceCents >= current.priceCents) ctx.seen.delete(slug);
+  }
+  const matches = [...ctx.seen.values()].slice(0, 3);
+  return { ...base, reply: matches.length
+    ? `Here are lower-priced options in the same category as ${detail.title}:\n${matches.map((item) => `• ${item.title} · from ${formatMoney(item.priceCents, ctx.currency)}`).join("\n")}`
+    : `I couldn't find an in-stock option priced below ${detail.title} in the same category.` };
+}
+
 async function runCatalogMode(history: { role: string; content: string; productIds?: unknown }[], message: string, ctx: ToolContext) {
   const intent = parseIntent(message);
   const toolLog: unknown[] = [{ intent }];
@@ -240,7 +343,8 @@ async function runCatalogMode(history: { role: string; content: string; productI
     return { ...base, reply, links: [] };
   }
 
-  const res = (await runTool("search_products", { query: intent.keywords || undefined, min_price_cents: intent.minPriceCents, max_price_cents: intent.maxPriceCents, sort: intent.sort, in_stock_only: true }, ctx)) as {
+  const recovery = isRecoveryBrowse(message);
+  const res = (await runTool("search_products", { query: recovery ? undefined : intent.keywords || undefined, category: recovery ? "recovery-self-care" : undefined, min_price_cents: intent.minPriceCents, max_price_cents: intent.maxPriceCents, sort: intent.sort, in_stock_only: true }, ctx)) as {
     total: number;
     items: { title: string; vendor: string; from_price: string; on_sale: boolean; rating: number | null }[];
   };
@@ -253,13 +357,13 @@ async function runCatalogMode(history: { role: string; content: string; productI
       links: [{ label: "Browse all products", url: "/products" }],
     };
   }
-  const top = res.items.slice(0, 4);
+  const top = res.items.slice(0, 3);
   const reply =
     `Here ${top.length === 1 ? "is a match" : `are ${top.length} matches`}${priceNote} from our shops:\n` +
     top.map((p) => `• ${p.title} by ${p.vendor} — from ${p.from_price}${p.on_sale ? " (on sale)" : ""}${p.rating ? `, rated ${p.rating.toFixed(1)}/5` : ""}`).join("\n") +
     (res.total > top.length ? `\n\nThere are ${res.total} results in total.` : "") +
     "\n\nAsk me “which is cheaper?” or “what sizes does it come in?” to dig deeper.";
-  const searchUrl = `/products?${new URLSearchParams({ ...(intent.keywords ? { q: intent.keywords } : {}), ...(intent.maxPriceCents !== undefined ? { maxPrice: String(intent.maxPriceCents) } : {}), ...(intent.minPriceCents !== undefined ? { minPrice: String(intent.minPriceCents) } : {}) }).toString()}`;
+  const searchUrl = `/products?${new URLSearchParams({ ...(recovery ? { category: "recovery-self-care" } : intent.keywords ? { q: intent.keywords } : {}), ...(intent.maxPriceCents !== undefined ? { maxPrice: String(intent.maxPriceCents) } : {}), ...(intent.minPriceCents !== undefined ? { minPrice: String(intent.minPriceCents) } : {}) }).toString()}`;
   return { ...base, reply, links: res.total > top.length ? [{ label: `See all ${res.total} results`, url: searchUrl }] : [] };
 }
 

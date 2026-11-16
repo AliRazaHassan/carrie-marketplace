@@ -9,6 +9,7 @@ import { ChatPanel } from "./chat-panel";
 export function AiWidget({ currency }: { currency: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const productSlug = /^\/products\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(pathname)?.[1];
 
   if (pathname.startsWith("/admin") || pathname.startsWith("/vendor/") || pathname === "/vendor" || pathname.startsWith("/checkout") || pathname.startsWith("/chat")) return null;
 
@@ -31,8 +32,8 @@ export function AiWidget({ currency }: { currency: string }) {
         </div>
       )}
       {open && (
-        <div className="fixed inset-x-2 bottom-2 z-50 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[24rem]">
-          <div className="relative">
+        <div className="fixed inset-0 z-50 sm:inset-auto sm:bottom-4 sm:right-4 sm:w-[27rem]">
+          <div className="relative h-full sm:h-auto">
             <button
               type="button"
               aria-label="Close assistant"
@@ -41,7 +42,7 @@ export function AiWidget({ currency }: { currency: string }) {
             >
               <X className="h-5 w-5" />
             </button>
-            <ChatPanel currency={currency} onNavigate={() => setOpen(false)} />
+            <ChatPanel currency={currency} productSlug={productSlug} onNavigate={() => setOpen(false)} />
           </div>
         </div>
       )}

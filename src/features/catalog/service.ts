@@ -323,9 +323,12 @@ export async function searchProducts(params: {
   if (params.featuredOnly) conds.push(Prisma.sql`p.isFeatured = true`);
   if (params.excludeId) conds.push(Prisma.sql`p.id <> ${params.excludeId}`);
 
+  const availablePrice = params.inStock
+    ? Prisma.sql`MIN(CASE WHEN v.stock > 0 THEN COALESCE(v.salePriceCents, v.priceCents) END)`
+    : Prisma.sql`MIN(COALESCE(v.salePriceCents, v.priceCents))`;
   const having: Prisma.Sql[] = [Prisma.sql`COUNT(v.id) > 0`];
-  if (params.minPrice !== undefined) having.push(Prisma.sql`MIN(COALESCE(v.salePriceCents, v.priceCents)) >= ${params.minPrice}`);
-  if (params.maxPrice !== undefined) having.push(Prisma.sql`MIN(COALESCE(v.salePriceCents, v.priceCents)) <= ${params.maxPrice}`);
+  if (params.minPrice !== undefined) having.push(Prisma.sql`${availablePrice} >= ${params.minPrice}`);
+  if (params.maxPrice !== undefined) having.push(Prisma.sql`${availablePrice} <= ${params.maxPrice}`);
   if (params.inStock) having.push(Prisma.sql`SUM(v.stock) > 0`);
 
   const likeRank = q ? `%${escapeLike(q.toLowerCase())}%` : "";
@@ -348,7 +351,7 @@ export async function searchProducts(params: {
     SELECT p.id, p.slug, p.title, ve.name AS vendor_name, ve.slug AS vendor_slug, c.name AS category_name,
       (SELECT i.url FROM ProductImage i WHERE i.productId = p.id ORDER BY i.sortOrder LIMIT 1) AS image_url,
       (SELECT i.alt FROM ProductImage i WHERE i.productId = p.id ORDER BY i.sortOrder LIMIT 1) AS image_alt,
-      CAST(MIN(COALESCE(v.salePriceCents, v.priceCents)) AS SIGNED) AS min_price,
+      CAST(${availablePrice} AS SIGNED) AS min_price,
       CAST(MAX(v.priceCents) AS SIGNED) AS max_regular,
       (MAX(v.salePriceCents IS NOT NULL) = 1) AS on_sale,
       CAST(SUM(v.stock) AS SIGNED) AS total_stock,

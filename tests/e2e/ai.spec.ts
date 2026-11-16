@@ -19,6 +19,32 @@ test.describe("UC-13 AI shopping assistant (catalog-grounded)", () => {
     await expect(page).toHaveURL(/\/products\/extra-thick-yoga-mat/);
   });
 
+  test("compares a recovery shortlist and adds a selected variant through quick view", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("ai-open").click();
+    const panel = page.getByTestId("ai-panel");
+    await panel.getByRole("button", { name: "Recovery tools under $50" }).click();
+    await expect(panel.getByRole("button", { name: "Compare the first two" })).toBeVisible();
+    await panel.getByRole("button", { name: "Compare the first two" }).click();
+    await expect(panel.getByText(/Lowest in-stock item price/)).toBeVisible();
+    await panel.getByRole("button", { name: "Choose the cheaper one" }).click();
+    await expect(panel.getByText(/to select a variant and confirm Add to cart/)).toBeVisible();
+    await panel.getByRole("button", { name: /^Choose options for / }).last().click();
+    const product = page.getByRole("dialog");
+    await expect(product.getByRole("button", { name: "Add to bag", exact: true })).toBeEnabled();
+    await product.getByRole("button", { name: "Add to bag", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Your bag" })).toBeVisible();
+  });
+
+  test("uses the current listing for shipping and returns", async ({ page }) => {
+    await page.goto("/products/foldable-push-up-board");
+    await page.getByTestId("ai-open").click();
+    const panel = page.getByTestId("ai-panel");
+    await panel.getByRole("button", { name: "Show shipping & returns" }).click();
+    await expect(panel.getByText(/Shipping: Ships within 3 business days/)).toBeVisible();
+    await expect(panel.getByText(/Returns: 30-day returns/)).toBeVisible();
+  });
+
   test("does not invent products that are not in the catalog", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("ai-open").click();
