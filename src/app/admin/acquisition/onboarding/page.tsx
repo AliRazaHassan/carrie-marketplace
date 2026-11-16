@@ -27,7 +27,7 @@ export default async function OnboardingListPage() {
                 <tr key={r.id}>
                   <td><Link href={`/admin/leads/${r.leadId}`} className="hover:underline">{r.lead.businessName}</Link></td>
                   <td>{ONBOARDING_STEPS.find((s) => s.key === r.currentStep)?.label ?? r.currentStep}</td>
-                  <td><div className="flex min-w-[120px] items-center gap-3"><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#27456b]" style={{ width: `${progress.percent}%` }}/></div><span className="text-xs font-semibold text-slate-600">{Math.round(done / ONBOARDING_STEPS.length * 100)}%</span></div></td>
+                  <td><div className="flex min-w-[120px] items-center gap-3"><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#27456b]" style={{ width: `${progress.percent}%` }}/></div><span className="text-xs font-semibold text-slate-600">{progress.done}/{progress.total} required · {progress.percent}%</span></div></td>
                   <td className="text-muted">{dateFmt(r.updatedAt)}</td>
                 </tr>
               );
