@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth/actor";
 import { audit } from "@/lib/audit";
 import { AppError, notFound } from "@/lib/errors";
 import { createInviteLink } from "@/features/vendor-recruitment/service";
+import { getNextRequiredOnboardingStep } from "./onboarding-progress";
 
 export const ONBOARDING_STEPS: { key: OnboardingStepKey; label: string; requiredForActivation: boolean }[] = [
   { key: "ACCOUNT_CREATED", label: "Account created", requiredForActivation: true },
@@ -111,7 +112,7 @@ export async function updateOnboardingStep(actor: Actor | null, leadId: string, 
   item.at = data.done ? new Date().toISOString() : undefined;
   item.note = data.note;
 
-  const nextIncomplete = ONBOARDING_STEPS.find((s) => !checklist.find((c) => c.key === s.key)?.done);
+  const nextRequired = getNextRequiredOnboardingStep(ONBOARDING_STEPS, checklist, "VENDOR_ACTIVATED");
   // Activation is the final action, not a prerequisite to itself.
   const allRequired = ONBOARDING_STEPS.filter((s) => s.requiredForActivation && s.key !== "VENDOR_ACTIVATED").every(
     (s) => checklist.find((c) => c.key === s.key)?.done,
@@ -128,7 +129,7 @@ export async function updateOnboardingStep(actor: Actor | null, leadId: string, 
     data: {
       checklistJson: checklist as unknown as Prisma.InputJsonValue,
       vendorRef: row.vendorRef ?? lead?.convertedVendorRef ?? undefined,
-      currentStep: nextIncomplete?.key ?? "VENDOR_ACTIVATED",
+      currentStep: nextRequired,
       completedAt: allRequired && checklist.find((c) => c.key === "VENDOR_ACTIVATED")?.done ? new Date() : null,
     },
   });
