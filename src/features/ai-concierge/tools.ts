@@ -82,14 +82,16 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolContext):
       const { slug } = z.object({ slug: z.string().max(120) }).parse(rawArgs);
       const p = await getPublicProduct(slug);
       if (!p) return { error: "Product not found or not available" };
-      const prices = p.variants.map((v) => effectivePrice(v));
-      const ref: ProductRef = { id: p.id, slug: p.slug, title: p.title, vendorName: p.vendor.name, priceCents: Math.min(...prices), inStock: p.variants.some((v) => v.stock > 0), imageUrl: p.images[0]?.url ?? null, url: `/products/${p.slug}` };
+      const inStockVariants = p.variants.filter((v) => v.stock > 0);
+      const prices = (inStockVariants.length ? inStockVariants : p.variants).map(effectivePrice);
+      const ref: ProductRef = { id: p.id, slug: p.slug, title: p.title, vendorName: p.vendor.name, priceCents: prices.length ? Math.min(...prices) : 0, inStock: inStockVariants.length > 0, imageUrl: p.images[0]?.url ?? null, url: `/products/${p.slug}` };
       ctx.seen.set(p.slug, ref);
       return {
         slug: p.slug,
         title: p.title,
         vendor: p.vendor.name,
         category: p.category.name,
+        category_slug: p.category.slug,
         description: p.description.slice(0, 1200),
         shipping_info: p.shippingInfo,
         return_info: p.returnInfo,
