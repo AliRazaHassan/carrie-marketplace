@@ -1,4 +1,4 @@
-export type OnboardingProgressStep = { key: string; requiredForActivation: boolean };
+export type OnboardingProgressStep<K extends string = string> = { key: K; requiredForActivation: boolean };
 export type OnboardingChecklistItem = { key: string; done: boolean };
 
 export function getRequiredOnboardingProgress(
@@ -14,11 +14,11 @@ export function getRequiredOnboardingProgress(
   };
 }
 
-export function getNextRequiredOnboardingStep(
-  steps: OnboardingProgressStep[],
+export function getNextRequiredOnboardingStep<K extends string>(
+  steps: OnboardingProgressStep<K>[],
   checklist: OnboardingChecklistItem[],
-  activationStepKey: string,
-) {
+  activationStepKey: K,
+): K {
   return steps.find(
     (step) =>
       step.requiredForActivation &&
