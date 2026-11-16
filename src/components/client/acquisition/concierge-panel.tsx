@@ -29,23 +29,23 @@ export function AcquisitionConcierge() {
       <p className="mt-1 text-xs text-muted">Answers from live lead data. Write actions stay approval-gated.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {[
-          "Show vendors waiting for approval",
-          "Identify approved vendors without completed catalogs",
-          "Which vendor sources have the best activation rate?",
-          "Prepare recruitment drafts for 10 qualified suppliers",
+          "Vendors awaiting approval",
+          "Approved sellers missing catalogs",
+          "Compare vendor source activation",
+          "Draft outreach for qualified suppliers",
         ].map((q) => (
-          <button key={q} type="button" className="rounded-xl border border-slate-200/70 bg-white/55 px-3 py-2 text-left text-xs font-medium text-slate-700 transition hover:border-white/30 hover:bg-white/15" disabled={pending} onClick={() => ask(q)}>
+          <button key={q} type="button" className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-100" disabled={pending} onClick={() => ask(q)}>
             {q}
           </button>
         ))}
       </div>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <input className="input" value={message} onChange={(e) => setMessage(e.target.value)} placeholder="e.g. Find beauty vendors in Los Angeles" />
+        <input className="input" value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ask about vendors or request a search" />
         <button type="button" className={buttonClass("primary", "md") + " shrink-0"} disabled={pending} onClick={() => ask()}>
           Ask
         </button>
       </div>
-      {reply && <p className="whitespace-pre-wrap rounded-xl border border-slate-200/70 bg-white/65 p-4 text-[13px] leading-6 text-slate-100">{reply}</p>}
+      {reply && <p className="whitespace-pre-wrap rounded-xl border border-slate-200 bg-white p-4 text-[13px] leading-6 text-slate-700 shadow-sm">{reply}</p>}
     </div>
   );
 }
