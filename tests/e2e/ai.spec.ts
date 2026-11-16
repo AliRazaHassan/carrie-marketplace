@@ -31,9 +31,9 @@ test.describe("UC-13 AI shopping assistant (catalog-grounded)", () => {
     await expect(panel.getByText(/to select a variant and confirm Add to cart/)).toBeVisible();
     await panel.getByRole("button", { name: /^Choose options for / }).last().click();
     const product = page.getByRole("dialog");
-    await expect(product.getByRole("button", { name: "Add to cart", exact: true })).toBeEnabled();
-    await product.getByRole("button", { name: "Add to cart", exact: true }).click();
-    await expect(page.getByText(/Added.*to your bag/)).toBeVisible();
+    await expect(product.getByRole("button", { name: "Add to bag", exact: true })).toBeEnabled();
+    await product.getByRole("button", { name: "Add to bag", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Your bag" })).toBeVisible();
   });
 
   test("uses the current listing for shipping and returns", async ({ page }) => {
