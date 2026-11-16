@@ -10,8 +10,8 @@ export function buttonClass(variant: Variant = "primary", size: Size = "md", ext
     "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap",
     {
       primary: "bg-brand-700 text-white shadow-sm hover:bg-brand-600",
-      secondary: "border border-white/20 bg-white/10 text-white shadow-sm hover:bg-white/15",
-      ghost: "text-ink-soft hover:bg-white/10",
+      secondary: "border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 hover:border-slate-300",
+      ghost: "text-ink-soft hover:bg-sand",
       danger: "bg-danger-600 text-white shadow-sm hover:brightness-95",
       accent: "bg-accent-500 text-ink shadow-sm hover:bg-accent-600 hover:text-white",
     }[variant],

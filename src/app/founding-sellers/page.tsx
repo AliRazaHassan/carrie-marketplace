@@ -30,37 +30,59 @@ export default async function FoundingSellersPage({ searchParams }: { searchPara
             "radial-gradient(1200px 500px at 10% -10%, rgba(161,98,7,0.18), transparent 55%), radial-gradient(900px 480px at 90% 0%, rgba(15,23,42,0.12), transparent 50%), linear-gradient(180deg, #f7f3eb 0%, #f6f5f2 40%, #eef2f6 100%)",
         }}
       />
-      <section className="container-page grid min-h-[88vh] items-end gap-10 py-14 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+      <section className="container-page grid gap-10 py-12 sm:py-16 lg:min-h-[74vh] lg:grid-cols-[1fr_0.9fr] lg:items-center lg:gap-14 lg:py-16">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-600">{settings.marketplaceName}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-600">{settings.marketplaceName}</p>
           <h1 className="mt-3 max-w-xl text-4xl font-semibold leading-[1.05] sm:text-5xl">Founding Sellers</h1>
-          <p className="mt-4 max-w-lg text-lg text-ink-soft">
+          <p className="mt-4 max-w-lg text-lg leading-7 text-ink-soft">
             Join selected early partners building the catalog before launch — keep your existing channels, list with us, and ship on your terms.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <a href="#apply" className="rounded-full bg-brand-700 px-5 py-2.5 text-sm font-medium text-white">
+          <div className="mt-7 flex flex-wrap gap-3">
+            <a href="#apply" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
               {live ? "Apply now" : "Application status"}
             </a>
             {live ? (
-              <a href="#apply" className="rounded-full border border-brand-700/20 bg-white/70 px-5 py-2.5 text-sm font-medium backdrop-blur">
+              <a href="#apply" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
                 Jump to form
               </a>
             ) : (
-              <span className="rounded-full border border-line bg-white/70 px-5 py-2.5 text-sm font-medium text-muted">
+              <span className="inline-flex min-h-11 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-600">
                 Applications opening soon
               </span>
             )}
           </div>
         </div>
-        <div
-          className="min-h-[280px] rounded-[2rem] border border-white/50 shadow-[0_30px_80px_rgba(15,23,42,0.12)]"
-          style={{
-            background:
-              "linear-gradient(145deg, #0f172a 0%, #334155 48%, #a16207 140%), radial-gradient(circle at 30% 20%, rgba(255,255,255,0.18), transparent 45%)",
-          }}
-          role="img"
-          aria-label="Marketplace atmosphere"
-        />
+
+        <div role="img" aria-label="Carrie Marketplace founding seller preview" className="relative isolate flex min-h-[300px] flex-col justify-between overflow-hidden rounded-[24px] bg-[#14243a] p-6 text-white shadow-[0_22px_60px_rgba(15,23,42,0.16)] sm:min-h-[360px] sm:p-8">
+          <div className="pointer-events-none absolute -right-16 -top-24 -z-10 h-72 w-72 rounded-full bg-[#7187aa]/25 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 -left-20 -z-10 h-64 w-64 rounded-full bg-[#c89654]/25 blur-3xl" />
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">Carrie Marketplace</p>
+              <p className="mt-2 text-xl font-semibold sm:text-2xl">Your next sales channel</p>
+            </div>
+            <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-white">Founding partner</span>
+          </div>
+          <div className="mt-10 grid grid-cols-[1fr_auto] items-end gap-4">
+            <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm sm:p-5">
+              <p className="text-xs font-medium text-slate-300">A simple path to launch</p>
+              <div className="mt-4 flex items-center gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-slate-900">1</span>
+                <div><p className="text-sm font-semibold text-white">Apply once</p><p className="mt-0.5 text-xs text-slate-300">Tell us about your shop</p></div>
+              </div>
+              <div className="my-2 ml-4 h-5 border-l border-white/25" />
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#d8b889] text-sm font-bold text-slate-900">2</span>
+                <div><p className="text-sm font-semibold text-white">Choose how to sell</p><p className="mt-0.5 text-xs text-slate-300">Your shop, your fulfillment terms</p></div>
+              </div>
+            </div>
+            <div className="hidden rounded-2xl bg-white p-4 text-slate-900 shadow-xl sm:block">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Seller setup</p>
+              <div className="mt-3 flex h-16 w-16 items-center justify-center rounded-xl bg-[#f3eee6] text-2xl">✦</div>
+              <p className="mt-3 text-xs font-semibold">Built with partners</p>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section className="container-page py-16">
