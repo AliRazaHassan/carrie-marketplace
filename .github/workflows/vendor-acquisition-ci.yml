@@ -1,0 +1,32 @@
+name: Vendor acquisition CI
+
+on:
+  push:
+    branches:
+      - standalone/vendor-acquisition
+      - codex/vendor-acquisition-*
+  pull_request:
+    branches:
+      - standalone/vendor-acquisition
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.18
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/carrie
+      - run: npm run typecheck
+      - run: npm test
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/carrie
+      - run: npm run lint
