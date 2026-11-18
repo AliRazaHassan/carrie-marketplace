@@ -44,7 +44,7 @@ export default async function DiscoverPage() {
               url="/api/admin/acquisition/discovery"
               columns={2}
               fields={[
-                { name: "category", label: "Business category", kind: "select", options: categories.map((category) => ({ value: category, label: category.replace(/\\b\\w/g, (letter) => letter.toUpperCase()) })), required: true, wide: true },
+                { name: "category", label: "Business category", kind: "select", options: categories.map((category) => ({ value: category, label: category.charAt(0).toUpperCase() + category.slice(1) })), required: true, wide: true },
                 { name: "city", label: "City", placeholder: "e.g. Los Angeles, San Diego" },
                 { name: "keywords", label: "Optional search keywords", placeholder: "e.g. independent retailer" },
                 { name: "region", label: "State", placeholder: "California" },
