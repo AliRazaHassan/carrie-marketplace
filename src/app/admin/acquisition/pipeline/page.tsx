@@ -29,7 +29,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
         <input name="q" defaultValue={first(sp.q) ?? ""} placeholder="Search businesses, emails or websites" className="input max-w-sm" />
         <select name="category" defaultValue={first(sp.category) ?? ""} className="input max-w-xs" aria-label="Filter by category">
           <option value="">All categories</option>
-          {categories.map((category) => <option key={category} value={category}>{category.replace(/\\b\\w/g, (letter) => letter.toUpperCase())}</option>)}
+          {categories.map((category) => <option key={category} value={category}>{category.charAt(0).toUpperCase() + category.slice(1)}</option>)}
         </select>
         <button className="rounded-lg border border-line bg-white px-3 py-2 text-sm">Filter</button>
       </form>
