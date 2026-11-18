@@ -17,17 +17,20 @@ type LeadCard = {
   segment: string;
   category: string | null;
   sourceType: string;
+  contactEmail: string | null;
+  phone: string | null;
+  websiteUrl: string | null;
 };
 
 export function PipelineBoard({ columns }: { columns: { status: LeadStatus; leads: LeadCard[] }[] }) {
   const { call, pending } = useApi();
   const { push } = useToast();
   const router = useRouter();
-  const [filter, setFilter] = useState("ALL");
+  const [filter, setFilter] = useState("QUALIFIED");
   const [search, setSearch] = useState("");
   const leads = useMemo(() => columns.flatMap((c) => c.leads), [columns]);
   const shown = leads.filter((lead) =>
-    (filter === "ALL" || lead.status === filter) &&
+    (filter === "ALL" || (filter === "QUALIFIED" ? ["QUALIFIED", "OUTREACH_ELIGIBLE"].includes(lead.status) : lead.status === filter)) &&
     [lead.businessName, lead.category ?? "", lead.sourceType].join(" ").toLowerCase().includes(search.toLowerCase()),
   );
   const activeStages = columns.filter((c) => c.leads.length > 0);
@@ -55,28 +58,34 @@ export function PipelineBoard({ columns }: { columns: { status: LeadStatus; lead
             <input aria-label="Filter vendors" placeholder="Filter businesses..." className="w-full bg-transparent py-2.5 text-sm outline-none sm:w-48" value={search} onChange={(e) => setSearch(e.target.value)}/>
           </label>
           <select aria-label="Filter by stage" className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700" value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="QUALIFIED">Qualified leads</option>
             <option value="ALL">All stages</option>
-            {activeStages.map((c) => <option key={c.status} value={c.status}>{PIPELINE_LABELS[c.status]} ({c.leads.length})</option>)}
+            {activeStages.filter((c) => c.status !== "QUALIFIED").map((c) => <option key={c.status} value={c.status}>{PIPELINE_LABELS[c.status]} ({c.leads.length})</option>)}
           </select>
         </div>
       </div>
       {shown.length === 0 ? (
         <div className="px-6 py-14 text-center">
           <UsersRound size={28} className="mx-auto text-slate-400"/>
-          <p className="mt-3 font-semibold text-slate-800">{leads.length ? "No vendors match your filters" : "No vendor prospects yet"}</p>
-          <p className="mt-1 text-sm text-slate-500">{leads.length ? "Try a different search or stage." : "Start by searching for California businesses."}</p>
+          <p className="mt-3 font-semibold text-slate-800">{leads.length ? (filter === "QUALIFIED" ? "No qualified vendors match these filters" : "No vendors match your filters") : "No vendor prospects yet"}</p>
+          <p className="mt-1 text-sm text-slate-500">{leads.length ? (filter === "QUALIFIED" ? "Qualify a prospect from its stage menu, or choose All stages to review new discoveries." : "Try a different search, category, or stage.") : "Start by searching for California businesses."}</p>
           {!leads.length && <Link href="/admin/acquisition/discover" className="mt-4 inline-block rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Find vendors</Link>}
         </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="table">
-            <thead><tr><th>Business</th><th>Match score</th><th>Current stage</th><th>Next action</th></tr></thead>
+            <thead><tr><th>Business</th><th>Contact details</th><th>Match score</th><th>Current stage</th><th>Next action</th></tr></thead>
             <tbody>
               {shown.map((lead) => (
                 <tr key={lead.id}>
                   <td>
                     <Link href={`/admin/leads/${lead.id}`} className="inline-flex items-center gap-1 font-semibold text-slate-800 hover:text-[#27456b] hover:underline">{lead.businessName}<ArrowUpRight size={14}/></Link>
                     <div className="mt-1 text-xs text-slate-500">{lead.category ?? "Category unknown"} · {lead.sourceType.replace(/_/g, " ").toLowerCase()}</div>
+                  </td>
+                  <td className="min-w-48 text-xs">
+                    {lead.contactEmail ? <a href={"mailto:" + lead.contactEmail} className="block font-medium text-[#27456b] hover:underline">{lead.contactEmail}</a> : <span className="block text-slate-400">No email listed</span>}
+                    {lead.phone ? <a href={"tel:" + lead.phone} className="mt-1 block text-slate-700 hover:underline">{lead.phone}</a> : <span className="mt-1 block text-slate-400">No phone listed</span>}
+                    {lead.websiteUrl ? <a href={lead.websiteUrl} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 block max-w-52 truncate text-slate-500 hover:underline">{lead.websiteUrl}</a> : null}
                   </td>
                   <td><span className="text-sm font-bold text-slate-900">{lead.score}</span><span className="text-xs text-slate-400"> / 100</span></td>
                   <td><span className="inline-block rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700">{PIPELINE_LABELS[lead.status]}</span></td>
