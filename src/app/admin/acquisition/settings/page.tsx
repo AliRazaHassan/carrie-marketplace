@@ -7,6 +7,7 @@ import { Card, Notice, PageHeader } from "@/components/ui";
 import { getSettings } from "@/features/settings/service";
 import { env } from "@/lib/env";
 import { ActionButton } from "@/components/client/action-button";
+import { ResetAcquisitionDataButton } from "@/components/client/acquisition/reset-acquisition-data-button";
 
 export const metadata: Metadata = { title: "Acquisition settings" };
 
@@ -81,6 +82,10 @@ export default async function AcquisitionSettingsPage() {
           <ActionButton url="/api/admin/acquisition/integrations/test" body={{ provider: "places" }} success="Google Places API responded successfully" disabled={!placesReady} disabledReason="Add GOOGLE_PLACES_API_KEY first">Test Google Places</ActionButton>
           <ActionButton url="/api/admin/acquisition/integrations/test" body={{ provider: "ai" }} success="AI provider responded successfully" disabled={!aiReady} disabledReason="Configure AI_PROVIDER and provider API key first">Test AI</ActionButton>
         </div>
+      </Card>
+
+      <Card title="Clear old acquisition data">
+        <ResetAcquisitionDataButton />
       </Card>
 
       <details className="glass-panel p-5"><summary className="cursor-pointer text-sm font-semibold text-slate-900">Advanced: Scoring weights</summary><div className="mt-5"><Card title="Scoring weights (effective)">
