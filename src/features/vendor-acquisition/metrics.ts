@@ -117,12 +117,13 @@ export async function commandCenterMetrics(actor: Actor | null) {
   };
 }
 
-export async function pipelineBoard(actor: Actor | null, opts: { ownerId?: string; q?: string; tag?: string } = {}) {
+export async function pipelineBoard(actor: Actor | null, opts: { ownerId?: string; q?: string; tag?: string; category?: string } = {}) {
   requireAdmin(actor);
   const where: Prisma.VendorLeadWhereInput = {
     status: { in: PIPELINE_STAGES as LeadStatus[] },
     ...(opts.ownerId ? { ownerId: opts.ownerId } : {}),
     ...(opts.tag ? { tags: { has: opts.tag } } : {}),
+    ...(opts.category ? { category: opts.category } : {}),
     ...(opts.q
       ? {
           OR: [
@@ -148,6 +149,8 @@ export async function pipelineBoard(actor: Actor | null, opts: { ownerId?: strin
       ownerId: true,
       tags: true,
       contactEmail: true,
+      phone: true,
+      websiteUrl: true,
       followUpAt: true,
       updatedAt: true,
     },

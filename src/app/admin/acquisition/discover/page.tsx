@@ -6,6 +6,7 @@ import { Card, EmptyState } from "@/components/ui";
 import { ResearchForm } from "@/components/client/research-form";
 import { JsonForm } from "@/components/client/json-form";
 import { dateFmt } from "@/lib/page-data";
+import { getSettings } from "@/features/settings/service";
 import { Search, MapPin, ArrowLeft, ArrowRight, CheckCircle2, AlertTriangle, Globe2, Clock3 } from "lucide-react";
 
 export const metadata: Metadata = { title: "Find California vendors | Carrie" };
@@ -13,7 +14,8 @@ export const metadata: Metadata = { title: "Find California vendors | Carrie" };
 export default async function DiscoverPage() {
   const actor = await requirePageActor("/admin/acquisition/discover", "ADMIN");
   const sources = discoverySourceStatuses();
-  const jobs = await listDiscoveryJobs(actor);
+  const [jobs, settings] = await Promise.all([listDiscoveryJobs(actor), getSettings()]);
+  const categories = settings.recruitmentCategories.length ? settings.recruitmentCategories : ["wellness", "fitness", "beauty", "home"];
   const placesReady = !!sources.find((s) => s.id === "GOOGLE_PLACES")?.available;
   return (
     <div className="space-y-7">
@@ -42,7 +44,7 @@ export default async function DiscoverPage() {
               url="/api/admin/acquisition/discovery"
               columns={2}
               fields={[
-                { name: "category", label: "What kind of businesses?", placeholder: "e.g. beauty stores, pet boutiques, home decor", required: true, wide: true },
+                { name: "category", label: "Business category", kind: "select", options: categories.map((category) => ({ value: category, label: category.charAt(0).toUpperCase() + category.slice(1) })), required: true, wide: true },
                 { name: "city", label: "City", placeholder: "e.g. Los Angeles, San Diego" },
                 { name: "keywords", label: "Optional search keywords", placeholder: "e.g. independent retailer" },
                 { name: "region", label: "State", placeholder: "California" },
