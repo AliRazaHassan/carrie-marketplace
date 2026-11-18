@@ -31,7 +31,7 @@ export function HomeHero({
   const picks = products.slice(0, 2);
 
   return (
-    <section className="bg-white">
+    <section className="bg-paper">
       <div className={`mx-auto grid max-w-7xl gap-5 px-4 py-4 sm:px-6 lg:py-7 ${picks.length ? "lg:grid-cols-[minmax(0,2.4fr)_minmax(16rem,1fr)]" : ""}`}>
         <div className="relative isolate flex min-h-64 items-center overflow-hidden rounded-3xl bg-brand-900 text-white sm:min-h-80 lg:min-h-100">
           <img

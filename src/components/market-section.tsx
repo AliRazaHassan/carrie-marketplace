@@ -20,7 +20,7 @@ export function MarketSection({
   return (
     <section
       className={clsx(
-        tone === "band" && "border-y border-line bg-white",
+        tone === "band" && "border-y border-line bg-sand/50",
         tone === "ink" && "bg-brand-900 text-white",
         !tone || tone === "plain" ? "bg-transparent" : undefined,
       )}
@@ -100,10 +100,10 @@ export function MarketTrustBar({ freeShippingLabel }: { freeShippingLabel?: stri
     { title: "Shop by focus", body: "Fitness · recovery · nutrition · wellness" },
   ];
   return (
-    <div className="border-b border-line bg-white">
+    <div className="border-b border-line bg-paper">
       <div className="container-page grid grid-cols-2 gap-px bg-line py-0 lg:grid-cols-4">
         {items.map((item) => (
-          <div key={item.title} className="bg-white px-3 py-2 sm:px-5 sm:py-4">
+          <div key={item.title} className="bg-paper px-3 py-2 sm:px-5 sm:py-4">
             <div className="text-xs font-semibold text-brand-700 sm:uppercase sm:tracking-[0.14em]">{item.title}</div>
             <p className="mt-1 hidden text-sm text-muted sm:block">{item.body}</p>
           </div>
