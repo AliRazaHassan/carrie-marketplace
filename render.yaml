@@ -44,8 +44,9 @@ services:
         generateValue: true
       - key: SANDBOX_WEBHOOK_SECRET
         generateValue: true
+      # Payment provider is managed in Environment after Stripe test/live verification.
       - key: PAYMENT_PROVIDER
-        value: sandbox
+        sync: false
       - key: ALLOW_SANDBOX_PAYMENTS_IN_PRODUCTION
         value: "true"
       - key: AI_PROVIDER
