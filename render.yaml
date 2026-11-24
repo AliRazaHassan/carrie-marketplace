@@ -26,11 +26,11 @@ services:
   - type: web
     name: carrie-marketplace
     runtime: node
-    plan: free
+    plan: 0.5c-512mb
     region: oregon
     buildCommand: npm ci --include=dev && npx prisma generate && npm run build
     # Migrations are idempotent; the seed only populates an empty database and otherwise just restores
-    # the demo placeholder images that the free plan's ephemeral disk loses on each deploy.
+    # the demo placeholder images that ephemeral storage loses on each deploy.
     startCommand: npx prisma migrate deploy && npx tsx prisma/seed.ts --if-empty && npm start
     healthCheckPath: /api/health
     envVars:
@@ -50,8 +50,9 @@ services:
         value: "true"
       - key: AI_PROVIDER
         value: none
+      # Delivery provider is managed in Environment so SMTP activation survives Blueprint syncs.
       - key: EMAIL_PROVIDER
-        value: log
+        sync: false
       - key: STORAGE_DRIVER
         value: local
       - key: UPLOAD_DIR
