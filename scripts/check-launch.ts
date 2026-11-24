@@ -15,8 +15,10 @@ async function main() {
   if ((process.env.SESSION_SECRET?.length ?? 0) < 32) failures.push("Set a SESSION_SECRET of at least 32 characters.");
   if ((process.env.CRON_SECRET?.length ?? 0) < 16) failures.push("Set CRON_SECRET for the maintenance jobs.");
   if (paymentMode().mode !== "stripe") failures.push("Configure Stripe with the matching API key and webhook secret.");
-  if (!getEmailProvider().configured || !process.env.EMAIL_FROM || /@example\.(com|net|org)\b/i.test(process.env.EMAIL_FROM)) {
-    failures.push("Configure Resend and EMAIL_FROM with the verified sender.");
+  const email = getEmailProvider();
+  const sender = process.env.EMAIL_FROM || (email.name === "smtp" ? process.env.SMTP_USER : "");
+  if (!email.configured || !sender || /@example\.(com|net|org)\b/i.test(sender)) {
+    failures.push("Configure SMTP or Resend with a real sending mailbox. For SMTP run npm run email:verify on the deployment host.");
   }
   if (process.env.SEED_ALLOW_PRODUCTION || process.env.SEED_FORCE) failures.push("Remove demo seeding variables.");
   if (!process.env.UPLOAD_DIR || !path.isAbsolute(process.env.UPLOAD_DIR)) {

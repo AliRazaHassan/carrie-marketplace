@@ -1,3 +1,5 @@
+import { SmtpProvider } from "./smtp";
+
 export type EmailMessage = { to: string; subject: string; text: string; idempotencyKey: string };
 
 export interface EmailProvider {
@@ -31,6 +33,7 @@ class ResendProvider implements EmailProvider {
 }
 
 export function getEmailProvider(): EmailProvider {
+  if (process.env.EMAIL_PROVIDER === "smtp") return new SmtpProvider();
   if (process.env.EMAIL_PROVIDER === "resend" && process.env.RESEND_API_KEY) {
     return new ResendProvider(process.env.RESEND_API_KEY, process.env.EMAIL_FROM ?? "Marketplace <no-reply@example.com>");
   }
