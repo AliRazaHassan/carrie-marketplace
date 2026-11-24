@@ -256,9 +256,19 @@ export async function startPaymentSession(orderId: string, attempt: number) {
     expiresAt: order.reservationExpiresAt,
     idempotencyKey: `checkout:${order.id}:${attempt}`,
   });
-  await db.payment.create({
-    data: { orderId: order.id, provider: provider.name, providerRef: session.providerRef, checkoutUrl: session.checkoutUrl, amountCents: order.totalCents, currency: order.currency },
-  });
+  try {
+    await db.payment.create({
+      data: { orderId: order.id, provider: provider.name, providerRef: session.providerRef, checkoutUrl: session.checkoutUrl, amountCents: order.totalCents, currency: order.currency },
+    });
+  } catch (err) {
+    // A hosted session must not remain payable without a matching local payment record.
+    try {
+      await provider.cancelCheckout(session.providerRef);
+    } catch {
+      logger.error("checkout_unrecorded_session_expire_failed", { orderId: order.id, provider: provider.name, providerRef: session.providerRef });
+    }
+    throw err;
+  }
   return session;
 }
 
