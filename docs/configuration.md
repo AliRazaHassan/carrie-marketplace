@@ -21,5 +21,23 @@ by an admin at **Admin → Settings** (stored in `MarketplaceSettings`); the res
 | AI assistant | Enabled; 500 messages/day, 30 per client per hour; catalog-search mode until a model key is set | Admin → Settings; `AI_PROVIDER`, `OPENAI_*` |
 | Recruitment scoring weights | category, product fit, website quality, catalog, location, contact, differentiation | Admin → Settings |
 | Payment gateway | Built-in sandbox (no money moves) | `PAYMENT_PROVIDER=stripe` + keys (see deployment.md) |
-| Email delivery | `log` — notifications are queued, not delivered | `EMAIL_PROVIDER=resend` + `RESEND_API_KEY`, `EMAIL_FROM` |
+| Email delivery | `log` — notifications are queued, not delivered | `EMAIL_PROVIDER=smtp` + `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`; or Resend + `RESEND_API_KEY`, `EMAIL_FROM` |
 | File storage | Local disk (`UPLOAD_DIR`) | Needs a persistent disk; object storage is not implemented |
+
+## SMTP mailbox setup
+
+Set `SMTP_HOST=mail.abundancehub.life`, `SMTP_PORT=465`, `SMTP_SECURE=true`,
+`SMTP_USER` to the full mailbox address, and `SMTP_PASS` to its password in the host's environment settings.
+Set `EMAIL_PROVIDER=smtp` only when the mailbox credentials and SMTP-capable hosting are ready.
+`EMAIL_FROM` is optional for SMTP: omit it to send as **Abundance Exchange** from `SMTP_USER`.
+If setting a custom sender, use a mailbox or alias authorized by the mail host.
+Never commit credentials. TLS certificate validation remains enabled.
+
+Render Free blocks outbound ports 465 and 587. Use a paid instance, another SMTP-capable host,
+or the existing HTTPS Resend provider. Saving credentials alone does not remove that hosting restriction.
+After deploying, run `npm run email:verify` on the actual host to check connection, TLS and authentication
+without sending a message. `/api/health` reports configuration presence, not a successful mailbox connection.
+
+Notifications continue through the existing outbox and retry mechanism. Schedule `npm run jobs:run`
+or call the authenticated `/api/cron/run` endpoint regularly to deliver queued messages.
+SMTP uses a stable Message-ID on retries, but does not guarantee exactly-once delivery.

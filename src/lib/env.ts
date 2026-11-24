@@ -18,9 +18,14 @@ const schema = z
     OPENAI_BASE_URL: z.string().url().default("https://api.openai.com/v1"),
     OPENAI_MODEL: z.string().default("gpt-4o-mini"),
 
-    EMAIL_PROVIDER: z.enum(["log", "resend"]).default("log"),
+    EMAIL_PROVIDER: z.enum(["log", "resend", "smtp"]).default("log"),
     RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().default("Marketplace <no-reply@example.com>"),
+    SMTP_HOST: z.string().optional(),
+    SMTP_PORT: z.string().optional(),
+    SMTP_SECURE: z.string().optional(),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASS: z.string().optional(),
 
     STORAGE_DRIVER: z.enum(["local"]).default("local"),
     UPLOAD_DIR: z.string().default(".data/uploads"),
