@@ -503,7 +503,7 @@ model Payment {
   provider     String
   providerRef  String
   providerPaymentRef String?
-  checkoutUrl  String?
+  checkoutUrl  String?             @db.Text
   status       PaymentRecordStatus @default(CREATED)
   amountCents  Int
   currency     String              @db.VarChar(3)
