@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { getActor } from "@/lib/auth/server";
 import { first } from "@/lib/page-data";
 import { getIntegration } from "@/features/integrations/service";
+import { getFirebaseWebConfig } from "@/lib/firebase-config";
+import { FirebaseGoogleButton } from "@/components/client/firebase-google-button";
 import { LoginForm } from "@/components/client/auth-forms";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -25,6 +27,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const next = first((await searchParams).next);
   if (await getActor()) redirect(next && next.startsWith("/") && !next.startsWith("//") ? next : "/account");
 
+  const firebaseConfig = getFirebaseWebConfig();
   const google = await getIntegration("google_oauth");
   const googleEnabled = Boolean(google?.enabled && google.status === "CONNECTED");
 
@@ -33,8 +36,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <div className="card w-full max-w-lg p-6 sm:p-8">
         <h1 className="text-2xl font-semibold">Sign in</h1>
         <p className="mb-6 mt-1 text-sm text-muted">Customers, shop owners and administrators all sign in here.</p>
-        <LoginForm next={next} demoAccounts={localDemoAccounts()} googleEnabled={googleEnabled} />
+        {firebaseConfig && <FirebaseGoogleButton config={firebaseConfig} next={next} />}
+        <LoginForm next={next} demoAccounts={localDemoAccounts()} googleEnabled={!firebaseConfig && googleEnabled} />
       </div>
     </div>
   );
 }
+
