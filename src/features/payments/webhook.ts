@@ -117,6 +117,7 @@ async function apply(tx: Tx, provider: string, e: NormalizedPaymentEvent): Promi
         data: {
           vendorId: vo.vendorId,
           type: "SALE",
+          connectEligible: provider === "stripe",
           grossCents: it.lineTotalCents,
           commissionCents: it.commissionCents,
           netCents: it.vendorEarningsCents,
@@ -131,7 +132,7 @@ async function apply(tx: Tx, provider: string, e: NormalizedPaymentEvent): Promi
     }
     if (vo.shippingCents > 0) {
       await tx.vendorLedgerEntry.create({
-        data: { vendorId: vo.vendorId, type: "SHIPPING", grossCents: vo.shippingCents, commissionCents: 0, netCents: vo.shippingCents, orderId: order.id, vendorOrderId: vo.id, memo: `${order.number} · shipping`, availableAt, dedupeKey: `ship:${vo.id}` },
+        data: { vendorId: vo.vendorId, type: "SHIPPING", connectEligible: provider === "stripe", grossCents: vo.shippingCents, commissionCents: 0, netCents: vo.shippingCents, orderId: order.id, vendorOrderId: vo.id, memo: `${order.number} · shipping`, availableAt, dedupeKey: `ship:${vo.id}` },
       });
     }
     await enqueue(tx, {
@@ -160,3 +161,4 @@ async function flag(tx: Tx, orderId: string, number: string, reason: string) {
   await audit(tx, null, "order.flagged", "Order", orderId, { reason });
   logger.warn("order_flagged", { orderId, reason });
 }
+

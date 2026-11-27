@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import { db, type DbClient, type Tx } from "@/lib/db";
 import type { Actor } from "@/lib/auth/actor";
 import { requireAdmin, requireOperatingVendor } from "@/lib/auth/actor";
@@ -6,6 +7,9 @@ import { audit } from "@/lib/audit";
 import { AppError, notFound } from "@/lib/errors";
 import { enqueue } from "@/features/notifications/service";
 import { getSettings } from "@/features/settings/service";
+
+const vendorTransaction = <T>(fn: (tx: Tx) => Promise<T>) => db.$transaction(fn, { isolationLevel: "ReadCommitted", timeout: 20000 });
+
 
 export type VendorBalance = {
   lifetimeGrossCents: number;
@@ -34,7 +38,8 @@ export async function getVendorBalance(vendorId: string, client: DbClient = db):
   const row = rows[0];
   const reserved = await client.payout.aggregate({ where: { vendorId, status: { in: ["PENDING", "APPROVED"] } }, _sum: { amountCents: true } });
   const n = (v: bigint | null | undefined) => Number(v ?? 0);
-  const reservedCents = reserved._sum.amountCents ?? 0;
+  const connectReserved = await client.connectTransfer.aggregate({ where: { vendorId, status: { in: ["PENDING", "PROCESSING", "REVIEW"] } }, _sum: { amountCents: true } });
+  const reservedCents = (reserved._sum.amountCents ?? 0) + (connectReserved._sum.amountCents ?? 0);
   return {
     lifetimeGrossCents: n(row?.gross),
     lifetimeCommissionCents: n(row?.commission),
@@ -66,7 +71,7 @@ async function createPayoutRecord(tx: Tx, vendorId: string, amountCents: number,
 export async function requestPayout(actor: Actor | null, input: z.infer<typeof payoutRequestSchema>) {
   const v = requireOperatingVendor(actor);
   const { amountCents } = payoutRequestSchema.parse(input);
-  return db.$transaction(async (tx) => {
+  return vendorTransaction(async (tx) => {
     const p = await createPayoutRecord(tx, v.vendorId, amountCents, v.userId);
     await audit(tx, v, "payout.request", "Payout", p.id, { amountCents });
     return p;
@@ -76,7 +81,7 @@ export async function requestPayout(actor: Actor | null, input: z.infer<typeof p
 export async function adminCreatePayout(actor: Actor | null, vendorId: string, input: z.infer<typeof payoutRequestSchema> & { note?: string }) {
   const admin = requireAdmin(actor);
   const { amountCents } = payoutRequestSchema.parse(input);
-  return db.$transaction(async (tx) => {
+  return vendorTransaction(async (tx) => {
     if (!(await tx.vendor.findUnique({ where: { id: vendorId }, select: { id: true } }))) throw notFound("Vendor");
     const p = await createPayoutRecord(tx, vendorId, amountCents, admin.userId, input.note);
     await audit(tx, admin, "payout.create", "Payout", p.id, { amountCents });
@@ -98,7 +103,7 @@ export const payoutActionSchema = z.discriminatedUnion("action", [
 export async function actOnPayout(actor: Actor | null, payoutId: string, input: z.infer<typeof payoutActionSchema>) {
   const admin = requireAdmin(actor);
   const data = payoutActionSchema.parse(input);
-  return db.$transaction(async (tx) => {
+  return vendorTransaction(async (tx) => {
     const payout = await tx.payout.findUnique({ where: { id: payoutId }, include: { vendor: { include: { owner: true } } } });
     if (!payout) throw notFound("Payout");
     await lockVendor(tx, payout.vendorId);
@@ -117,7 +122,7 @@ export async function actOnPayout(actor: Actor | null, payoutId: string, input: 
     } else if (data.action === "record_payment") {
       await transition(["APPROVED"], { status: "PAID", paidById: admin.userId, paidAt: now, method: data.method, reference: data.reference, note: data.note ?? payout.note });
       await tx.vendorLedgerEntry.create({
-        data: { vendorId: payout.vendorId, type: "PAYOUT", grossCents: 0, commissionCents: 0, netCents: -payout.amountCents, payoutId, memo: `Manual payout (${data.method}) ref ${data.reference}`, availableAt: now, dedupeKey: `payout:${payoutId}` },
+        data: { vendorId: payout.vendorId, type: "PAYOUT", connectEligible: true, grossCents: 0, commissionCents: 0, netCents: -payout.amountCents, payoutId, memo: `Manual payout (${data.method}) ref ${data.reference}`, availableAt: now, dedupeKey: `payout:${payoutId}` },
       });
       statusLabel = "paid (recorded manually)";
     } else if (data.action === "mark_failed") {
@@ -138,3 +143,4 @@ export async function actOnPayout(actor: Actor | null, payoutId: string, input: 
     return tx.payout.findUniqueOrThrow({ where: { id: payoutId } });
   });
 }
+

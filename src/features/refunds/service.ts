@@ -248,6 +248,8 @@ export async function applyRefundSettlement(refundId: string, actor: Actor | nul
     if (still.status !== "APPROVED") throw new AppError("CONFLICT", "Refund is not awaiting settlement");
 
     const fresh = await loadVendorOrderForRefund(tx, refund.vendorOrderId!);
+    await tx.$queryRaw`SELECT id FROM Vendor WHERE id = ${fresh.vendorId} FOR UPDATE`;
+    const connectEligible = !!(await tx.payment.count({ where: { orderId: fresh.orderId, provider: "stripe", status: "SUCCEEDED" } }));
     const now = new Date();
     for (const line of q.lines) {
       const item = fresh.items.find((i) => i.id === line.orderItemId)!;
@@ -256,6 +258,7 @@ export async function applyRefundSettlement(refundId: string, actor: Actor | nul
         data: {
           vendorId: fresh.vendorId,
           type: "REFUND",
+          connectEligible,
           grossCents: -line.amountCents,
           commissionCents: -line.commissionReversalCents,
           netCents: -line.vendorDebitCents,
@@ -275,7 +278,8 @@ export async function applyRefundSettlement(refundId: string, actor: Actor | nul
     }
     if (q.shippingCents > 0) {
       await tx.vendorLedgerEntry.create({
-        data: { vendorId: fresh.vendorId, type: "REFUND", grossCents: -q.shippingCents, commissionCents: 0, netCents: -q.shippingCents, orderId: fresh.orderId, vendorOrderId: fresh.id, refundId, memo: `${fresh.order.number} · shipping refund`, availableAt: now, dedupeKey: `refund:${refundId}:shipping` },
+        data: { vendorId: fresh.vendorId, type: "REFUND",
+          connectEligible, grossCents: -q.shippingCents, commissionCents: 0, netCents: -q.shippingCents, orderId: fresh.orderId, vendorOrderId: fresh.id, refundId, memo: `${fresh.order.number} · shipping refund`, availableAt: now, dedupeKey: `refund:${refundId}:shipping` },
       });
     }
 
@@ -346,3 +350,4 @@ export async function reconcileRefunds(limit = 25) {
 
   return { checked: pending.length, settled, failed, expiredClaims: expired.count };
 }
+

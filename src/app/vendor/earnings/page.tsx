@@ -1,3 +1,4 @@
+import { ConnectPayoutPanel } from "@/components/connect-payout-panel";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { requireOperatingVendorPage } from "@/lib/auth/server";
@@ -27,7 +28,8 @@ export default async function VendorEarnings() {
         <Stat label="Requested / approved" value={fmt(balance.reservedForPayoutsCents)} />
         <Stat label="Paid out (lifetime)" value={fmt(balance.paidOutCents)} />
       </div>
-      <Card title="Request a payout">
+      <ConnectPayoutPanel vendorId={actor.vendorId} />
+      <Card title="Request a manual payout">
         <Notice tone="neutral">Payouts are sent manually by the marketplace team using the payout details agreed with you. A payout shows “Paid” only after the team records the transfer reference.</Notice>
         <div className="mt-4">
           {openPayout ? <p className="text-sm text-muted">You have a payout in progress. You can request another once it is completed.</p> : balance.availableCents < settings.minimumPayoutCents ? <p className="text-sm text-muted">Your available balance is below the minimum payout.</p> : <PayoutRequestForm maxCents={balance.availableCents} minCents={settings.minimumPayoutCents} currency={settings.currency} />}
@@ -52,3 +54,4 @@ export default async function VendorEarnings() {
     </div>
   );
 }
+

@@ -154,6 +154,12 @@ model Vendor {
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 
+  stripeAccountId String? @unique
+  stripeConnectLive Boolean @default(false)
+  stripePayoutsEnabled Boolean @default(false)
+  stripeTransfersEnabled Boolean @default(false)
+  stripeConnectCheckedAt DateTime?
+
   application     VendorApplication?
   products        Product[]
   vendorOrders    VendorOrder[]
@@ -537,6 +543,7 @@ enum RefundStatus {
 }
 
 model Refund {
+  connectRecoveryPlanned Boolean @default(false)
   id            String       @id @default(cuid())
   orderId       String
   order         Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -607,6 +614,7 @@ enum LedgerType {
 // netCents is the signed effect on the vendor's balance.
 // commissionCents is the signed marketplace commission recognized by this entry.
 model VendorLedgerEntry {
+  connectEligible Boolean @default(false)
   id              String     @id @default(cuid())
   vendorId        String
   vendor          Vendor     @relation(fields: [vendorId], references: [id], onDelete: Restrict)
@@ -1144,3 +1152,51 @@ model RateLimitBucket {
   resetAt   DateTime
 }
 
+
+
+// Provider I/O journals. Unknown outcomes retain their reservation until reconciled.
+model ConnectTransfer {
+  id String @id @default(cuid())
+  vendorId String
+  destination String
+  live Boolean
+  amountCents Int
+  currency String @db.VarChar(3)
+  status String @default("PENDING") @db.VarChar(20)
+  providerRef String? @unique
+  attemptedAt DateTime?
+  lastError String? @db.VarChar(200)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([vendorId, status])
+}
+
+model ConnectRecovery {
+  id String @id @default(cuid())
+  vendorId String
+  refundId String
+  transferId String
+  amountCents Int
+  status String @default("PENDING") @db.VarChar(20)
+  providerRef String? @unique
+  attemptedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([refundId, transferId])
+  @@index([vendorId, status])
+}
+
+// Bank payouts can batch several transfers; never equate a transfer with bank receipt.
+model ConnectBankPayout {
+  id String @id
+  vendorId String
+  accountId String
+  live Boolean
+  amountCents Int
+  currency String @db.VarChar(3)
+  status String @db.VarChar(20)
+  arrivalAt DateTime?
+  failureCode String?
+  updatedAt DateTime @updatedAt
+  @@index([vendorId, updatedAt])
+}
