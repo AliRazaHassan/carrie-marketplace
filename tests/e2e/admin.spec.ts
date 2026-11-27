@@ -18,7 +18,7 @@ test.describe("UC-12 commissions, vendor earnings and manual payouts", () => {
     const adminCtx = await browser.newContext({ storageState: STATE.admin, ...opts });
     const admin = await adminCtx.newPage();
     await admin.goto("/admin/payouts");
-    await expect(admin.getByText("does not move money to vendors")).toBeVisible();
+    await expect(admin.getByText("This section records transfers made outside Stripe Connect.")).toBeVisible();
     const row = admin.getByTestId("payout-row").filter({ hasText: "Vital Roots" });
     await row.getByRole("button", { name: "Approve" }).click();
     await expectToast(admin, "Payout approved");
@@ -80,3 +80,4 @@ test.describe("UC-16 admin command center and reporting", () => {
     await expectNoHorizontalOverflow(page);
   });
 });
+
