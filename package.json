@@ -35,7 +35,7 @@
     "firebase": "^13.4.0",
     "framer-motion": "^14.7.1",
     "lucide-react": "^1.64.0",
-    "next": "15.5.28",
+    "next": "15.5.29",
     "nodemailer": "^10.6.1",
     "prisma": "^6.19.3",
     "react": "19.1.0",
@@ -43,7 +43,7 @@
     "recharts": "^2.15.0",
     "server-only": "^0.0.1",
     "stripe": "^18.5.0",
-    "zod": "^3.25.76"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
@@ -60,5 +60,11 @@
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^3.2.7"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.13.6",
+    "postcss": "^8.5.23",
+    "effect": "^3.22.1",
+    "deepmerge-ts": "^8.0.0"
   }
 }

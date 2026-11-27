@@ -85,11 +85,41 @@ export function api<P = Record<string, string>>(
   };
 }
 
+export async function readRequestText(req: NextRequest, limit = 262144): Promise<string> {
+    if (Number(req.headers.get("content-length")) > limit) throw new AppError("VALIDATION_FAILED", "Request body is too large");
+    const reader = req.body?.getReader();
+    if (!reader) throw new Error("Missing body");
+    const decoder = new TextDecoder();
+    let raw = ""; let bytes = 0;
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      bytes += chunk.value.byteLength;
+      if (bytes > limit) { await reader.cancel(); throw new AppError("VALIDATION_FAILED", "Request body is too large"); }
+      raw += decoder.decode(chunk.value, { stream: true });
+    }
+    raw += decoder.decode();
+    return raw;
+}
+
 export async function parseJson<S extends ZodTypeAny>(req: NextRequest, schema: S): Promise<z.output<S>> {
   let body: unknown;
   try {
-    body = await req.json();
-  } catch {
+    // Bound bytes and structural complexity BEFORE schema validation allocates errors.
+    body = JSON.parse(await readRequestText(req));
+    const queue: { value: unknown; depth: number }[] = [{ value: body, depth: 0 }];
+    let nodes = 0;
+    while (queue.length) {
+      const { value, depth } = queue.pop()!;
+      if (++nodes > 5000 || depth > 32) throw new AppError("VALIDATION_FAILED", "Request structure is too complex");
+      if (value && typeof value === "object") {
+        const children = Object.values(value);
+        if (children.length + nodes + queue.length > 5000) throw new AppError("VALIDATION_FAILED", "Request structure is too complex");
+        for (const child of children) queue.push({ value: child, depth: depth + 1 });
+      }
+    }
+  } catch (err) {
+    if (err instanceof AppError) throw err;
     throw new AppError("BAD_REQUEST", "Request body must be valid JSON");
   }
   return schema.parse(body);
@@ -98,3 +128,4 @@ export async function parseJson<S extends ZodTypeAny>(req: NextRequest, schema: 
 export function parseQuery<S extends ZodTypeAny>(req: NextRequest, schema: S): z.output<S> {
   return schema.parse(Object.fromEntries(req.nextUrl.searchParams.entries()));
 }
+

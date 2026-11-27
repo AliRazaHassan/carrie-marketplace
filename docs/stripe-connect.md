@@ -82,3 +82,16 @@ Provider operations are mocked in CI; a real sandbox vendor onboarding and Strip
 transfer/reversal/payout test remain separate verification steps. Automated tests
 do not prove bank delivery or vendor identity verification. Platform Connect
 activation and each vendor's bank/KYC onboarding cannot be replaced by code.
+
+## Dependency and input hardening
+
+Production dependency audit after patching: zero reported advisories (`npm audit
+--omit=dev`, 2026-11-27). Next.js 15.5.29 and Zod 4.6.7 are pinned; patched
+transitive grpc-js, PostCSS, Effect and DeepmergeTS versions are enforced through
+npm overrides. Vendor terms validation and partial recruitment weight records
+retain their earlier behavior under Zod 4. Full CI validates the dependency changes.
+
+JSON input and signed payment/Connect webhooks are streamed with a 256 KiB bound.
+JSON schema input is additionally limited to 5,000 nodes and depth 32 before
+validation. Multipart uploads retain their separate existing size/type controls.
+Zero known dependency advisories is not a guarantee against unknown vulnerabilities.
