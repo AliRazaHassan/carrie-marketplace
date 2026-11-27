@@ -54,6 +54,7 @@ export async function requestRefund(actor: Actor | null, orderNumber: string, in
   const data = refundRequestSchema.parse(input);
   const settings = await getSettings();
   return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM VendorOrder WHERE id = ${data.vendorOrderId} FOR UPDATE`;
     const vo = await loadVendorOrderForRefund(tx, data.vendorOrderId);
     if (vo.order.number !== orderNumber || vo.order.customerId !== user.userId) throw notFound("Order");
     if (!["PAID", "PARTIALLY_REFUNDED"].includes(vo.order.paymentStatus)) throw new AppError("CONFLICT", "Only paid orders can be refunded");
@@ -94,6 +95,7 @@ export async function createAdminRefund(actor: Actor | null, input: z.infer<type
   const admin = requireAdmin(actor);
   const data = refundRequestSchema.parse(input);
   const refund = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM VendorOrder WHERE id = ${data.vendorOrderId} FOR UPDATE`;
     const vo = await loadVendorOrderForRefund(tx, data.vendorOrderId);
     if (!["PAID", "PARTIALLY_REFUNDED"].includes(vo.order.paymentStatus)) throw new AppError("CONFLICT", "Only paid orders can be refunded");
     if (vo.refunds.some((r) => r.status === "REQUESTED" || r.status === "APPROVED")) throw new AppError("CONFLICT", "Resolve the open refund request for this shipment first");
@@ -210,7 +212,9 @@ export async function decideRefund(actor: Actor | null, refundId: string, input:
     providerStatus = res.status;
   } catch (err) {
     const message = err instanceof Error ? err.message.slice(0, 300) : "Provider refund failed";
-    await db.refund.update({ where: { id: refundId }, data: { status: "FAILED", failureReason: message, processingToken: null, processingExpiresAt: null } });
+    // A lost response may follow a successful refund. Keep the shipment blocked
+    // for review rather than allowing a second request with another idempotency key.
+    await db.refund.update({ where: { id: refundId }, data: { status: "APPROVED", failureReason: "Provider outcome unknown. Confirm the refund in Stripe before retrying or releasing this request." } });
     logger.error("refund_provider_failed", { refundId, message });
     throw new AppError("PAYMENT_ERROR", `Refund failed at the payment provider: ${message}`);
   }
@@ -238,9 +242,6 @@ export async function applyRefundSettlement(refundId: string, actor: Actor | nul
   if (refund.status !== "APPROVED") throw new AppError("CONFLICT", "Refund is not awaiting settlement");
   if (!refund.providerRef) throw new AppError("CONFLICT", "Refund has no provider reference yet");
 
-  const vo = await loadVendorOrderForRefund(db, refund.vendorOrderId!);
-  const q = quote(vo, refund.items as RefundItems);
-
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM \`Order\` WHERE id = ${refund.orderId} FOR UPDATE`;
     const still = await tx.refund.findUniqueOrThrow({ where: { id: refundId } });
@@ -249,6 +250,8 @@ export async function applyRefundSettlement(refundId: string, actor: Actor | nul
 
     const fresh = await loadVendorOrderForRefund(tx, refund.vendorOrderId!);
     await tx.$queryRaw`SELECT id FROM Vendor WHERE id = ${fresh.vendorId} FOR UPDATE`;
+    const q = quote(fresh, refund.items as RefundItems);
+    if (q.totalCents !== refund.amountCents) throw new AppError("CONFLICT", "Refund accounting changed. Provider settlement requires review.");
     const connectEligible = !!(await tx.payment.count({ where: { orderId: fresh.orderId, provider: "stripe", status: "SUCCEEDED" } }));
     const now = new Date();
     for (const line of q.lines) {
@@ -343,6 +346,7 @@ export async function reconcileRefunds(limit = 25) {
     where: {
       status: "APPROVED",
       providerRef: null,
+      providerAttemptedAt: null,
       processingExpiresAt: { lt: new Date() },
     },
     data: { status: "FAILED", failureReason: "Refund processing lease expired before provider acceptance", processingToken: null, processingExpiresAt: null },

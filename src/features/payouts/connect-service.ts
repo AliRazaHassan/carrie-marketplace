@@ -186,7 +186,7 @@ export async function runConnectJobs() {
         const balance = await getVendorBalance(v.id, tx);
         const settings = await getSettings(tx);
         const eligible = await tx.vendorLedgerEntry.aggregate({ where: { vendorId: v.id, connectEligible: true, availableAt: { lte: new Date() } }, _sum: { netCents: true } });
-        const amountCents = Math.min(balance.availableCents, eligible._sum.netCents ?? 0);
+        const amountCents = Math.min(balance.availableCents, eligible._sum.netCents ?? 0, 99999999);
         if (amountCents < settings.minimumPayoutCents || amountCents <= 0) return null;
         return tx.connectTransfer.create({ data: { vendorId: v.id, destination: a.id, live: provider.live, amountCents, currency: settings.currency } });
       });

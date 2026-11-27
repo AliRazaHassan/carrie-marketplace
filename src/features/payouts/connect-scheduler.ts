@@ -4,7 +4,7 @@ import { logger } from "@/lib/logger";
 let timer: ReturnType<typeof setInterval> | undefined;
 let running = false;
 export function startConnectScheduler() {
-  if (timer || process.env.NODE_ENV === "test" || process.env.STRIPE_CONNECT_ENABLED !== "true") return;
+  if (timer || process.env.NODE_ENV === "test" || process.env.NEXT_PHASE === "phase-production-build" || process.env.STRIPE_CONNECT_ENABLED !== "true") return;
   const tick = async () => {
     if (running) return;
     running = true;

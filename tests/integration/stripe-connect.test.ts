@@ -7,7 +7,9 @@ import { actorOf, makeCategory, makeProduct, makeUser, makeVendor, resetDb } fro
 import { addToCart } from "@/features/cart/service";
 import { createCheckout } from "@/features/checkout/service";
 import { sandboxWebhook } from "../fixtures/payments";
-import { requestRefund, decideRefund } from "@/features/refunds/service";
+import { requestRefund, decideRefund, reconcileRefunds } from "@/features/refunds/service";
+import { setPaymentProviderForTests } from "@/lib/payments";
+import { SandboxPaymentProvider } from "@/lib/payments/sandbox";
 import { NextRequest } from "next/server";
 import { createSession } from "@/lib/auth/sessions";
 import { POST as connectRoute } from "@/app/api/vendor/connect/route";
@@ -46,7 +48,7 @@ beforeEach(async () => {
   vi.stubEnv("STRIPE_CONNECT_ENABLED", "true"); vi.stubEnv("STRIPE_CONNECT_AUTO_TRANSFERS", "true");
   setConnectProviderForTests(provider);
 });
-afterEach(() => { setConnectProviderForTests(null); vi.unstubAllEnvs(); });
+afterEach(() => { setConnectProviderForTests(null); setPaymentProviderForTests(null); vi.unstubAllEnvs(); });
 
 async function eligibleVendor(eligible = true, future = false) {
   const v = await makeVendor();
@@ -179,4 +181,25 @@ it("deduplicates Connect wakeups, ignores unknown tenants and rejects mode mixin
   expect(await (await send()).json()).toMatchObject({ ignored: true });
   vi.mocked(provider.verifyEvent).mockReturnValue({ ...event, livemode: true } as never);
   expect((await send()).status).toBe(400);
+});
+
+it("serializes concurrent refund requests and retains an ambiguous provider refund for review", async () => {
+  const admin = actorOf(await makeUser("ADMIN")); const buyer = actorOf(await makeUser());
+  const v = await makeVendor(); const category = await makeCategory(); const p = await makeProduct(v.vendor.id, category.id);
+  await addToCart({ userId: buyer.userId }, { variantId: p.variants[0].id, quantity: 1 });
+  const checkout = await createCheckout(buyer, { idempotencyKey: "ambiguous-refund-test", address: { fullName: "QA", line1: "1 Test St", city: "LA", region: "CA", postalCode: "90001", country: "US" } });
+  await sandboxWebhook(checkout.orderId, "checkout.session.completed");
+  const order = await db.order.findUniqueOrThrow({ where: { id: checkout.orderId }, include: { vendorOrders: { include: { items: true } } } });
+  const vo = order.vendorOrders[0];
+  const request = { vendorOrderId: vo.id, items: [{ orderItemId: vo.items[0].id, quantity: 1 }], reason: "Concurrent refund QA" };
+  const attempts = await Promise.allSettled([requestRefund(buyer, order.number, request), requestRefund(buyer, order.number, request)]);
+  expect(attempts.filter(r => r.status === "fulfilled")).toHaveLength(1);
+  const refund = await db.refund.findFirstOrThrow();
+  setPaymentProviderForTests(Object.assign(new SandboxPaymentProvider(), { refund: async () => { throw new Error("Response lost after provider acceptance"); } }));
+  await expect(decideRefund(admin, refund.id, { decision: "approve" })).rejects.toMatchObject({ code: "PAYMENT_ERROR" });
+  await db.refund.update({ where: { id: refund.id }, data: { processingExpiresAt: new Date(Date.now() - 1000) } });
+  await reconcileRefunds();
+  expect((await db.refund.findUniqueOrThrow({ where: { id: refund.id } })).status).toBe("APPROVED");
+  await expect(requestRefund(buyer, order.number, request)).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(await db.vendorLedgerEntry.count({ where: { type: "REFUND" } })).toBe(0);
 });
