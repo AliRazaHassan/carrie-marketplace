@@ -85,7 +85,7 @@ export const settingsUpdateSchema = z
     aiSystemNote: z.string().trim().max(1000).nullable(),
     recruitmentCategories: z.array(z.string().trim().min(2).max(60)).max(30),
     recruitmentTargetLocation: z.string().trim().max(120).nullable(),
-    recruitmentWeights: z.record(z.enum(["category", "productFit", "websiteQuality", "catalog", "location", "contact", "differentiation"]), z.number().int().min(0).max(100)),
+    recruitmentWeights: z.partialRecord(z.enum(["category", "productFit", "websiteQuality", "catalog", "location", "contact", "differentiation"]), z.number().int().min(0).max(100)),
   })
   .partial();
 
@@ -97,3 +97,4 @@ export async function updateSettings(actor: Actor | null, input: z.infer<typeof 
   await audit(db, admin, "settings.update", "MarketplaceSettings", "1", { fields: Object.keys(data) });
   return updated;
 }
+

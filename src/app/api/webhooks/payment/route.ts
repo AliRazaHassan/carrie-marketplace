@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { api } from "@/lib/http";
+import { api, readRequestText } from "@/lib/http";
 import { logger } from "@/lib/logger";
 import { getPaymentProvider } from "@/lib/payments";
 import { processPaymentEvent } from "@/features/payments/webhook";
@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export const POST = api(
   async ({ req }) => {
     const provider = getPaymentProvider();
-    const raw = await req.text();
+    const raw = await readRequestText(req);
     const event = await provider.parseWebhook(raw, req.headers);
     const outcome = await processPaymentEvent(provider.name, event);
     logger.info("payment_webhook", { provider: provider.name, eventId: event.eventId, type: event.rawType, outcome });
@@ -18,3 +18,4 @@ export const POST = api(
   },
   { allowCrossOrigin: true },
 );
+

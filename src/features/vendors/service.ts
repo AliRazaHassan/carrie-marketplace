@@ -37,7 +37,7 @@ export const vendorApplicationSchema = z.object({
   productSummary: z.string().trim().min(30, "Tell us a little more about what you sell (30+ characters)").max(2000),
   estimatedSkuCount: z.number().int().min(1).max(100_000).optional(),
   fulfillmentMethod: z.enum(["self_ship", "local_pickup", "third_party"]).optional(),
-  agreeToTerms: z.literal(true, { errorMap: () => ({ message: "You must accept the vendor terms" }) }),
+  agreeToTerms: z.literal(true, { error: "You must accept the vendor terms" }),
   inviteToken: z.string().max(200).optional(),
 });
 
@@ -203,3 +203,4 @@ export function vendorSlugPreview(name: string) {
 }
 
 export const OPERATING_STATUSES: VendorStatus[] = ["APPROVED", "ACTIVE"];
+

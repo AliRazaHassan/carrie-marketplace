@@ -21,10 +21,13 @@ export default async function AdminPayouts({ searchParams }: { searchParams: Pro
     db.payout.findMany({ where: { status: { in: tab.statuses } }, orderBy: { createdAt: "desc" }, take: 100, include: { vendor: { select: { id: true, name: true, supportEmail: true, businessName: true } } } }),
     money(),
   ]);
+  const transfers = await db.connectTransfer.findMany({ orderBy: { createdAt: "desc" }, take: 100 });
+  const banks = await db.connectBankPayout.findMany({ orderBy: { updatedAt: "desc" }, take: 100 });
   return (
     <div>
       <PageHeader title="Payouts" />
-      <div className="mb-4"><Notice tone="warn" title="Manual payouts">This platform does not move money to vendors. Send the transfer through your bank or payment service, then record the reference here. “Paid” means a transfer was recorded by an administrator — not an automatic transfer.</Notice></div>
+      <div className="mb-4"><Notice tone="warn" title="Manual payouts">This section records transfers made outside Stripe Connect. Send the transfer through your bank or payment service, then record the reference here. “Paid” means a transfer was recorded by an administrator — not an automatic transfer.</Notice></div>
+      <details className="card mb-4 p-4"><summary className="cursor-pointer font-semibold">Automatic Stripe transfers and bank deposits</summary><div className="table-wrap mt-4"><table className="table"><thead><tr><th>Vendor</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead><tbody>{transfers.map(t => <tr key={t.id}><td>{t.vendorId}</td><td>{fmt(t.amountCents)} {t.live ? "live" : "test"}</td><td>{t.status}{t.lastError && <p>{t.lastError}</p>}</td><td>{t.providerRef ?? "—"}</td></tr>)}{banks.map(p => <tr key={p.id}><td>{p.vendorId}</td><td>{fmt(p.amountCents)}</td><td>Bank: {p.status}</td><td>{p.id}</td></tr>)}</tbody></table></div></details>
       <nav className="mb-4 flex gap-1" aria-label="Filter payouts">
         {TABS.map((t) => <Link key={t.key} href={`/admin/payouts?tab=${t.key}`} className={`rounded-full px-3 py-1.5 text-sm ${t.key === tab.key ? "bg-brand-700 text-white" : "bg-white hover:bg-sand"}`}>{t.label}</Link>)}
       </nav>
@@ -70,3 +73,4 @@ export default async function AdminPayouts({ searchParams }: { searchParams: Pro
     </div>
   );
 }
+
