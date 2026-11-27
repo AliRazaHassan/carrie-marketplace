@@ -96,6 +96,9 @@ it("transfers each cleared vendor share once and distinguishes bank receipt", as
   }
   bankStatus = "paid"; await runConnectJobs();
   expect((await db.connectBankPayout.findFirstOrThrow({ where: { vendorId: a.vendor.id } })).status).toBe("paid");
+  bankStatus = "failed"; await runConnectJobs();
+  expect((await getVendorBalance(a.vendor.id)).paidOutCents).toBe(900);
+  expect(provider.transfer).toHaveBeenCalledTimes(2);
 });
 
 it("keeps ambiguous funds reserved and reconciles without resending", async () => {
@@ -116,6 +119,15 @@ it("does not settle a mismatched provider receipt", async () => {
   await runConnectJobs();
   expect((await db.connectTransfer.findFirstOrThrow()).status).toBe("REVIEW");
   expect(await db.vendorLedgerEntry.count({ where: { type: "PAYOUT" } })).toBe(0);
+});
+
+it("does not release or resend an unknown transfer without a matching Stripe record", async () => {
+  const v = await eligibleVendor();
+  vi.mocked(provider.transfer).mockImplementationOnce(async () => { throw new Error("Unknown provider result"); });
+  await runConnectJobs(); await runConnectJobs(); await runConnectJobs();
+  expect(provider.transfer).toHaveBeenCalledTimes(1);
+  expect((await db.connectTransfer.findFirstOrThrow()).status).toBe("REVIEW");
+  expect((await getVendorBalance(v.vendor.id)).reservedForPayoutsCents).toBe(900);
 });
 
 it("recovers transferred vendor funds after a processed refund exactly once", async () => {

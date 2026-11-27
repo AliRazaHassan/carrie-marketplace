@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { ConnectTransferRejected, connectEnabled, getConnectProvider, type TransferInput, type TransferReceipt } from "@/lib/payments/connect";
 import { getVendorBalance } from "./service";
 import { getSettings } from "@/features/settings/service";
+import { reconcileRefunds } from "@/features/refunds/service";
 
 const vendorTransaction = <T>(fn: (tx: Tx) => Promise<T>) => db.$transaction(fn, { isolationLevel: "ReadCommitted", timeout: 20000 });
 
@@ -150,7 +151,8 @@ async function processRecovery(id: string) {
 export async function runConnectJobs() {
   if (!connectEnabled()) return { enabled: false };
   const provider = getConnectProvider();
-  const refunds = await db.refund.findMany({ where: { status: "PROCESSED", connectRecoveryPlanned: false }, take: 25 });
+  await reconcileRefunds();
+  const refunds = await db.refund.findMany({ where: { status: "PROCESSED", vendorOrderId: { not: null }, connectRecoveryPlanned: false }, take: 25 });
   for (const r of refunds) await planRecovery(r.id);
   const recoveries = await db.connectRecovery.findMany({ where: { status: { in: OPEN } }, take: 25 });
   for (const r of recoveries) { try { await processRecovery(r.id); } catch { /* journal retained for next reconciliation */ } }
@@ -190,6 +192,10 @@ export async function runConnectJobs() {
       });
       if (t) { await processConnectTransfer(t.id); transferred++; }
     } catch { /* one vendor cannot block other vendors; durable pending work is retained */ }
+    finally {
+      // Rotate even broken accounts so a batch of failing vendors cannot starve others.
+      await db.vendor.updateMany({ where: { id: v.id }, data: { stripeConnectCheckedAt: new Date() } });
+    }
   }
   // Resume intents committed before a process restart without creating a new one.
   for (const t of await db.connectTransfer.findMany({ where: { live: provider.live, status: "PENDING" }, take: 25 })) await processConnectTransfer(t.id);
