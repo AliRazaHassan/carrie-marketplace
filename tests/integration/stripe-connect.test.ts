@@ -143,12 +143,17 @@ it("recovers transferred vendor funds after a processed refund exactly once", as
   // Explicit simulation of a captured Stripe payment; provider operations stay mocked.
   await db.payment.updateMany({ where: { orderId: checkout.orderId }, data: { provider: "stripe" } });
   await db.vendorLedgerEntry.updateMany({ where: { vendorId: v.vendor.id }, data: { connectEligible: true } });
+  loseResponse = true;
   await runConnectJobs();
+  loseResponse = false;
+  expect((await db.connectTransfer.findFirstOrThrow()).status).toBe("REVIEW");
   const order = await db.order.findUniqueOrThrow({ where: { id: checkout.orderId }, include: { vendorOrders: { include: { items: true } } } });
   const vo = order.vendorOrders[0];
   const refund = await requestRefund(buyer, order.number, { vendorOrderId: vo.id, items: [{ orderItemId: vo.items[0].id, quantity: 1 }], reason: "Connect QA cancellation" });
   await decideRefund(admin, refund.id, { decision: "approve", restock: true });
-  await runConnectJobs(); await runConnectJobs();
+  await runConnectJobs();
+  expect((await db.refund.findUniqueOrThrow({ where: { id: refund.id } })).connectRecoveryPlanned).toBe(false);
+  await runConnectJobs();
   expect(provider.reverse).toHaveBeenCalledTimes(1);
   expect((await getVendorBalance(v.vendor.id)).availableCents).toBe(0);
   expect((await getVendorBalance(v.vendor.id)).paidOutCents).toBe(0);

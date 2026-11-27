@@ -103,6 +103,9 @@ async function planRecovery(refundId: string) {
     await lock(tx, r.vendorOrder.vendorId);
     const fresh = await tx.refund.findUniqueOrThrow({ where: { id: refundId } });
     if (fresh.connectRecoveryPlanned) return;
+    // A transfer with an unknown outcome may already have moved these funds.
+    // Reconcile it first, otherwise marking recovery planned would miss it forever.
+    if (await tx.connectTransfer.count({ where: { vendorId: r.vendorOrder.vendorId, status: { in: OPEN } } })) return;
     let left = r.vendorDebitCents;
     const transfers = await tx.connectTransfer.findMany({ where: { vendorId: r.vendorOrder.vendorId, status: "TRANSFERRED" }, orderBy: { createdAt: "asc" } });
     for (const t of transfers) {
