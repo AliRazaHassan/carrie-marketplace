@@ -13,7 +13,8 @@ test.describe("SEO surfaces", () => {
     expect(sitemap.ok()).toBeTruthy();
     const xml = await sitemap.text();
     expect(xml).toContain("<urlset");
-    expect(xml).toContain("/products");
+    expect(xml).toContain("/products/foldable-push-up-board");
+    expect(xml).not.toContain("/products/insulated-training-bottle");
   });
 });
 

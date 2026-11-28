@@ -2,6 +2,9 @@ import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
 import { appUrl } from "@/lib/env";
 
+// Read the current catalog at request time; build workers may not reach the private database.
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = appUrl().replace(/\/$/, "");
   const staticRoutes: MetadataRoute.Sitemap = [
