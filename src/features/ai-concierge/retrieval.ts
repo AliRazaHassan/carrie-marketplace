@@ -18,7 +18,7 @@ export async function retrieveCatalog(a: { query?: string; category?: string; mi
     const prior = ranked.get(item.id);
     ranked.set(item.id, { item, score: (prior?.score ?? 0) + 1 });
   }
-  let items = [...ranked.values()].sort((x, y) => y.score - x.score || x.item.id.localeCompare(y.item.id)).map(x => x.item);
+  const items = [...ranked.values()].sort((x, y) => y.score - x.score || x.item.id.localeCompare(y.item.id)).map(x => x.item);
   if (a.sort === "price_asc") items.sort((x, y) => x.minPriceCents - y.minPriceCents);
   if (a.sort === "price_desc") items.sort((x, y) => y.minPriceCents - x.minPriceCents);
   return { ...exact, items: items.slice(0, 8), total: items.length };
