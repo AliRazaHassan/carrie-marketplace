@@ -54,6 +54,7 @@ export async function createProduct(actor: Actor | null, input: ProductInput) {
           categoryId: data.categoryId,
           slug,
           title: data.title,
+          seoTitle: data.seoTitle || null, seoDescription: data.seoDescription || null, seoNoIndex: data.seoNoIndex ?? false,
           description: data.description,
           tags: data.tags,
           shippingInfo: data.shippingInfo ?? null,
@@ -92,7 +93,7 @@ export async function updateProduct(actor: Actor | null, productId: string, inpu
 
       await tx.product.update({
         where: { id: product.id },
-        data: { title: data.title, description: data.description, categoryId: data.categoryId, tags: data.tags, shippingInfo: data.shippingInfo ?? null, returnInfo: data.returnInfo ?? null },
+        data: { seoTitle: data.seoTitle, seoDescription: data.seoDescription, seoNoIndex: data.seoNoIndex, title: data.title, description: data.description, categoryId: data.categoryId, tags: data.tags, shippingInfo: data.shippingInfo ?? null, returnInfo: data.returnInfo ?? null },
       });
 
       const existingById = new Map(product.variants.map((x) => [x.id, x]));
@@ -407,3 +408,4 @@ export async function getPublicProduct(slug: string) {
     },
   });
 }
+

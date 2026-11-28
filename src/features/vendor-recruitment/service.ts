@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/auth/actor";
 import { hashToken, randomToken } from "@/lib/auth/tokens";
 import { aiConfigured, chatCompletion } from "@/lib/ai/openai";
 import { audit } from "@/lib/audit";
-import { getEmailProvider } from "@/lib/email";
+import { getConfiguredEmailProvider } from "@/lib/email";
 import { AppError, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { safeFetchText } from "@/lib/net/safe-fetch";
@@ -220,7 +220,7 @@ export async function generateDraft(actor: Actor | null, leadId: string) {
   const settings = await getSettings();
   let draft = templateDraft(lead, settings.marketplaceName);
   let generatedBy = "TEMPLATE";
-  if (aiConfigured()) {
+  if ((await aiConfigured())) {
     try {
       const res = await chatCompletion({
         messages: [
@@ -282,7 +282,7 @@ export async function actOnDraft(actor: Actor | null, draftId: string, input: z.
   if (draft.status !== "APPROVED") throw new AppError("CONFLICT", "Approve the draft before sending");
   if (action === "send") {
     if (!draft.lead.contactEmail) throw new AppError("VALIDATION_FAILED", "This lead has no contact email. Add one found on their website first.");
-    const provider = getEmailProvider();
+    const provider = (await getConfiguredEmailProvider());
     if (!provider.configured) throw new AppError("INTEGRATION_UNAVAILABLE", "No email provider is configured. Copy the approved draft, send it from your own mailbox, then use “Mark as sent manually”.");
     const claim = await db.outreachDraft.updateMany({ where: { id: draftId, status: "APPROVED", sentAt: null }, data: { sentAt: new Date() } });
     if (claim.count !== 1) throw new AppError("CONFLICT", "This draft is already being sent");
@@ -320,3 +320,4 @@ export function searchDiscoveryStatus() {
     reason: "No web search API is configured. Paste candidate shop URLs (from your own research, directories, or referrals) and the system will fetch and analyze each public page.",
   };
 }
+

@@ -231,6 +231,9 @@ enum ProductStatus {
 }
 
 model Product {
+  seoTitle String? @db.VarChar(100)
+  seoDescription String? @db.VarChar(180)
+  seoNoIndex Boolean @default(false)
   id             String        @id @default(cuid())
   vendorId       String
   vendor         Vendor        @relation(fields: [vendorId], references: [id], onDelete: Restrict)

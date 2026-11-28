@@ -18,6 +18,8 @@ export default async function AdminSettings() {
       <PageHeader title="Settings" description="Values marked as placeholders are development defaults awaiting the client's confirmed business configuration." />
       <Notice tone="warn" title="Pending client confirmation">Marketplace name, shipping fees, tax rate and policy texts are placeholders. Have them reviewed (including legally) before launch.</Notice>
 
+      <Notice tone="neutral" title="Vendor-managed shipping">Each vendor arranges shipping with their carrier and updates processing, shipped and delivered status in their order dashboard. Shipped orders require tracking. Customers see updates in their orders.</Notice>
+      <p className="text-sm"><a href="/admin/integrations" className="underline">Manage Stripe payments, automatic vendor payouts, SMTP email and OpenAI settings →</a> · <a href="/admin/seo" className="underline">Manage product SEO →</a></p>
       <Card title="Marketplace">
         <JsonForm method="PATCH" url={url} columns={2} fields={[
           { name: "marketplaceName", label: "Marketplace name", required: true },
@@ -27,7 +29,7 @@ export default async function AdminSettings() {
           { name: "freeShippingThresholdCents", label: "Free shipping from (per vendor subtotal)", kind: "money", nullable: true, hint: "Leave blank to disable free shipping" },
           { name: "taxRateBps", label: "Tax rate (%)", kind: "percent", required: true, hint: "Single flat rate — confirm tax rules for your jurisdiction" },
           { name: "returnWindowDays", label: "Return window (days)", kind: "int", required: true },
-          { name: "payoutHoldDays", label: "Payout hold after delivery (days)", kind: "int", required: true },
+          { name: "payoutHoldDays", label: "Payout hold after payment (days)", kind: "int", required: true },
           { name: "minimumPayoutCents", label: "Minimum payout", kind: "money", required: true },
           { name: "lowStockThreshold", label: "Low-stock alert threshold", kind: "int", required: true },
           { name: "reservationMinutes", label: "Checkout stock reservation (minutes)", kind: "int", required: true },
@@ -72,3 +74,4 @@ export default async function AdminSettings() {
     </div>
   );
 }
+

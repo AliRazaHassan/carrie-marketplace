@@ -79,5 +79,19 @@ test.describe("UC-16 admin command center and reporting", () => {
     await expect(page.getByText("vendor.status_change").first()).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
+
+  test("runtime integration credentials stay masked and product SEO controls are accessible", async ({ page }) => {
+    await page.goto("/admin/integrations");
+    await expect(page.getByRole("heading", { name: "Stripe vendor payouts" })).toBeVisible();
+    await expect(page.getByLabel(/OpenAI API key/)).toHaveAttribute("type", "password");
+    await expect(page.getByLabel(/SMTP password/)).toHaveAttribute("type", "password");
+    await expect(page.getByLabel(/Automatically transfer cleared vendor earnings/)).toHaveAttribute("type", "checkbox");
+    await expectNoHorizontalOverflow(page);
+    await page.goto("/admin/seo");
+    await expect(page.getByRole("heading", { name: "Product SEO", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Fill missing product metadata" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save SEO" }).first()).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  });
 });
 

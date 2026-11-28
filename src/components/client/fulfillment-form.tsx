@@ -23,7 +23,7 @@ export function FulfillmentForm({ vendorOrderId, status }: { vendorOrderId: stri
       setErrors(fieldErrors(res.error));
       return setError(res.error.message);
     }
-    push("success", target === "SHIPPED" ? "Marked as shipped. The customer was notified." : `Marked as ${target.toLowerCase()}`);
+    push("success", target === "SHIPPED" ? "Marked as shipped. Tracking is visible to the customer." : `Marked as ${target.toLowerCase()}`);
     router.refresh();
   }
 
@@ -44,3 +44,4 @@ export function FulfillmentForm({ vendorOrderId, status }: { vendorOrderId: stri
     </div>
   );
 }
+

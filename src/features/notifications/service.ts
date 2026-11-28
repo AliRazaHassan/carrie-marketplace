@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { db, type DbClient } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { getEmailProvider } from "@/lib/email";
+import { getConfiguredEmailProvider } from "@/lib/email";
 import { appUrl as baseUrl } from "@/lib/env";
 import { TEMPLATES, type TemplateName } from "./templates";
 
@@ -33,8 +33,8 @@ export async function notifyAdmins(client: DbClient, template: TemplateName, dat
 }
 
 /** Delivers due notifications with exponential backoff. Safe to run concurrently (row claim via SKIP LOCKED). */
-export async function deliverPending(limit = 25): Promise<{ sent: number; failed: number; deferred: number; provider: string; configured: boolean }> {
-  const provider = getEmailProvider();
+export async function deliverPending(limit = 25, excludeTestRecipients = false): Promise<{ sent: number; failed: number; deferred: number; provider: string; configured: boolean }> {
+  const provider = (await getConfiguredEmailProvider());
   if (!provider.configured) {
     const deferred = await db.notification.count({ where: { status: "PENDING" } });
     if (deferred > 0) logger.warn("notifications_deferred_no_email_provider", { deferred, provider: provider.name });
@@ -45,6 +45,12 @@ export async function deliverPending(limit = 25): Promise<{ sent: number; failed
     const claimed = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM Notification
       WHERE status = 'PENDING' AND nextAttemptAt <= NOW(3)
+        AND (${excludeTestRecipients} = false OR (
+          toEmail NOT LIKE '%@example.com' AND toEmail NOT LIKE '%.example.com'
+          AND toEmail NOT LIKE '%@example.net' AND toEmail NOT LIKE '%.example.net'
+          AND toEmail NOT LIKE '%@example.org' AND toEmail NOT LIKE '%.example.org'
+          AND toEmail NOT LIKE '%.test' AND toEmail NOT LIKE '%.local'
+        ))
       ORDER BY createdAt
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED`;
@@ -82,3 +88,4 @@ export async function deliverPending(limit = 25): Promise<{ sent: number; failed
   }
   return { sent, failed, deferred: 0, provider: provider.name, configured: true };
 }
+

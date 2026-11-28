@@ -10,7 +10,7 @@ import { useToast } from "./toast";
 
 type VariantRow = { id?: string; name: string; sku: string; options: string; price: string; salePrice: string; stock: string; isActive: boolean };
 type ImageRow = { url: string; alt: string; variantSku: string };
-type Initial = { id: string; title: string; description: string; categoryId: string; tags: string; shippingInfo: string; returnInfo: string; variants: VariantRow[]; images: ImageRow[] };
+type Initial = { seoTitle?: string; seoDescription?: string; seoNoIndex?: boolean; id: string; title: string; description: string; categoryId: string; tags: string; shippingInfo: string; returnInfo: string; variants: VariantRow[]; images: ImageRow[] };
 
 const blankVariant = (): VariantRow => ({ name: "Default", sku: "", options: "", price: "", salePrice: "", stock: "0", isActive: true });
 const toCents = (s: string) => (s.trim() === "" ? null : /^\d+(\.\d{1,2})?$/.test(s.trim()) ? Math.round(Number(s.trim()) * 100) : NaN);
@@ -20,6 +20,9 @@ export function ProductEditor({ categories, initial, currency }: { categories: {
   const { call, pending } = useApi();
   const { push } = useToast();
   const [f, setF] = useState({
+    seoTitle: initial?.seoTitle ?? "",
+    seoDescription: initial?.seoDescription ?? "",
+    seoNoIndex: initial?.seoNoIndex ?? false,
     title: initial?.title ?? "",
     description: initial?.description ?? "",
     categoryId: initial?.categoryId ?? "",
@@ -61,6 +64,7 @@ export function ProductEditor({ categories, initial, currency }: { categories: {
     return {
       local,
       body: {
+        seoTitle: f.seoTitle.trim() || null, seoDescription: f.seoDescription.trim() || null, seoNoIndex: f.seoNoIndex,
         title: f.title,
         description: f.description,
         categoryId: f.categoryId,
@@ -97,6 +101,11 @@ export function ProductEditor({ categories, initial, currency }: { categories: {
   return (
     <form onSubmit={save} className="space-y-6" noValidate>
       {error && <Notice tone="danger">{error}</Notice>}
+      <Card title="Search appearance">
+        <div className="space-y-3"><Field label="SEO title (optional)" htmlFor="pe-seo-title" hint="Leave blank for an automatic title."><input id="pe-seo-title" className="input" maxLength={100} value={f.seoTitle} onChange={e => setF({ ...f, seoTitle: e.target.value })} /></Field>
+        <Field label="SEO description (optional)" htmlFor="pe-seo-description" hint="Leave blank to use the product description."><textarea id="pe-seo-description" className="input" maxLength={180} value={f.seoDescription} onChange={e => setF({ ...f, seoDescription: e.target.value })} /></Field>
+        <label className="flex gap-2 text-sm"><input type="checkbox" checked={f.seoNoIndex} onChange={e => setF({ ...f, seoNoIndex: e.target.checked })} />Hide this product from search engines</label></div>
+      </Card>
       <Card title="Details">
         <div className="grid gap-4 md:grid-cols-2">
           <div className="md:col-span-2"><Field label="Title" htmlFor="pe-title" error={errors.title} required><input id="pe-title" className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field></div>
@@ -182,3 +191,4 @@ export function ProductEditor({ categories, initial, currency }: { categories: {
     </form>
   );
 }
+

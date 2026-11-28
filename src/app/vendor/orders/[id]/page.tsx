@@ -34,6 +34,7 @@ export default async function VendorOrderPage({ params }: { params: Promise<{ id
     <div className="space-y-6">
       <PageHeader eyebrow={<Link href="/vendor/orders" className="hover:underline">← Orders</Link>} title={`Order ${vo.order.number}`} description={`Placed ${dateFmt(vo.order.createdAt, true)}`} actions={<StatusBadge status={vo.status} label={VENDOR_ORDER_STATUS_LABEL[vo.status]} />} />
       {vo.refunds.some((r) => r.status === "REQUESTED") && <Notice tone="warn" title="Refund requested">The customer asked for a refund on this order. The marketplace team reviews and decides; you&apos;ll be notified of the outcome.</Notice>}
+      <Notice tone="neutral">You arrange shipping with your carrier. Keep processing, tracking and delivery status up to date here; customers see these updates in their order.</Notice>
       <div className="grid gap-6 xl:grid-cols-[1fr_20rem]">
         <Card title="Items">
           <div className="table-wrap">
@@ -85,3 +86,4 @@ export default async function VendorOrderPage({ params }: { params: Promise<{ id
     </div>
   );
 }
+

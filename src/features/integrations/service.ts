@@ -12,6 +12,7 @@ export const INTEGRATION_PROVIDERS = [
   { id: "google_oauth", name: "Google Sign-In", description: "Continue with Google for customers" },
   { id: "whatsapp", name: "WhatsApp Business", description: "Order and support notifications via Meta" },
   { id: "stripe", name: "Stripe", description: "Card payments and refunds" },
+  { id: "stripe_connect", name: "Stripe vendor payouts", description: "Vendor onboarding, automatic cleared-share transfers and bank payout tracking" },
   { id: "email", name: "Transactional email", description: "Resend or SMTP delivery" },
   { id: "ai", name: "AI provider", description: "Optional LLM for shopping assistant" },
   { id: "storage", name: "File storage", description: "Persistent object storage for uploads" },
@@ -33,16 +34,48 @@ export async function listIntegrations(actor: Actor | null) {
       id: p.id,
       name: p.name,
       description: p.description,
-      enabled: row?.enabled ?? false,
+      enabled: row?.publicConfig && (row.publicConfig as Record<string, unknown>).managed === true ? row.enabled : (environmentEnabled(p.id) || row?.enabled || false),
       status: (row?.status ?? "NOT_CONFIGURED") as IntegrationStatus,
-      publicConfig: (row?.publicConfig ?? {}) as Record<string, unknown>,
+      publicConfig: { ...environmentDefaults(p.id), ...((row?.publicConfig ?? {}) as Record<string, unknown>) },
+      hasEnvironmentCredentials: environmentCredentials(p.id),
       hasSecrets: Boolean(row?.secretCiphertext),
       lastVerifiedAt: row?.lastVerifiedAt ?? null,
       lastError: row?.lastError ?? null,
-      callbackUrl: p.id === "google_oauth" ? appUrl("/api/auth/google/callback") : p.id === "whatsapp" ? appUrl("/api/webhooks/whatsapp") : null,
+      callbackUrl: p.id === "google_oauth" ? appUrl("/api/auth/google/callback") : p.id === "whatsapp" ? appUrl("/api/webhooks/whatsapp") : p.id === "stripe" ? appUrl("/api/webhooks/payment") : p.id === "stripe_connect" ? appUrl("/api/webhooks/stripe-connect") : null,
     };
   });
 }
+
+function environmentEnabled(provider: string) {
+  if (provider === "stripe") return process.env.PAYMENT_PROVIDER === "stripe";
+  if (provider === "stripe_connect") return process.env.STRIPE_CONNECT_ENABLED === "true";
+  if (provider === "ai") return process.env.AI_PROVIDER === "openai" && !!process.env.OPENAI_API_KEY;
+  if (provider === "email") return ["smtp", "resend"].includes(process.env.EMAIL_PROVIDER || "");
+  return false;
+}
+function environmentCredentials(provider: string) {
+  return provider === "stripe" || provider === "stripe_connect" ? !!process.env.STRIPE_SECRET_KEY : provider === "ai" ? !!process.env.OPENAI_API_KEY
+    : provider === "email" ? !!(process.env.SMTP_PASS || process.env.RESEND_API_KEY) : false;
+}
+function environmentDefaults(provider: string): Record<string, unknown> {
+  if (provider === "stripe_connect") return { autoTransfers: process.env.STRIPE_CONNECT_AUTO_TRANSFERS === "true" };
+  if (provider === "ai") return { model: process.env.OPENAI_MODEL || "gpt-4o-mini", baseUrl: "https://api.openai.com/v1" };
+  if (provider === "email") return { provider: process.env.EMAIL_PROVIDER === "smtp" ? "smtp" : "resend",
+    fromEmail: process.env.EMAIL_FROM?.match(/<([^>]+)>/)?.[1] || process.env.EMAIL_FROM || process.env.SMTP_USER || "", fromName: "Abundance Exchange",
+    smtpHost: process.env.SMTP_HOST || "", smtpPort: process.env.SMTP_PORT || "465", smtpSecure: process.env.SMTP_SECURE !== "false", smtpUser: process.env.SMTP_USER || "", autoSend: true };
+  return {};
+}
+
+const optionalText = z.string().trim().max(500).optional();
+const managedSchemas: Record<string, z.ZodType> = {
+  stripe: z.object({ publishableKey: optionalText }).strict(),
+  stripe_connect: z.object({ autoTransfers: z.boolean().optional() }).strict(),
+  ai: z.object({ model: z.string().trim().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/).optional(), baseUrl: z.literal("https://api.openai.com/v1").optional() }).strict(),
+  email: z.object({ provider: z.enum(["smtp", "resend"]).optional(), fromEmail: z.union([z.email(), z.literal("")]).optional(),
+    fromName: z.string().max(80).regex(/^[^\r\n<>]*$/).optional(), smtpHost: z.string().max(253).regex(/^[a-zA-Z0-9.-]*$/).optional(),
+    smtpPort: z.coerce.number().int().min(1).max(65535).optional(), smtpSecure: z.boolean().optional(), smtpUser: z.union([z.email(), z.literal("")]).optional(), autoSend: z.boolean().optional() }).strict(),
+};
+const secretNames: Record<string, string[]> = { stripe: ["secretKey", "webhookSecret"], stripe_connect: ["webhookSecret"], ai: ["apiKey"], email: ["apiKey", "smtpPass"] };
 
 export async function getIntegration(provider: string) {
   return db.integrationSetting.findUnique({ where: { provider } });
@@ -77,6 +110,18 @@ export async function upsertIntegration(actor: Actor | null, provider: string, i
   if (!INTEGRATION_PROVIDERS.some((p) => p.id === provider)) throw notFound("Integration");
   const data = integrationUpdateSchema.parse(input);
   const existing = await getIntegration(provider);
+  if (managedSchemas[provider]) {
+    const prior = { ...environmentDefaults(provider), ...((existing?.publicConfig ?? {}) as Record<string, unknown>) };
+    delete prior.managed;
+    data.publicConfig = { ...(managedSchemas[provider].parse(data.publicConfig ?? prior) as Record<string, string | number | boolean>), managed: true };
+    if (data.secrets) {
+      for (const [key, value] of Object.entries(data.secrets)) {
+        if (!secretNames[provider].includes(key) || value.length > 2048) throw new AppError("VALIDATION_FAILED", "Unexpected integration credential field");
+        if (provider === "stripe" && key === "secretKey" && /^(sk|rk)_live_/.test(value) && process.env.STRIPE_CONNECT_ALLOW_LIVE !== "true")
+          throw new AppError("VALIDATION_FAILED", "This deployment is sandbox only. Enter a Stripe test key.");
+      }
+    }
+  }
   let secretCiphertext = existing?.secretCiphertext ?? null;
   let secretNonce = existing?.secretNonce ?? null;
   let secrets: SecretMap = existing ? await getIntegrationSecrets(provider) : {};
@@ -97,7 +142,8 @@ export async function upsertIntegration(actor: Actor | null, provider: string, i
 
   const hasSecrets = Boolean(secretCiphertext);
   const enabled = data.enabled ?? existing?.enabled ?? false;
-  const status = deriveStatus(hasSecrets, enabled, existing?.status ?? "NOT_CONFIGURED");
+  const changed = Boolean(data.clearSecrets) || Boolean(data.secrets && Object.values(data.secrets).some(v => v.trim())) || (data.publicConfig !== undefined && JSON.stringify(data.publicConfig) !== JSON.stringify(existing?.publicConfig));
+  const status = changed ? (enabled ? "CONFIGURED" : "DISABLED") : deriveStatus(hasSecrets || environmentCredentials(provider), enabled, existing?.status ?? "NOT_CONFIGURED");
 
   const row = await db.integrationSetting.upsert({
     where: { provider },
@@ -191,27 +237,42 @@ async function probeStripe(publicConfig: Record<string, unknown>, secrets: Secre
     const pub = String(publicConfig.publishableKey ?? "").trim();
     if (pub && !pub.startsWith("pk_")) return { ok: false, error: "Publishable key must start with pk_" };
     return { ok: true, detail: secretKey.startsWith("sk_test_") ? "Stripe test mode balance reachable" : "Stripe live mode balance reachable" };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Stripe verification failed" };
+  } catch {
+    return { ok: false, error: "Stripe verification failed. Check the test key and account access." };
   }
 }
 
 async function probeEmail(publicConfig: Record<string, unknown>, secrets: SecretMap): Promise<VerifyResult> {
-  const apiKey = (secrets.apiKey || process.env.RESEND_API_KEY || "").trim();
-  const fromEmail = String(publicConfig.fromEmail ?? "").trim();
-  if (!apiKey) return { ok: false, error: "Email API key is required" };
-  if (!fromEmail || !fromEmail.includes("@")) return { ok: false, error: "A valid fromEmail is required in public config" };
-  try {
-    const res = await fetch("https://api.resend.com/domains", {
-      headers: { Authorization: `Bearer ${apiKey}` },
-      signal: AbortSignal.timeout(12_000),
-    });
-    if (res.status === 401 || res.status === 403) return { ok: false, error: "Resend rejected the API key" };
-    if (!res.ok) return { ok: false, error: `Resend returned HTTP ${res.status}` };
-    return { ok: true, detail: "Resend API key accepted" };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Could not reach Resend" };
+  if (publicConfig.provider === "smtp" || (!publicConfig.provider && process.env.EMAIL_PROVIDER === "smtp")) {
+    const { SmtpProvider } = await import("@/lib/email/smtp");
+    const smtp = new SmtpProvider({ SMTP_HOST: String(publicConfig.smtpHost || process.env.SMTP_HOST || ""),
+      SMTP_PORT: String(publicConfig.smtpPort || process.env.SMTP_PORT || "465"), SMTP_SECURE: String(publicConfig.smtpSecure ?? process.env.SMTP_SECURE ?? "true"),
+      SMTP_USER: String(publicConfig.smtpUser || process.env.SMTP_USER || ""), SMTP_PASS: secrets.smtpPass || process.env.SMTP_PASS,
+      EMAIL_FROM: String(publicConfig.fromEmail || process.env.SMTP_USER || "") });
+    if (!smtp.configured) return { ok: false, error: "SMTP host, port, TLS, username and password are required" };
+    try { await smtp.verify(); return { ok: true, detail: "SMTP authentication and TLS verified (no message sent)" }; }
+    catch { return { ok: false, error: "SMTP verification failed. Check credentials and server access." }; }
   }
+  const key = secrets.apiKey || process.env.RESEND_API_KEY;
+  if (!key) return { ok: false, error: "Resend API key is required" };
+  try {
+    const res = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(12000) });
+    return res.ok ? { ok: true, detail: "Resend credentials verified" } : { ok: false, error: "Resend rejected the credentials" };
+  } catch { return { ok: false, error: "Email provider verification failed" }; }
+}
+
+async function probeConnect(secrets: SecretMap): Promise<VerifyResult> {
+  const stripeSecrets = await getIntegrationSecrets("stripe");
+  const key = stripeSecrets.secretKey || process.env.STRIPE_SECRET_KEY;
+  if (!key) return { ok: false, error: "Save the Stripe test secret key in the Stripe card first" };
+  if (/^(sk|rk)_live_/.test(key) && process.env.STRIPE_CONNECT_ALLOW_LIVE !== "true") return { ok: false, error: "This deployment is sandbox only" };
+  try {
+    const Stripe = (await import("stripe")).default;
+    const sdk = new Stripe(key, { timeout: 12000, maxNetworkRetries: 1 });
+    await sdk.accounts.list({ limit: 1 });
+    if (!(secrets.webhookSecret || process.env.STRIPE_CONNECT_WEBHOOK_SECRET)) return { ok: false, error: "Connect API is reachable. Add the connected-account webhook signing secret to complete verification." };
+    return { ok: true, detail: "Stripe Connect API reachable; webhook secret present. Verify delivery in the Stripe dashboard." };
+  } catch { return { ok: false, error: "Stripe Connect is unavailable. Complete Connect setup in the matching Stripe sandbox dashboard." }; }
 }
 
 async function probeWhatsapp(publicConfig: Record<string, unknown>, secrets: SecretMap): Promise<VerifyResult> {
@@ -240,17 +301,22 @@ async function probeWhatsapp(publicConfig: Record<string, unknown>, secrets: Sec
 async function probeAi(publicConfig: Record<string, unknown>, secrets: SecretMap): Promise<VerifyResult> {
   const apiKey = (secrets.apiKey || process.env.OPENAI_API_KEY || "").trim();
   if (!apiKey) return { ok: false, error: "AI API key is required" };
-  const baseUrl = String(publicConfig.baseUrl ?? process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, "");
+  const baseUrl = "https://api.openai.com/v1";
   try {
-    const res = await fetch(`${baseUrl}/models`, {
-      headers: { Authorization: `Bearer ${apiKey}` },
+    const res = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: publicConfig.model || process.env.OPENAI_MODEL || "gpt-4o-mini", temperature: 0.3,
+        messages: [{ role: "user", content: "Call get_connection_status." }], max_completion_tokens: 64,
+        tools: [{ type: "function", function: { name: "get_connection_status", description: "Verify the integration", parameters: { type: "object", properties: {}, required: [] } } }], tool_choice: "required" }),
       signal: AbortSignal.timeout(12_000),
     });
     if (res.status === 401 || res.status === 403) return { ok: false, error: "AI provider rejected the API key" };
     if (!res.ok) return { ok: false, error: `AI provider returned HTTP ${res.status}` };
-    return { ok: true, detail: "AI provider API key accepted" };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Could not reach AI provider" };
+    const body = await res.json().catch(() => null);
+    if (body?.choices?.[0]?.message?.tool_calls?.[0]?.function?.name !== "get_connection_status") return { ok: false, error: "The model did not complete the required tool-calling test" };
+    return { ok: true, detail: "OpenAI model and tool calling verified" };
+  } catch {
+    return { ok: false, error: "Could not verify OpenAI. Check the API key, model access and billing." };
   }
 }
 
@@ -296,6 +362,9 @@ export async function verifyIntegrationConnection(actor: Actor | null, provider:
     case "stripe":
       result = await probeStripe(publicConfig, secrets);
       break;
+    case "stripe_connect":
+      result = await probeConnect(secrets);
+      break;
     case "email":
       result = await probeEmail(publicConfig, secrets);
       break;
@@ -338,3 +407,4 @@ export async function assertGoogleOAuthReady() {
   if (!clientId || !clientSecret) throw new AppError("INTEGRATION_UNAVAILABLE", "Google Sign-In is not configured");
   return { clientId, clientSecret, redirectUri: appUrl("/api/auth/google/callback") };
 }
+

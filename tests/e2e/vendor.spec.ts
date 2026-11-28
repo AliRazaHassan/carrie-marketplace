@@ -42,9 +42,9 @@ test.describe("UC-02 to UC-04 vendor application, approval, listing and moderati
 
     // UC-04: approved vendor creates a product with variants and an uploaded image
     await page.goto("/vendor/products/new");
-    await page.getByLabel("Title").fill(title);
+    await page.getByLabel(/^Title/).fill(title);
     await page.getByLabel("Category").selectOption({ label: "Fitness Equipment" });
-    await page.getByLabel("Description").fill("A compact training accessory for home floors, with a non-slip base and travel-friendly size.");
+    await page.getByLabel(/^Description/).fill("A compact training accessory for home floors, with a non-slip base and travel-friendly size.");
     await page.locator("#v-name-0").fill("Standard");
     await page.locator("#v-sku-0").fill(sku);
     await page.locator("#v-price-0").fill("48.00");
@@ -91,3 +91,4 @@ test.describe("UC-02 to UC-04 vendor application, approval, listing and moderati
     await ctx.close();
   });
 });
+

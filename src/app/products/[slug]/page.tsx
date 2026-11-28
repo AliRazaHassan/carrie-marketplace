@@ -1,3 +1,5 @@
+import { appUrl } from "@/lib/env";
+import { productMeta, productStructuredData, safeJsonLd } from "@/lib/product-seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,14 +16,17 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const slug = (await params).slug;
   const p = await getPublicProduct(slug);
   if (!p) return { title: "Product not found", robots: { index: false } };
-  const description = p.description.slice(0, 160);
+  const settings = await getPageSettings();
+  const { title, description } = productMeta(p, settings.marketplaceName);
   const image = p.images[0]?.url;
   return {
-    title: p.title,
+    title: { absolute: title },
     description,
+    robots: p.seoNoIndex ? { index: false, follow: true } : undefined,
+    twitter: { card: "summary_large_image", title, description, ...(image ? { images: [image] } : {}) },
     alternates: { canonical: `/products/${p.slug}` },
     openGraph: {
-      title: p.title,
+      title,
       description,
       type: "website",
       url: `/products/${p.slug}`,
@@ -39,6 +44,7 @@ export default async function ProductPage({ params }: { params: Params }) {
 
   return (
     <div className="container-page py-6 sm:py-10">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(productStructuredData(product, appUrl(), settings.currency)) }} />
       <nav aria-label="Breadcrumb" className="mb-4 text-sm text-muted">
         <Link href="/products" className="hover:text-ink">Shop</Link> <span aria-hidden>/</span>{" "}
         <Link href={`/products?category=${product.category.slug}`} className="hover:text-ink">{product.category.name}</Link>
@@ -61,7 +67,7 @@ export default async function ProductPage({ params }: { params: Params }) {
           <div className="flex items-start gap-2">
             <Truck className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden />
             <div>
-              <dt className="font-semibold">Shipping</dt>
+              <dt className="font-semibold">Ships directly from {product.vendor.name}</dt>
               <dd className="mt-1 whitespace-pre-line text-muted">{product.shippingInfo || settings.shippingPolicy}</dd>
             </div>
           </div>
@@ -129,3 +135,4 @@ export default async function ProductPage({ params }: { params: Params }) {
     </div>
   );
 }
+

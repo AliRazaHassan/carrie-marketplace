@@ -5,7 +5,7 @@ import { requireActor, requireOperatingVendor } from "@/lib/auth/actor";
 import { audit } from "@/lib/audit";
 import { AppError, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
-import { getPaymentProvider } from "@/lib/payments";
+import { getConfiguredPaymentProvider } from "@/lib/payments";
 import { appUrl, enqueue } from "@/features/notifications/service";
 import { adjustVariantStock } from "@/lib/mysql-sql";
 import { canTransitionVendorOrder, deriveFulfillment, deriveOrderStatus, VENDOR_ORDER_STATUS_LABEL } from "./states";
@@ -36,9 +36,9 @@ async function releaseOrderStock(tx: Tx, orderId: string, actorId: string | null
  * this safe against a payment webhook arriving at the same moment: exactly one wins.
  */
 export async function cancelPendingOrder(orderId: string, reason: string, actor: Pick<Actor, "userId" | "role"> | null): Promise<boolean> {
-  const provider = (() => {
+  const provider = await (async () => {
     try {
-      return getPaymentProvider();
+      return (await getConfiguredPaymentProvider());
     } catch {
       return null;
     }
@@ -145,3 +145,4 @@ export async function getCustomerOrder(actor: Actor | null, orderNumber: string)
   if (!order || (order.customerId !== user.userId && user.role !== "ADMIN")) throw notFound("Order");
   return order;
 }
+

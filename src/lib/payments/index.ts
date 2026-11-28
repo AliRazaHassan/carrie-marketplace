@@ -2,6 +2,7 @@ import { AppError } from "@/lib/errors";
 import { SandboxPaymentProvider } from "./sandbox";
 import { StripePaymentProvider } from "./stripe";
 import type { PaymentProvider } from "./types";
+import { managedIntegration } from "@/lib/integration-runtime";
 
 export type { PaymentProvider, NormalizedPaymentEvent } from "./types";
 
@@ -38,3 +39,26 @@ export function getPaymentProvider(): PaymentProvider {
   }
   return new SandboxPaymentProvider();
 }
+
+export async function getConfiguredPaymentProvider(): Promise<PaymentProvider> {
+  if (override) return override;
+  const setting = await managedIntegration("stripe");
+  if (!setting) {
+    const provider = getPaymentProvider();
+    if (provider.live && process.env.STRIPE_CONNECT_ALLOW_LIVE !== "true") throw new AppError("INTEGRATION_UNAVAILABLE", "Live payments require separate deployment authorization");
+    return provider;
+  }
+  if (!setting.enabled) throw new AppError("INTEGRATION_UNAVAILABLE", "Card payments are disabled or awaiting verification in admin settings");
+  const key = setting.secrets.secretKey || process.env.STRIPE_SECRET_KEY;
+  const webhook = setting.secrets.webhookSecret || process.env.STRIPE_WEBHOOK_SECRET;
+  if (!key || !webhook) throw new AppError("INTEGRATION_UNAVAILABLE", "Stripe payment credentials are incomplete");
+  if (/^(sk|rk)_live_/.test(key) && process.env.STRIPE_CONNECT_ALLOW_LIVE !== "true")
+    throw new AppError("INTEGRATION_UNAVAILABLE", "Live payments require separate deployment authorization");
+  return new StripePaymentProvider(key, webhook);
+}
+
+export async function configuredPaymentMode(): Promise<PaymentMode> {
+  try { const p = await getConfiguredPaymentProvider(); return { mode: p.name, reason: null, live: p.live }; }
+  catch { return { mode: "unavailable", reason: "Payments are disabled or not verified in admin settings", live: false }; }
+}
+

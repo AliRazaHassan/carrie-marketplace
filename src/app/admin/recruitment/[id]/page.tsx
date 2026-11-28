@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { dateFmt } from "@/lib/page-data";
-import { getEmailProvider } from "@/lib/email";
+import { getConfiguredEmailProvider } from "@/lib/email";
 import type { Evidence } from "@/features/vendor-recruitment/extract";
 import type { FactorScore } from "@/features/vendor-recruitment/scoring";
 import { Card, Notice, PageHeader, StatusBadge } from "@/components/ui";
@@ -19,7 +19,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   if (!lead) notFound();
   const evidence = (lead.evidence ?? []) as Evidence[];
   const factors = (lead.scoreBreakdown ?? []) as FactorScore[];
-  const emailReady = getEmailProvider().configured;
+  const emailReady = (await getConfiguredEmailProvider()).configured;
   const url = `/api/admin/leads/${lead.id}`;
 
   return (
@@ -93,3 +93,4 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     </div>
   );
 }
+

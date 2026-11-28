@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getAdminOverview, parseRange } from "@/features/admin/overview";
 import { dateFmt, first, money } from "@/lib/page-data";
-import { paymentMode } from "@/lib/payments";
-import { getEmailProvider } from "@/lib/email";
+import { configuredPaymentMode } from "@/lib/payments";
+import { getConfiguredEmailProvider } from "@/lib/email";
 import { aiConfigured } from "@/lib/ai/openai";
 import { GlassCard, GlassStat } from "@/components/dashboard/glass-shell";
 import { OrdersBarChart, SalesAreaChart } from "@/components/dashboard/sales-chart";
@@ -21,8 +21,8 @@ const RANGES = [
 export default async function AdminOverview({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const range = parseRange({ range: first((await searchParams).range) });
   const [o, fmt] = await Promise.all([getAdminOverview(range), money()]);
-  const payment = paymentMode();
-  const email = getEmailProvider();
+  const payment = (await configuredPaymentMode());
+  const email = (await getConfiguredEmailProvider());
   const delta = o.salesDeltaPct == null ? undefined : `${o.salesDeltaPct > 0 ? "+" : ""}${o.salesDeltaPct}%`;
 
   const queues = [
@@ -59,12 +59,12 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
         </nav>
       </div>
 
-      {(payment.mode !== "stripe" || !email.configured || !aiConfigured()) && (
+      {(payment.mode !== "stripe" || !email.configured || !(await aiConfigured())) && (
         <GlassCard>
           <p className="text-sm text-amber-200/90">
             {payment.mode === "sandbox" && "Payments are in sandbox. "}
             {!email.configured && `${o.queuedNotifications} notifications queued (email not configured). `}
-            {!aiConfigured() && "AI assistant is in catalog-search mode."}
+            {!(await aiConfigured()) && "AI assistant is in catalog-search mode."}
           </p>
         </GlassCard>
       )}
@@ -195,3 +195,4 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
     </div>
   );
 }
+

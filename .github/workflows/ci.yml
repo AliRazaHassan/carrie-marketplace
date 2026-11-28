@@ -67,6 +67,10 @@ jobs:
       - run: node --check cpanel.cjs
 
       - run: npx playwright install --with-deps chromium
+      - name: Migrate E2E database before server health checks
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: ${{ env.E2E_DATABASE_URL }}
       - name: End-to-end tests (desktop and mobile)
         run: npm run test:e2e
 
@@ -78,3 +82,4 @@ jobs:
             playwright-report
             test-results
           retention-days: 14
+

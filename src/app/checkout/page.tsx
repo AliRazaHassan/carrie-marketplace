@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requirePageActor } from "@/lib/auth/server";
 import { getPageCart, getPageSettings } from "@/lib/page-data";
-import { paymentMode } from "@/lib/payments";
+import { configuredPaymentMode } from "@/lib/payments";
 import { Notice } from "@/components/ui";
 import { CheckoutForm } from "@/components/client/checkout-form";
 
@@ -18,7 +18,7 @@ export default async function CheckoutPage() {
     db.address.findMany({ where: { userId: actor.userId }, orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }] }),
   ]);
   if (cart.groups.length === 0) redirect("/cart");
-  const payment = paymentMode();
+  const payment = (await configuredPaymentMode());
   if (payment.mode === "unavailable") {
     return (
       <div className="container-page py-8">
@@ -54,3 +54,4 @@ export default async function CheckoutPage() {
     </div>
   );
 }
+

@@ -39,6 +39,7 @@ Rules you must follow:
 - Never invent products, discounts, coupons, delivery dates, or shipping guarantees. If information is missing, say so.
 - Refer to products by their exact title. Prices come from tool results only.
 - Order information is only available through get_my_orders for the signed-in customer. Never reveal anything about other customers or vendors' private data.
+- You are a helpful salesperson: clarify intended use and budget when needed, compare verified options and guide the shopper toward a suitable choice. Each vendor handles their own shipping and tracking updates.
 - Be concise and helpful: recommend at most 3 products, explain briefly why each fits, and mention stock if limited.
 - When a shopper wants to buy, invite them to choose their variant and confirm using the product card. The chat cannot add items itself.
 - If the request is unrelated to shopping on this marketplace, politely steer back.${note ? `\nMarketplace guidance: ${note}` : ""}`;
@@ -116,7 +117,7 @@ export async function askAssistant(actor: Actor | null, clientKey: string, input
   let result: ShoppingReply;
   try {
     const guided = await runShoppingFollowUp(history, data.message, ctx, data.productSlug);
-    result = guided ?? (aiConfigured() && !isRecoveryBrowse(data.message)
+    result = guided ?? ((await aiConfigured()) && !isRecoveryBrowse(data.message)
       ? await runLlm(history, data.message, ctx, settings)
       : await runCatalogMode(history, data.message, ctx));
   } catch (err) {
@@ -171,7 +172,8 @@ async function runLlm(history: { role: string; content: string }[], message: str
   let tokensOut = 0;
   const toolLog: unknown[] = [];
   for (let step = 0; step < 5; step++) {
-    const res = await chatCompletion({ messages, tools: TOOL_DEFS });
+    const res = await chatCompletion({ messages, tools: TOOL_DEFS, toolChoice: step === 0 ? "required" : "auto" });
+    if (step === 0 && res.toolCalls.length === 0) throw new Error("AI did not ground its answer through tools");
     tokensIn += res.tokensIn;
     tokensOut += res.tokensOut;
     if (res.toolCalls.length === 0) {
@@ -488,3 +490,4 @@ export async function pollConversation(actor: Actor | null, clientKey: string, i
     })),
   };
 }
+

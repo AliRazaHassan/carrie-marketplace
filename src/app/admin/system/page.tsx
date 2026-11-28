@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { dateFmt } from "@/lib/page-data";
-import { getEmailProvider } from "@/lib/email";
-import { paymentMode } from "@/lib/payments";
+import { getConfiguredEmailProvider } from "@/lib/email";
+import { configuredPaymentMode } from "@/lib/payments";
 import { aiConfigured } from "@/lib/ai/openai";
 import { Card, EmptyState, PageHeader, Stat, StatusBadge } from "@/components/ui";
 import { ActionButton } from "@/components/client/action-button";
@@ -15,9 +15,9 @@ export default async function AdminSystem() {
     db.notification.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
   ]);
   const count = (s: string) => counts.find((c) => c.status === s)?._count._all ?? 0;
-  const email = getEmailProvider();
-  const payments = paymentMode();
-  const ai = aiConfigured();
+  const email = (await getConfiguredEmailProvider());
+  const payments = (await configuredPaymentMode());
+  const ai = (await aiConfigured());
   return (
     <div className="space-y-6">
       <PageHeader title="System" description="Integration status, the notification queue and background jobs." actions={<ActionButton url="/api/admin/jobs" variant="primary" success="Background jobs ran">Run background jobs now</ActionButton>} />
@@ -54,3 +54,4 @@ export default async function AdminSystem() {
     </div>
   );
 }
+
