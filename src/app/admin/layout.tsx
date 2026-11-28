@@ -22,6 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       nav={[
         { href: "/admin", label: "Overview" },
         { href: "/admin/vendors", label: "Vendors", badge: vendors },
+        { href: "/admin/seo", label: "Product SEO" },
         { href: "/admin/products", label: "Products", badge: products },
         { href: "/admin/orders", label: "Orders", badge: flagged },
         { href: "/admin/refunds", label: "Refunds", badge: refunds },
@@ -45,3 +46,4 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     </GlassShell>
   );
 }
+

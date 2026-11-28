@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { AppError } from "@/lib/errors";
+import { managedIntegration } from "@/lib/integration-runtime";
 
 export type ConnectAccount = { id: string; vendorId: string; ready: boolean; payoutsEnabled: boolean };
 export type TransferInput = { id: string; vendorId: string; destination: string; amountCents: number; currency: string };
@@ -106,4 +107,24 @@ export function getConnectProvider(): ConnectProvider {
   if (/^(sk|rk)_live_/.test(key) && process.env.STRIPE_CONNECT_ALLOW_LIVE !== "true")
     throw new AppError("INTEGRATION_UNAVAILABLE", "Live vendor transfers are disabled");
   return new StripeConnectProvider(key, process.env.STRIPE_CONNECT_WEBHOOK_SECRET ?? "");
+}
+
+export async function configuredConnectEnabled() {
+  if (testProvider) return connectEnabled();
+  const s = await managedIntegration("stripe_connect");
+  return s ? s.enabled : connectEnabled();
+}
+export async function configuredAutoTransfers() {
+  const s = await managedIntegration("stripe_connect");
+  return s ? s.enabled && s.config.autoTransfers === true : process.env.STRIPE_CONNECT_AUTO_TRANSFERS === "true";
+}
+export async function getConfiguredConnectProvider(): Promise<ConnectProvider> {
+  if (testProvider) return getConnectProvider();
+  const [s, payment] = await Promise.all([managedIntegration("stripe_connect"), managedIntegration("stripe")]);
+  if (!s && !payment) return getConnectProvider();
+  if (!(s ? s.enabled : connectEnabled())) throw new AppError("INTEGRATION_UNAVAILABLE", "Stripe Connect is disabled or awaiting verification");
+  const key = payment?.secrets.secretKey || process.env.STRIPE_SECRET_KEY;
+  if (!key || !/^(sk|rk)_(test|live)_/.test(key)) throw new AppError("INTEGRATION_UNAVAILABLE", "Stripe credentials are incomplete");
+  if (/^(sk|rk)_live_/.test(key) && process.env.STRIPE_CONNECT_ALLOW_LIVE !== "true") throw new AppError("INTEGRATION_UNAVAILABLE", "Live vendor transfers are disabled");
+  return new StripeConnectProvider(key, s?.secrets.webhookSecret || process.env.STRIPE_CONNECT_WEBHOOK_SECRET || "");
 }

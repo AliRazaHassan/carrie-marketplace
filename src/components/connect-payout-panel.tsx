@@ -1,11 +1,11 @@
 import { db } from "@/lib/db";
-import { connectEnabled } from "@/lib/payments/connect";
+import { configuredConnectEnabled } from "@/lib/payments/connect";
 import { money, dateFmt } from "@/lib/page-data";
 import { Card, Notice } from "@/components/ui";
 import { ConnectButton } from "@/components/client/connect-button";
 
 export async function ConnectPayoutPanel({ vendorId }: { vendorId: string }) {
-  if (!connectEnabled()) return null;
+  if (!(await configuredConnectEnabled())) return null;
   const [vendor, transfers, banks, fmt] = await Promise.all([
     db.vendor.findUniqueOrThrow({ where: { id: vendorId } }),
     db.connectTransfer.findMany({ where: { vendorId }, orderBy: { createdAt: "desc" }, take: 30 }),

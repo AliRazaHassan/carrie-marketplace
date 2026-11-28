@@ -35,6 +35,9 @@ export const imageInputSchema = z.object({
 
 export const productInputSchema = z
   .object({
+    seoTitle: z.string().trim().max(100).nullable().optional(),
+    seoDescription: z.string().trim().max(180).nullable().optional(),
+    seoNoIndex: z.boolean().optional(),
     title: z.string().trim().min(3, "Title must be at least 3 characters").max(120),
     description: z.string().trim().min(20, "Description must be at least 20 characters").max(8000),
     categoryId: z.string().min(1, "Choose a category"),
@@ -73,3 +76,4 @@ export const productSearchSchema = z.object({
 });
 
 export type ProductSearch = z.infer<typeof productSearchSchema>;
+

@@ -1,11 +1,11 @@
 import { api, readRequestText } from "@/lib/http";
 import { db, isUniqueViolation } from "@/lib/db";
-import { getConnectProvider } from "@/lib/payments/connect";
+import { getConfiguredConnectProvider } from "@/lib/payments/connect";
 import { AppError } from "@/lib/errors";
 
 export const POST = api(async ({ req }) => {
   const raw = await readRequestText(req);
-  const provider = getConnectProvider();
+  const provider = (await getConfiguredConnectProvider());
   const e = provider.verifyEvent(raw, req.headers.get("stripe-signature") ?? "");
   if (e.livemode !== provider.live) throw new AppError("BAD_REQUEST", "Webhook mode mismatch");
   const supported = ["account.updated", "payout.created", "payout.updated", "payout.paid", "payout.failed", "payout.canceled"];

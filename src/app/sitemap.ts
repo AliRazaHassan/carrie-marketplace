@@ -17,7 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const [products, vendors, posts, categories] = await Promise.all([
       db.product.findMany({
-        where: { status: "PUBLISHED", vendor: { status: { in: ["APPROVED", "ACTIVE"] } } },
+        where: { status: "PUBLISHED", seoNoIndex: false, vendor: { status: { in: ["APPROVED", "ACTIVE"] } } },
         select: { slug: true, updatedAt: true },
         take: 5000,
         orderBy: { updatedAt: "desc" },
@@ -70,3 +70,4 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return staticRoutes;
   }
 }
+

@@ -6,7 +6,7 @@ import { requireActor, requireAdmin } from "@/lib/auth/actor";
 import { audit } from "@/lib/audit";
 import { AppError, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
-import { getPaymentProvider } from "@/lib/payments";
+import { getConfiguredPaymentProvider } from "@/lib/payments";
 import { appUrl, enqueue, notifyAdmins } from "@/features/notifications/service";
 import { getSettings } from "@/features/settings/service";
 import { recomputeOrder } from "@/features/orders/service";
@@ -207,7 +207,7 @@ export async function decideRefund(actor: Actor | null, refundId: string, input:
   let providerStatus: "succeeded" | "pending" | "failed";
   try {
     await db.refund.update({ where: { id: refundId }, data: { providerAttemptedAt: new Date() } });
-    const res = await getPaymentProvider().refund({ providerPaymentRef: payment.providerPaymentRef ?? payment.providerRef, amountCents: q.totalCents, idempotencyKey: `refund:${refundId}` });
+    const res = await (await getConfiguredPaymentProvider()).refund({ providerPaymentRef: payment.providerPaymentRef ?? payment.providerRef, amountCents: q.totalCents, idempotencyKey: `refund:${refundId}` });
     providerRef = res.providerRef;
     providerStatus = res.status;
   } catch (err) {
@@ -319,7 +319,7 @@ export async function applyRefundSettlement(refundId: string, actor: Actor | nul
 
 /** Job: settle provider-pending APPROVED refunds and release expired failed claims. */
 export async function reconcileRefunds(limit = 25) {
-  const provider = getPaymentProvider();
+  const provider = (await getConfiguredPaymentProvider());
   const pending = await db.refund.findMany({
     where: { status: "APPROVED", providerRef: { not: null } },
     take: limit,

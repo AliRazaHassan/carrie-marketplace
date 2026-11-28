@@ -1,6 +1,6 @@
 import { requireRole } from "@/lib/auth/actor";
 import { db } from "@/lib/db";
-import { getEmailProvider } from "@/lib/email";
+import { getConfiguredEmailProvider } from "@/lib/email";
 import { AppError } from "@/lib/errors";
 import { api } from "@/lib/http";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -9,7 +9,7 @@ import { getSettings } from "@/features/settings/service";
 
 export const POST = api(async ({ actor }) => {
   const customer = requireRole(actor, "CUSTOMER");
-  if (!getEmailProvider().configured) throw new AppError("INTEGRATION_UNAVAILABLE", "Email delivery is currently unavailable.");
+  if (!(await getConfiguredEmailProvider()).configured) throw new AppError("INTEGRATION_UNAVAILABLE", "Email delivery is currently unavailable.");
   await enforceRateLimit(`resend-verification:${customer.userId}`, 3, 3600);
   const settings = await getSettings();
   return db.$transaction(async (tx) => {
@@ -19,3 +19,4 @@ export const POST = api(async ({ actor }) => {
     return { ok: true, message: "A new verification link has been queued." };
   });
 });
+

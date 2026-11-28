@@ -6,7 +6,7 @@ import { requireActor } from "@/lib/auth/actor";
 import { audit } from "@/lib/audit";
 import { AppError, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
-import { getPaymentProvider, paymentMode } from "@/lib/payments";
+import { getConfiguredPaymentProvider, configuredPaymentMode } from "@/lib/payments";
 import { requireVerifiedCustomerEmail } from "@/features/auth/email-verification";
 import { resolveCommissionRate } from "@/features/commissions/engine";
 import { appUrl } from "@/features/notifications/service";
@@ -51,7 +51,7 @@ type CheckoutResult = { orderId: string; orderNumber: string; checkoutUrl: strin
 export async function createCheckout(actor: Actor | null, input: z.infer<typeof checkoutSchema>): Promise<CheckoutResult> {
   const user = requireActor(actor);
   const data = checkoutSchema.parse(input);
-  if (user.role === "CUSTOMER" && paymentMode().live) await requireVerifiedCustomerEmail(user.userId);
+  if (user.role === "CUSTOMER" && (await configuredPaymentMode()).live) await requireVerifiedCustomerEmail(user.userId);
 
   const prior = await db.order.findUnique({ where: { idempotencyKey: data.idempotencyKey }, include: { payments: { orderBy: { createdAt: "desc" }, take: 1 } } });
   if (prior) {
@@ -87,7 +87,7 @@ export async function createCheckout(actor: Actor | null, input: z.infer<typeof 
   }
 
   const settings = await getSettings();
-  const provider = getPaymentProvider();
+  const provider = (await getConfiguredPaymentProvider());
 
   let order;
   try {
@@ -239,7 +239,7 @@ async function saveAddressForUser(tx: Tx, userId: string, a: z.infer<typeof addr
 
 /** Creates a provider checkout session for a pending order and records the Payment. */
 export async function startPaymentSession(orderId: string, attempt: number) {
-  const provider = getPaymentProvider();
+  const provider = (await getConfiguredPaymentProvider());
   const order = await db.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
   const lines = order.items.map((i) => ({ name: `${i.titleSnapshot} — ${i.variantSnapshot}`, unitAmountCents: i.unitPriceCents, quantity: i.quantity }));
   if (order.shippingCents > 0) lines.push({ name: "Shipping", unitAmountCents: order.shippingCents, quantity: 1 });
@@ -276,13 +276,14 @@ export async function retryPayment(actor: Actor | null, orderNumber: string) {
   const user = requireActor(actor);
   const order = await db.order.findUnique({ where: { number: orderNumber }, include: { payments: true } });
   if (!order || order.customerId !== user.userId) throw notFound("Order");
-  if (user.role === "CUSTOMER" && paymentMode().live) await requireVerifiedCustomerEmail(user.userId);
+  if (user.role === "CUSTOMER" && (await configuredPaymentMode()).live) await requireVerifiedCustomerEmail(user.userId);
   if (order.status !== "PENDING_PAYMENT" || !["PENDING", "FAILED"].includes(order.paymentStatus)) throw new AppError("CONFLICT", "This order is not awaiting payment");
   if (order.reservationExpiresAt.getTime() < Date.now() + 60_000) throw new AppError("CONFLICT", "This order's reservation has expired. Please place a new order.");
-  const provider = getPaymentProvider();
+  const provider = (await getConfiguredPaymentProvider());
   for (const p of order.payments.filter((p) => p.status === "CREATED")) {
     await provider.cancelCheckout(p.providerRef);
     await db.payment.update({ where: { id: p.id }, data: { status: "EXPIRED" } });
   }
   return startPaymentSession(order.id, order.payments.length + 1);
 }
+

@@ -6,7 +6,7 @@ import { dateFmt, money } from "@/lib/page-data";
 import { ORDER_STATUS_LABEL } from "@/features/orders/states";
 import { Card, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { ActionButton } from "@/components/client/action-button";
-import { getEmailProvider } from "@/lib/email";
+import { getConfiguredEmailProvider } from "@/lib/email";
 import { PasswordForm, ProfileForm } from "@/components/client/account-forms";
 
 export const metadata: Metadata = { title: "My account" };
@@ -21,7 +21,7 @@ export default async function AccountPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={`Hi, ${user.name.split(" ")[0]}`} description={`${user.email} · member since ${dateFmt(user.createdAt)}`} />
-      {user.role === "CUSTOMER" && !user.emailVerifiedAt && getEmailProvider().configured && (
+      {user.role === "CUSTOMER" && !user.emailVerifiedAt && (await getConfiguredEmailProvider()).configured && (
         <Notice title="Verify your email">
           <div className="flex flex-wrap items-center gap-3">
             <p>Confirm your email to receive order updates and complete checkout.</p>
@@ -50,3 +50,4 @@ export default async function AccountPage() {
     </div>
   );
 }
+

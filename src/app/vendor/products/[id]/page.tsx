@@ -53,6 +53,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
           currency={settings.currency}
           categories={categoryOptions(categories).map((c) => ({ id: c.id, name: c.label }))}
           initial={{
+            seoTitle: product.seoTitle || "", seoDescription: product.seoDescription || "", seoNoIndex: product.seoNoIndex,
             id: product.id,
             title: product.title,
             description: product.description,
@@ -88,3 +89,4 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
     </div>
   );
 }
+

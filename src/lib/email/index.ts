@@ -1,4 +1,5 @@
 import { SmtpProvider } from "./smtp";
+import { managedIntegration } from "@/lib/integration-runtime";
 
 export type EmailMessage = { to: string; subject: string; text: string; idempotencyKey: string };
 
@@ -39,3 +40,18 @@ export function getEmailProvider(): EmailProvider {
   }
   return new LogOnlyProvider();
 }
+
+export async function getConfiguredEmailProvider(): Promise<EmailProvider> {
+  const s = await managedIntegration("email");
+  if (!s) return getEmailProvider();
+  if (!s.enabled) return new LogOnlyProvider();
+  const c = s.config;
+  const email = String(c.fromEmail || process.env.SMTP_USER || "");
+  const from = c.fromName ? `${String(c.fromName)} <${email}>` : email;
+  if (c.provider === "smtp") return new SmtpProvider({ SMTP_HOST: String(c.smtpHost || process.env.SMTP_HOST || ""),
+    SMTP_PORT: String(c.smtpPort || process.env.SMTP_PORT || "465"), SMTP_SECURE: String(c.smtpSecure ?? process.env.SMTP_SECURE ?? "true"),
+    SMTP_USER: String(c.smtpUser || process.env.SMTP_USER || ""), SMTP_PASS: s.secrets.smtpPass || process.env.SMTP_PASS, EMAIL_FROM: from });
+  const key = s.secrets.apiKey || process.env.RESEND_API_KEY;
+  return key ? new ResendProvider(key, from) : new LogOnlyProvider();
+}
+

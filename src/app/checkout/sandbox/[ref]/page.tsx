@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requirePageActor } from "@/lib/auth/server";
-import { paymentMode } from "@/lib/payments";
+import { configuredPaymentMode } from "@/lib/payments";
 import { formatMoney } from "@/lib/money";
 import { Notice, StatusBadge } from "@/components/ui";
 import { SandboxPayButtons } from "@/components/client/sandbox-pay";
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Sandbox payment", robots: { index: f
 export default async function SandboxCheckoutPage({ params }: { params: Promise<{ ref: string }> }) {
   const { ref } = await params;
   const actor = await requirePageActor(`/checkout/sandbox/${ref}`);
-  if (paymentMode().mode !== "sandbox") notFound();
+  if ((await configuredPaymentMode()).mode !== "sandbox") notFound();
   const payment = await db.payment.findUnique({ where: { provider_providerRef: { provider: "sandbox", providerRef: ref } }, include: { order: { select: { number: true, customerId: true, status: true } } } });
   if (!payment || payment.order.customerId !== actor.userId) notFound();
   return (
@@ -31,3 +31,4 @@ export default async function SandboxCheckoutPage({ params }: { params: Promise<
     </div>
   );
 }
+

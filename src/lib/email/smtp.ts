@@ -11,17 +11,17 @@ const settingsSchema = z.object({
   pass: z.string().min(1),
 }).refine((v) => v.port !== 465 || v.secure === "true");
 
-export function smtpSettings() {
-  const port = process.env.SMTP_PORT || "465";
+export function smtpSettings(source: Record<string, string | undefined> = process.env) {
+  const port = source.SMTP_PORT || "465";
   const parsed = settingsSchema.safeParse({
-    host: process.env.SMTP_HOST,
+    host: source.SMTP_HOST,
     port,
-    secure: process.env.SMTP_SECURE || (port === "465" ? "true" : "false"),
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
+    secure: source.SMTP_SECURE || (port === "465" ? "true" : "false"),
+    user: source.SMTP_USER,
+    pass: source.SMTP_PASS,
   });
   if (!parsed.success) return null;
-  const customFrom = process.env.EMAIL_FROM?.trim();
+  const customFrom = source.EMAIL_FROM?.trim();
   const from = customFrom && !/@example\.(com|net|org)\b/i.test(customFrom)
     ? customFrom
     : { name: "Abundance Exchange", address: parsed.data.user };
@@ -37,8 +37,9 @@ function deliveryError(err: unknown): Error {
 
 export class SmtpProvider implements EmailProvider {
   name = "smtp";
-  private settings = smtpSettings();
-  configured = !!this.settings;
+  private settings: ReturnType<typeof smtpSettings>;
+  configured: boolean;
+  constructor(source: Record<string, string | undefined> = process.env) { this.settings = smtpSettings(source); this.configured = !!this.settings; }
 
   private transport() {
     if (!this.settings) throw new Error("SMTP is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER and SMTP_PASS.");
@@ -82,3 +83,4 @@ export class SmtpProvider implements EmailProvider {
     finally { transport.close(); }
   }
 }
+

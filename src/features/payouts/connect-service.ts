@@ -5,7 +5,7 @@ import { requireOperatingVendor, type Actor } from "@/lib/auth/actor";
 import { AppError } from "@/lib/errors";
 import { appUrl } from "@/lib/env";
 import { audit } from "@/lib/audit";
-import { ConnectTransferRejected, connectEnabled, getConnectProvider, type TransferInput, type TransferReceipt } from "@/lib/payments/connect";
+import { ConnectTransferRejected, configuredAutoTransfers, configuredConnectEnabled, getConfiguredConnectProvider, type TransferInput, type TransferReceipt } from "@/lib/payments/connect";
 import { getVendorBalance } from "./service";
 import { getSettings } from "@/features/settings/service";
 import { reconcileRefunds } from "@/features/refunds/service";
@@ -20,7 +20,7 @@ function conflict(message: string): never { throw new AppError("CONFLICT", messa
 /** Account ids, destination and return URLs are exclusively server selected. */
 export async function vendorConnectAction(actor: Actor | null, action: "onboard" | "refresh" | "dashboard") {
   const v = requireOperatingVendor(actor);
-  const provider = getConnectProvider();
+  const provider = (await getConfiguredConnectProvider());
   let vendor = await db.vendor.findUniqueOrThrow({ where: { id: v.vendorId } });
   if (vendor.ownerId !== v.userId || !["ACTIVE", "APPROVED"].includes(vendor.status))
     throw new AppError("FORBIDDEN", "Store is not eligible for payouts");
@@ -64,7 +64,7 @@ async function settleTransfer(t: ConnectTransfer, receipt: TransferReceipt) {
 }
 
 export async function processConnectTransfer(id: string) {
-  const provider = getConnectProvider();
+  const provider = (await getConfiguredConnectProvider());
   // Reservation is durable before provider I/O. Never cancel/release an ambiguous transfer.
   const claimed = await vendorTransaction(async tx => {
     const t = await tx.connectTransfer.findUniqueOrThrow({ where: { id } });
@@ -134,7 +134,7 @@ async function settleRecovery(id: string, providerRef: string) {
 }
 
 async function processRecovery(id: string) {
-  const provider = getConnectProvider();
+  const provider = (await getConfiguredConnectProvider());
   const r = await db.connectRecovery.findUniqueOrThrow({ where: { id } });
   const t = await db.connectTransfer.findUniqueOrThrow({ where: { id: r.transferId } });
   if (t.live !== provider.live || !t.providerRef) return;
@@ -152,8 +152,8 @@ async function processRecovery(id: string) {
 
 /** Runs on startup and every minute. DB journals/locks make overlapping instances safe. */
 export async function runConnectJobs() {
-  if (!connectEnabled()) return { enabled: false };
-  const provider = getConnectProvider();
+  if (!(await configuredConnectEnabled())) return { enabled: false };
+  const provider = (await getConfiguredConnectProvider());
   await reconcileRefunds();
   const refunds = await db.refund.findMany({ where: { status: "PROCESSED", vendorOrderId: { not: null }, connectRecoveryPlanned: false }, take: 25 });
   for (const r of refunds) await planRecovery(r.id);
@@ -164,7 +164,7 @@ export async function runConnectJobs() {
     try { const receipt = await provider.findTransfer(input(t)); if (receipt) await settleTransfer(t, receipt); }
     catch { /* keep funds reserved and require support review */ }
   }
-  if (process.env.STRIPE_CONNECT_AUTO_TRANSFERS !== "true") return { enabled: true, automatic: false };
+  if (!(await configuredAutoTransfers())) return { enabled: true, automatic: false };
   const vendors = await db.vendor.findMany({ where: { status: { in: ["ACTIVE", "APPROVED"] }, stripeAccountId: { not: null }, stripeConnectLive: provider.live }, take: 25, orderBy: { stripeConnectCheckedAt: "asc" } });
   let transferred = 0;
   for (const v of vendors) {
