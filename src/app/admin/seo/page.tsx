@@ -12,7 +12,7 @@ export default async function ProductSeo({ searchParams }: { searchParams: Promi
   return <div className="space-y-5"><PageHeader title="Product SEO" description="Every product gets automatic metadata, canonical links and truthful product structured data. Override text when needed." />
     <Notice tone="neutral">Only published, visible products are listed in the sitemap. Search engines control indexing and rich results. Prices, stock and ratings are generated from actual catalog data.</Notice>
     <ActionButton url="/api/admin/seo" success="Missing metadata filled for up to 100 products">Fill missing product metadata</ActionButton>
-    {products.map(p => { const meta = productMeta(p, settings.marketplaceName); return <Card key={p.id} title={p.title}><p className="mb-3 text-xs text-muted">{p.status} · /products/{p.slug}</p><div className="mb-4 rounded-xl bg-sand p-3 text-sm"><p className="font-medium">{meta.title}</p><p>{meta.description}</p></div><JsonForm method="PATCH" url={`/api/admin/seo/${p.id}`} fields={[
+    {products.map(p => { const meta = productMeta(p, settings.marketplaceName); return <Card key={p.id} title={p.title}><p className="mb-3 break-all text-xs text-muted">{p.status} · /products/{p.slug}</p><div className="mb-4 rounded-xl bg-sand p-3 text-sm"><p className="font-medium">{meta.title}</p><p>{meta.description}</p></div><JsonForm method="PATCH" url={`/api/admin/seo/${p.id}`} fields={[
       { name: "seoTitle", label: "Page title (blank uses automatic title)", nullable: true },
       { name: "seoDescription", label: "Meta description (blank uses product description)", kind: "textarea", nullable: true },
       { name: "seoNoIndex", label: "Hide from search engines", kind: "checkbox" },

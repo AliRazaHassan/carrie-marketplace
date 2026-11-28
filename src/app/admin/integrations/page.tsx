@@ -35,7 +35,7 @@ export default async function AdminIntegrationsPage() {
             <p className="mb-3 text-sm text-muted">{i.description}</p>
             {i.callbackUrl && (
               <p className="mb-3 text-xs text-muted">
-                Callback / webhook: <code className="rounded bg-sand px-1">{i.callbackUrl}</code>
+                Callback / webhook: <code className="break-all rounded bg-sand px-1">{i.callbackUrl}</code>
               </p>
             )}
             <IntegrationEditor integration={i} />
@@ -53,3 +53,4 @@ export default async function AdminIntegrationsPage() {
     </div>
   );
 }
+
