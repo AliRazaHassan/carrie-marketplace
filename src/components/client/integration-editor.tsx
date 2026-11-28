@@ -39,11 +39,15 @@ export function IntegrationEditor({ integration }: { integration: Integration })
   const router = useRouter();
   const { call, pending } = useApi();
   const fields = SECRET_FIELDS[integration.id] ?? { public: [], secrets: [] };
-  const [enabled, setEnabled] = useState(integration.enabled);
-  const [publicConfig, setPublicConfig] = useState<Record<string, string>>(
+  const [dirty, setDirty] = useState(false);
+  const [enabled, setEnabledState] = useState(integration.enabled);
+  const [publicConfig, setPublicConfigState] = useState<Record<string, string>>(
     Object.fromEntries(fields.public.map((k) => [k, String(integration.publicConfig[k] ?? "")])),
   );
-  const [secrets, setSecrets] = useState<Record<string, string>>(Object.fromEntries(fields.secrets.map((k) => [k, ""])));
+  const [secrets, setSecretsState] = useState<Record<string, string>>(Object.fromEntries(fields.secrets.map((k) => [k, ""])));
+  const setEnabled = (value: boolean) => { setDirty(true); setEnabledState(value); };
+  const setPublicConfig = (value: Record<string, string>) => { setDirty(true); setPublicConfigState(value); };
+  const setSecrets = (value: Record<string, string>) => { setDirty(true); setSecretsState(value); };
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
 
@@ -57,6 +61,7 @@ export function IntegrationEditor({ integration }: { integration: Integration })
     const res = await call("PATCH", `/api/admin/integrations/${integration.id}`, body);
     if (!res.ok) return setError(res.error.message);
     setSecrets(Object.fromEntries(fields.secrets.map((k) => [k, ""])));
+    setDirty(false);
     setOk("Saved. Run Verify when credentials are ready — status will not show Connected until verification succeeds.");
     router.refresh();
   }
@@ -119,7 +124,7 @@ export function IntegrationEditor({ integration }: { integration: Integration })
         <button type="button" className={buttonClass("primary", "md")} disabled={pending} onClick={() => void save()}>
           Save
         </button>
-        <button type="button" className={buttonClass("secondary", "md")} disabled={pending} onClick={() => void testConnection()}>
+        <button type="button" className={buttonClass("secondary", "md")} disabled={pending || dirty} onClick={() => void testConnection()}>
           Test connection
         </button>
         {!["stripe", "stripe_connect", "email", "ai"].includes(integration.id) && <><button type="button" className={buttonClass("ghost", "md")} disabled={pending} onClick={() => void verifyManual(true)}>
@@ -129,6 +134,7 @@ export function IntegrationEditor({ integration }: { integration: Integration })
           Mark failed
         </button></>}
       </div>
+      {dirty && <p className="text-xs text-muted">Save your edits before testing the connection.</p>}
       <p className="text-[11px] text-muted">
         Status: {integration.status}
         {integration.lastVerifiedAt ? ` · last verified ${new Date(integration.lastVerifiedAt).toLocaleString()}` : ""}
