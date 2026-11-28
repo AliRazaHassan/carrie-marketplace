@@ -2,7 +2,9 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/actor";
 import { formatMoney } from "@/lib/money";
-import { getPublicProduct, searchProducts } from "@/features/catalog/service";
+import { getPublicProduct } from "@/features/catalog/service";
+import { getSettings } from "@/features/settings/service";
+import { retrieveCatalog } from "./retrieval";
 import { effectivePrice } from "@/features/checkout/pricing";
 import { ORDER_STATUS_LABEL, VENDOR_ORDER_STATUS_LABEL } from "@/features/orders/states";
 import type { ToolDef } from "@/lib/ai/openai";
@@ -62,15 +64,7 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolContext):
   switch (name) {
     case "search_products": {
       const a = searchArgs.parse(rawArgs ?? {});
-      let res = await searchProducts({ q: a.query || undefined, category: a.category, minPrice: a.min_price_cents, maxPrice: a.max_price_cents, inStock: a.in_stock_only ?? true, sort: a.sort, pageSize: 8 });
-      // Fall back to individual keywords when a multi-word query matches nothing.
-      if (res.items.length === 0 && a.query && a.query.trim().includes(" ")) {
-        const words = a.query.split(/\s+/).filter((w) => w.length > 3);
-        for (const w of words) {
-          res = await searchProducts({ q: w, category: a.category, minPrice: a.min_price_cents, maxPrice: a.max_price_cents, inStock: a.in_stock_only ?? true, sort: a.sort, pageSize: 8 });
-          if (res.items.length) break;
-        }
-      }
+      const res = await retrieveCatalog(a);
       const items = res.items.map((p) => {
         const ref: ProductRef = { id: p.id, slug: p.slug, title: p.title, vendorName: p.vendorName, priceCents: p.minPriceCents, inStock: p.totalStock > 0, imageUrl: p.imageUrl, url: `/products/${p.slug}` };
         ctx.seen.set(p.slug, ref);
@@ -92,10 +86,12 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolContext):
         vendor: p.vendor.name,
         category: p.category.name,
         category_slug: p.category.slug,
-        description: p.description.slice(0, 1200),
-        shipping_info: p.shippingInfo,
-        return_info: p.returnInfo,
-        variants: p.variants.map((v) => ({ name: v.name, options: v.options, price: formatMoney(effectivePrice(v), ctx.currency), regular_price: formatMoney(v.priceCents, ctx.currency), on_sale: v.salePriceCents !== null, in_stock: v.stock > 0, stock_note: v.stock === 0 ? "out of stock" : v.stock <= 5 ? `only ${v.stock} left` : "in stock" })),
+        description: p.description.slice(0, 4000),
+        retrieved_at: new Date().toISOString(),
+        shipping_managed_by: "vendor",
+        shipping_info: p.shippingInfo || (await getSettings()).shippingPolicy,
+        return_info: p.returnInfo || (await getSettings()).returnPolicy,
+        variants: p.variants.map((v) => ({ id: v.id, sku: v.sku, stock: v.stock, price_cents: effectivePrice(v), name: v.name, options: v.options, price: formatMoney(effectivePrice(v), ctx.currency), regular_price: formatMoney(v.priceCents, ctx.currency), on_sale: v.salePriceCents !== null, in_stock: v.stock > 0, stock_note: v.stock === 0 ? "out of stock" : v.stock <= 5 ? `only ${v.stock} left` : "in stock" })),
         rating: p.reviews.length ? p.reviews.reduce((s, r) => s + r.rating, 0) / p.reviews.length : null,
         review_count: p.reviews.length,
         url: ref.url,
@@ -130,3 +126,4 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolContext):
       return { error: `Unknown tool ${name}` };
   }
 }
+
