@@ -25,6 +25,9 @@ it("encrypts credentials, applies verified runtime settings and invalidates veri
   expect((await getConfiguredPaymentProvider()).name).toBe("stripe");
   await upsertIntegration(admin, "stripe", { secrets: { secretKey: "sk_test_replaced_unit_key" } });
   expect((await managedIntegration("stripe"))?.enabled).toBe(false);
+  await markIntegrationVerified(admin, "stripe", true);
+  await upsertIntegration(admin, "stripe", { clearSecrets: true });
+  expect((await managedIntegration("stripe"))?.enabled).toBe(false);
 });
 it("blocks non-admin configuration, live key activation and secret/SSRF injection", async () => {
   const buyer = actorOf(await makeUser()); const admin = actorOf(await makeUser("ADMIN"));

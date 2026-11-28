@@ -61,7 +61,7 @@ function environmentDefaults(provider: string): Record<string, unknown> {
   if (provider === "stripe_connect") return { autoTransfers: process.env.STRIPE_CONNECT_AUTO_TRANSFERS === "true" };
   if (provider === "ai") return { model: process.env.OPENAI_MODEL || "gpt-4o-mini", baseUrl: "https://api.openai.com/v1" };
   if (provider === "email") return { provider: process.env.EMAIL_PROVIDER === "smtp" ? "smtp" : "resend",
-    fromEmail: process.env.EMAIL_FROM?.match(/<([^>]+)>/)?.[1] || process.env.SMTP_USER || "", fromName: "Abundance Exchange",
+    fromEmail: process.env.EMAIL_FROM?.match(/<([^>]+)>/)?.[1] || process.env.EMAIL_FROM || process.env.SMTP_USER || "", fromName: "Abundance Exchange",
     smtpHost: process.env.SMTP_HOST || "", smtpPort: process.env.SMTP_PORT || "465", smtpSecure: process.env.SMTP_SECURE !== "false", smtpUser: process.env.SMTP_USER || "", autoSend: true };
   return {};
 }
@@ -142,7 +142,7 @@ export async function upsertIntegration(actor: Actor | null, provider: string, i
 
   const hasSecrets = Boolean(secretCiphertext);
   const enabled = data.enabled ?? existing?.enabled ?? false;
-  const changed = Boolean(data.secrets && Object.values(data.secrets).some(v => v.trim())) || (data.publicConfig !== undefined && JSON.stringify(data.publicConfig) !== JSON.stringify(existing?.publicConfig));
+  const changed = Boolean(data.clearSecrets) || Boolean(data.secrets && Object.values(data.secrets).some(v => v.trim())) || (data.publicConfig !== undefined && JSON.stringify(data.publicConfig) !== JSON.stringify(existing?.publicConfig));
   const status = changed ? (enabled ? "CONFIGURED" : "DISABLED") : deriveStatus(hasSecrets || environmentCredentials(provider), enabled, existing?.status ?? "NOT_CONFIGURED");
 
   const row = await db.integrationSetting.upsert({
