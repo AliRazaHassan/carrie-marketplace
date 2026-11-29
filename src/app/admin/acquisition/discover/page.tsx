@@ -7,6 +7,7 @@ import { ResearchForm } from "@/components/client/research-form";
 import { JsonForm } from "@/components/client/json-form";
 import { dateFmt } from "@/lib/page-data";
 import { getSettings } from "@/features/settings/service";
+import { CITIES_BY_STATE, US_STATES } from "@/lib/us-locations";
 import { Search, MapPin, ArrowLeft, ArrowRight, CheckCircle2, AlertTriangle, Globe2, Clock3 } from "lucide-react";
 
 export const metadata: Metadata = { title: "Find US vendors | Carrie" };
@@ -45,8 +46,8 @@ export default async function DiscoverPage() {
               columns={2}
               fields={[
                 { name: "category", label: "What vendors are you looking for?", kind: "select", options: categories.map((category) => ({ value: category, label: category.charAt(0).toUpperCase() + category.slice(1) })), required: true, wide: true },
-                { name: "region", label: "State (optional)", placeholder: "Any US state" },
-                { name: "city", label: "City (optional)", placeholder: "e.g. Austin, Texas" },
+                { name: "region", label: "State (optional)", kind: "select", options: [{ value: "", label: "Any US state" }, ...US_STATES.map((state) => ({ value: state, label: state }))] },
+                { name: "city", label: "City (optional)", kind: "select", dependsOn: "region", optionsByDependency: CITIES_BY_STATE },
                 { name: "keywords", label: "More specific search (optional)", placeholder: "e.g. independent retailer", wide: true },
                 { name: "maxResults", label: "Maximum businesses", kind: "int", hint: "Up to 60 per search." },
                 { name: "country", label: "Country", kind: "select", options: [{ value: "USA", label: "United States" }], wide: false },
