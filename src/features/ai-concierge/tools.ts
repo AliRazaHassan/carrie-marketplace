@@ -16,14 +16,14 @@ export const TOOL_DEFS: ToolDef[] = [
     type: "function",
     function: {
       name: "search_products",
-      description: "Search the live marketplace catalog. Use for any product discovery request. Prices are in cents.",
+      description: "Search the live marketplace catalog. Use for any product discovery request. Prices are in cents: $100 is 10000 cents, $50 is 5000 cents. Never guess category slugs.",
       parameters: {
         type: "object",
         properties: {
           query: { type: "string", description: "Keywords, e.g. 'candle', 'kitchen gift'. Empty for browse." },
           category: { type: "string", description: "Category slug from list_categories" },
           min_price_cents: { type: "integer" },
-          max_price_cents: { type: "integer" },
+          max_price_cents: { type: "integer", description: "Maximum item price in cents, e.g. $100 = 10000." },
           in_stock_only: { type: "boolean" },
           sort: { type: "string", enum: ["relevance", "price_asc", "price_desc", "newest", "rating"] },
         },
@@ -58,13 +58,14 @@ const searchArgs = z.object({
   sort: z.enum(["relevance", "price_asc", "price_desc", "newest", "rating"]).optional(),
 });
 
-export type ToolContext = { actor: Actor | null; currency: string; seen: Map<string, ProductRef> };
+export type ToolContext = { actor: Actor | null; currency: string; seen: Map<string, ProductRef>; searchContext?: { query?: string; min_price_cents?: number; max_price_cents?: number; sort?: "price_asc" | "price_desc" | "rating" | "newest" } };
 
 export async function runTool(name: string, rawArgs: unknown, ctx: ToolContext): Promise<unknown> {
   switch (name) {
     case "search_products": {
       const a = searchArgs.parse(rawArgs ?? {});
-      const res = await retrieveCatalog(a);
+      // Never let a guessed category or dollar/cents conversion erase a customer match.
+      const res = await retrieveCatalog(ctx.searchContext ? { ...a, ...ctx.searchContext, category: undefined } : a);
       const items = res.items.map((p) => {
         const ref: ProductRef = { id: p.id, slug: p.slug, title: p.title, vendorName: p.vendorName, priceCents: p.minPriceCents, inStock: p.totalStock > 0, imageUrl: p.imageUrl, url: `/products/${p.slug}` };
         ctx.seen.set(p.slug, ref);

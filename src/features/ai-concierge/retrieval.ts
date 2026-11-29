@@ -2,6 +2,7 @@ import { searchProducts } from "@/features/catalog/service";
 
 /** Request-time retrieval: factual inventory always comes from the live public catalog. */
 export async function retrieveCatalog(a: { query?: string; category?: string; min_price_cents?: number; max_price_cents?: number; in_stock_only?: boolean; sort?: "relevance" | "price_asc" | "price_desc" | "newest" | "rating" }) {
+  a = { ...a, query: a.query?.replace(/\bmats\b/gi, "mat").replace(/\brollers\b/gi, "roller") };
   const filters = { category: a.category, minPrice: a.min_price_cents, maxPrice: a.max_price_cents, inStock: a.in_stock_only ?? true, sort: a.sort, pageSize: 8 };
   const exact = await searchProducts({ ...filters, q: a.query || undefined });
   if (exact.items.length || !a.query) return exact;
