@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePageActor } from "@/lib/auth/server";
 import { discoverySourceStatuses, listDiscoveryJobs } from "@/features/vendor-acquisition/discovery";
-import { Card, EmptyState } from "@/components/ui";
+import { EmptyState } from "@/components/ui";
 import { ResearchForm } from "@/components/client/research-form";
 import { JsonForm } from "@/components/client/json-form";
 import { dateFmt } from "@/lib/page-data";
 import { getSettings } from "@/features/settings/service";
 import { Search, MapPin, ArrowLeft, ArrowRight, CheckCircle2, AlertTriangle, Globe2, Clock3 } from "lucide-react";
 
-export const metadata: Metadata = { title: "Find California vendors | Carrie" };
+export const metadata: Metadata = { title: "Find US vendors | Carrie" };
 
 export default async function DiscoverPage() {
   const actor = await requirePageActor("/admin/acquisition/discover", "ADMIN");
@@ -24,7 +24,7 @@ export default async function DiscoverPage() {
           <Link href="/admin/acquisition" className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft size={14}/> Overview</Link>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-slate-500"><Search size={15}/> Stage 1 of 3</div>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Find the right vendors</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Search real California businesses by category and city. Save the promising ones for review before contacting anyone.</p>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Search businesses anywhere in the United States. Leave state and city blank to search nationwide, or narrow the results when needed.</p>
         </div>
         <Link href="/admin/acquisition/pipeline" className="inline-flex items-center gap-2 rounded-xl border border-slate-200/70 bg-white/65 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-white/90">Next: Review vendors <ArrowRight size={16}/></Link>
       </div>
@@ -33,7 +33,7 @@ export default async function DiscoverPage() {
           <div className="mb-6 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="rounded-xl bg-[#eef3fb] p-3 text-[#27456b]"><MapPin size={21}/></span>
-              <div><h2 className="text-lg font-bold text-slate-900">Search businesses</h2><p className="mt-0.5 text-xs text-slate-500">Powered by Google Places</p></div>
+              <div><h2 className="text-lg font-bold text-slate-900">Search businesses</h2><p className="mt-0.5 text-xs text-slate-500">United States · Google Places</p></div>
             </div>
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${placesReady ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
               {placesReady ? "Key configured" : "Setup required"}
@@ -44,17 +44,17 @@ export default async function DiscoverPage() {
               url="/api/admin/acquisition/discovery"
               columns={2}
               fields={[
-                { name: "category", label: "Business category", kind: "select", options: categories.map((category) => ({ value: category, label: category.charAt(0).toUpperCase() + category.slice(1) })), required: true, wide: true },
-                { name: "city", label: "City", placeholder: "e.g. Los Angeles, San Diego" },
-                { name: "keywords", label: "Optional search keywords", placeholder: "e.g. independent retailer" },
-                { name: "region", label: "State", placeholder: "California" },
-                { name: "country", label: "Country", placeholder: "USA" },
-                { name: "maxResults", label: "Maximum results", kind: "int", hint: "Use 5 for a small test. Up to 60." },
+                { name: "category", label: "What vendors are you looking for?", kind: "select", options: categories.map((category) => ({ value: category, label: category.charAt(0).toUpperCase() + category.slice(1) })), required: true, wide: true },
+                { name: "region", label: "State (optional)", placeholder: "Any US state" },
+                { name: "city", label: "City (optional)", placeholder: "e.g. Austin, Texas" },
+                { name: "keywords", label: "More specific search (optional)", placeholder: "e.g. independent retailer", wide: true },
+                { name: "maxResults", label: "Maximum businesses", kind: "int", hint: "Up to 60 per search." },
+                { name: "country", label: "Country", kind: "select", options: [{ value: "USA", label: "United States" }], wide: false },
               ]}
-              initial={{ region: "California", country: "USA", maxResults: "10" }}
+              initial={{ region: "", city: "", country: "USA", maxResults: "10" }}
               extra={{ source: "GOOGLE_PLACES" }}
               submitLabel="Find businesses"
-              success="Business search completed. Review the discovered vendors in Pipeline."
+              success="Business search completed. Review qualified leads in Pipeline."
             />
           ) : (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
@@ -66,12 +66,12 @@ export default async function DiscoverPage() {
         </section>
         <div className="space-y-5">
           <section className="glass-panel p-6">
-            <h2 className="text-base font-bold text-slate-900">How this works</h2>
+            <h2 className="text-base font-bold text-slate-900">Simple workflow</h2>
             <div className="mt-5 space-y-5">
               {[
-                ["1", "Choose a category", "Start with the products you want to recruit."],
-                ["2", "Select a city", "Search Los Angeles or another California market."],
-                ["3", "Review the leads", "Check each prospect in your vendor pipeline."],
+                ["1", "Find", "Choose a category and search all US states, or narrow by state and city."],
+                ["2", "Qualify", "Review evidence and contact details before a lead becomes ready."],
+                ["3", "Reach out", "Use a human-reviewed message or an enabled automated campaign."],
               ].map(([n, title, desc]) => (
                 <div key={n} className="flex gap-3">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700">{n}</span>
@@ -81,13 +81,13 @@ export default async function DiscoverPage() {
             </div>
           </section>
           <section className="glass-panel p-6">
-            <div className="flex items-start gap-3"><CheckCircle2 size={19} className="mt-0.5 shrink-0 text-emerald-600"/><div><h3 className="text-[13px] font-semibold text-slate-800">No automatic outreach</h3><p className="mt-1 text-xs leading-5 text-slate-500">Search results are leads to review, not verified sellers. Messaging remains approval-gated.</p></div></div>
+            <div className="flex items-start gap-3"><CheckCircle2 size={19} className="mt-0.5 shrink-0 text-emerald-600"/><div><h3 className="text-[13px] font-semibold text-slate-800">Search does not contact vendors</h3><p className="mt-1 text-xs leading-5 text-slate-500">New results are saved for review. Outreach uses separate manual or automated workflows.</p></div></div>
           </section>
         </div>
       </div>
       <details className="glass-panel group p-6">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-slate-800">
-          <span className="flex items-center gap-2"><Globe2 size={19} className="text-slate-500"/> Have a business website already? Research it here</span>
+          <span className="flex items-center gap-2"><Globe2 size={19} className="text-slate-500"/> Research a known vendor website</span>
           <span className="text-xs font-medium text-slate-500 group-open:hidden">Expand</span>
         </summary>
         <div className="mt-5 border-t border-slate-100 pt-5"><ResearchForm /></div>
@@ -95,7 +95,7 @@ export default async function DiscoverPage() {
       <section className="glass-panel p-6">
         <div className="mb-5 flex items-center gap-2"><Clock3 size={19} className="text-slate-500"/><h2 className="text-lg font-bold text-slate-900">Recent searches</h2></div>
         {jobs.length === 0 ? (
-          <EmptyState title="No searches yet" description="Use the search above to start collecting California business prospects." />
+          <EmptyState title="No searches yet" description="Search nationally or add a state or city to narrow the market." />
         ) : (
           <div className="overflow-x-auto"><table className="table">
             <thead><tr><th>Source</th><th>Status</th><th>When</th><th>Businesses</th></tr></thead>
