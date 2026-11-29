@@ -10,9 +10,9 @@ type NavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean 
 const primary: NavItem[] = [
   { href: "/admin/acquisition", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/admin/acquisition/discover", label: "Find vendors", icon: Search },
-  { href: "/admin/acquisition/pipeline", label: "Pipeline", icon: UsersRound },
-  { href: "/admin/acquisition/outreach", label: "Outreach", icon: Mail },
-  { href: "/admin/acquisition/onboarding", label: "Onboarding", icon: UserRoundCheck },
+  { href: "/admin/acquisition/pipeline", label: "Qualified leads", icon: UsersRound },
+  { href: "/admin/acquisition/outreach", label: "Manual & auto outreach", icon: Mail },
+  { href: "/admin/acquisition/onboarding", label: "Seller onboarding", icon: UserRoundCheck },
 ];
 
 const secondaryGroups: { label: string; items: NavItem[] }[] = [
@@ -71,12 +71,12 @@ export function AcquisitionNavigation() {
   return (
     <nav aria-label="Vendor acquisition" className="flex h-full flex-col gap-6">
       <div>
-        <div className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Main workflow</div>
+        <div className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Find → qualify → contact → onboard</div>
         <NavItems items={primary} />
       </div>
       <details className="group">
         <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-3 py-2 text-[12px] font-semibold uppercase tracking-wider text-slate-500 hover:bg-white/70 hover:text-slate-800">
-          Other tools <ChevronDown size={15} className="transition group-open:rotate-180" />
+          Advanced tools <ChevronDown size={15} className="transition group-open:rotate-180" />
         </summary>
         <div className="mt-3 space-y-4">
           {secondaryGroups.map((group) => (

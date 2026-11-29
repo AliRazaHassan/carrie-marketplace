@@ -7,7 +7,7 @@ import { ensureFoundingCampaign } from "@/features/vendor-acquisition/campaigns"
 import { AcquisitionConcierge } from "@/components/client/acquisition/concierge-panel";
 import { Search, UsersRound, UserRoundCheck, ArrowRight, ArrowUpRight, AlertCircle, CheckCircle2, PlugZap, Sparkles, MapPin } from "lucide-react";
 
-export const metadata: Metadata = { title: "Overview | Carrie Vendor Growth" };
+export const metadata: Metadata = { title: "Overview | Carrie Vendor Acquisition" };
 
 export default async function AcquisitionCommandCenter() {
   const actor = await requirePageActor("/admin/acquisition", "ADMIN");
@@ -22,18 +22,18 @@ export default async function AcquisitionCommandCenter() {
 
   const stats = [
     { label: "Vendors found", value: o.totalDiscovered, note: "business prospects", icon: Search, href: "/admin/acquisition/pipeline" },
-    { label: "Ready to contact", value: o.contactableLeads, note: "permission recorded", icon: UsersRound, href: "/admin/acquisition/pipeline" },
+    { label: "Qualified leads", value: o.qualifiedLeads, note: "reviewed for fit", icon: UsersRound, href: "/admin/acquisition/pipeline" },
     { label: "Active sellers", value: o.activatedVendors, note: "completed onboarding", icon: UserRoundCheck, href: "/admin/acquisition/onboarding" },
   ];
   const steps = [
-    { number: "01", title: "Find vendors", description: "Search local businesses or research a shop website.", icon: Search, href: "/admin/acquisition/discover", action: "Start a search" },
-    { number: "02", title: "Review & contact", description: "Qualify leads and prepare outreach for your review.", icon: UsersRound, href: "/admin/acquisition/pipeline", action: "Review vendor leads" },
-    { number: "03", title: "Onboard sellers", description: "Invite interested vendors and track setup progress.", icon: UserRoundCheck, href: "/admin/acquisition/onboarding", action: "Open onboarding" },
+    { number: "01", title: "Find vendors", description: "Search nationally or narrow by state and city.", icon: Search, href: "/admin/acquisition/discover", action: "Find vendors" },
+    { number: "02", title: "Qualify & contact", description: "Check fit, verified contact details, and channel permission before outreach.", icon: UsersRound, href: "/admin/acquisition/pipeline", action: "Review qualified leads" },
+    { number: "03", title: "Invite & onboard", description: "Guide interested vendors to register on Abundance Exchange.", icon: UserRoundCheck, href: "/admin/acquisition/onboarding", action: "Open onboarding" },
   ];
   const configItems = [
     { name: "Business discovery", ready: placesReady, details: placesReady ? "Google Places is connected" : "Google Places key needed" },
     { name: "AI assistance", ready: aiReady, details: aiReady ? "AI is connected" : "OpenAI or Gemini key needed" },
-    { name: "Email delivery", ready: emailReady, details: emailReady ? "Sender configured; delivery still needs a check" : "Email sending is not configured" },
+    { name: "Email delivery", ready: emailReady, details: emailReady ? "Sender configured; test delivery before campaigns" : "Email sending is not configured" },
   ];
   const readyCount = configItems.filter((s) => s.ready).length;
 
@@ -41,10 +41,10 @@ export default async function AcquisitionCommandCenter() {
     <div className="space-y-7">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Carrie · Vendor Growth</p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Build your seller network</h1>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Internal sales & seller recruitment</p>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Abundance Exchange · Vendor Acquisition</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-            Find promising shops, review each lead, then guide interested sellers through onboarding.
+            Carrie finds and qualifies businesses, helps your team reach out, and guides interested sellers to the marketplace registration page.
           </p>
         </div>
         <Link href="/admin/acquisition/discover" className="glass-button min-h-11 gap-2 px-4 text-sm font-semibold">
@@ -67,8 +67,8 @@ export default async function AcquisitionCommandCenter() {
 
       <section>
         <div className="mb-3">
-          <h2 className="text-lg font-bold text-slate-950">Your next steps</h2>
-          <p className="mt-1 text-sm text-slate-600">Follow these three steps to bring sellers onto Carrie.</p>
+          <h2 className="text-lg font-bold text-slate-950">Three-step workflow</h2>
+          <p className="mt-1 text-sm text-slate-600">One internal workspace to find, contact, and onboard marketplace sellers.</p>
         </div>
         <div className="grid gap-3 md:grid-cols-3">
           {steps.map(({ number, title, description, icon: Icon, href, action }) => (
@@ -92,8 +92,8 @@ export default async function AcquisitionCommandCenter() {
           <div className="mb-4 flex items-start gap-3">
             <span className="rounded-xl bg-slate-100 p-2.5 text-slate-700"><Sparkles size={19} /></span>
             <div>
-              <h2 className="text-base font-bold text-slate-900">Ask the growth assistant</h2>
-              <p className="mt-1 text-sm text-slate-600">Get help with vendor research and your next action.</p>
+              <h2 className="text-base font-bold text-slate-900">AI sales & recruitment assistant</h2>
+              <p className="mt-1 text-sm text-slate-600">Get help researching vendors and choosing a next action. Messages still follow your selected review or automation mode.</p>
             </div>
           </div>
           <AcquisitionConcierge />
@@ -128,7 +128,7 @@ export default async function AcquisitionCommandCenter() {
 
       <footer className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
         <MapPin size={16} className="text-slate-500" aria-hidden="true" />
-        <span>Target market: California, United States</span>
+        <span>Search coverage: United States · default is all states</span>
         <span className="hidden text-slate-300 sm:inline">·</span>
         <Link href="/founding-sellers" className="inline-flex items-center gap-1 font-semibold text-[#27456b] hover:underline">
           Seller application page <ArrowUpRight size={15} />

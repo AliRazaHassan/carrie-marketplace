@@ -3,9 +3,9 @@ import { env } from "@/lib/env";
 
 export async function getSettings() {
   const existing = await db.appSettings.findUnique({ where: { id: 1 } });
-  const target = process.env.RECRUITMENT_TARGET_LOCATION?.trim() || null;
+  const target = process.env.RECRUITMENT_TARGET_LOCATION?.trim() || "United States";
   if (existing) {
-    // Apply a deployment-level default without overriding explicit DB targeting.
+    // Apply the deployment-level target when the database has no explicit target.
     return existing.recruitmentTargetLocation ? existing : { ...existing, recruitmentTargetLocation: target };
   }
   const e = env();
