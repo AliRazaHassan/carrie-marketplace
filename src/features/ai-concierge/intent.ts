@@ -11,7 +11,7 @@ export type ParsedIntent =
   | { kind: "search"; keywords: string; minPriceCents?: number; maxPriceCents?: number; sort?: "price_asc" | "price_desc" | "rating" | "newest" };
 
 const STOPWORDS = new Set(
-  "a an and any are as at be best buy can could do does find for from get gift gifts give good have help i id im in is it looking me my need of on or please recommend recommendations show some something suggest that the them there this to under over below above less more than want what which with would you your ideas idea great nice cool products product items item stuff thing things around about between budget cheap affordable".split(" "),
+  "sell sells selling only actually instead a an and any are as at be best buy can could do does find for from get gift gifts give good have help i id im in is it looking me my need of on or please recommend recommendations show some something suggest that the them there this to under over below above less more than want what which with would you your ideas idea great nice cool products product items item stuff thing things around about between budget cheap affordable".split(" "),
 );
 
 // Occasion/persona phrases mapped to catalog keywords.
@@ -91,3 +91,4 @@ export function parseIntent(message: string): ParsedIntent {
   else if (/newest|new arrivals|latest/.test(lower)) sort = "newest";
   return { kind: "search", keywords: extractKeywords(m), ...price, sort };
 }
+

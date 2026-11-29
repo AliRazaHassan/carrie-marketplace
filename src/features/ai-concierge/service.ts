@@ -126,7 +126,8 @@ export async function askAssistant(actor: Actor | null, clientKey: string, input
   const ctx: ToolContext = { actor, currency: settings.currency, seen: new Map() };
   let result: ShoppingReply;
   try {
-    const guided = await runShoppingFollowUp(history, data.message, ctx, data.productSlug);
+    const foreignData = /\b(?:another|other|all)\b.{0,40}\bcustomers?\b.{0,30}\b(?:orders?|emails?|addresses?|data)\b/i.test(data.message);
+    const guided = foreignData ? { reply: "I can only help with your own account and orders. I cannot share another customer’s orders, email or personal information.", mode: "catalog-search" as const, tokensIn: 0, tokensOut: 0, toolLog: [], links: [{label: "Your orders", url: "/account/orders"}] } : await runShoppingFollowUp(history, data.message, ctx, data.productSlug);
     result = guided ?? ((await aiConfigured()) && !isRecoveryBrowse(data.message)
       ? await runLlm(history, data.message, ctx, settings)
       : await runCatalogMode(history, data.message, ctx));
@@ -247,6 +248,8 @@ type ShoppingDetails = {
   shipping_info: string | null;
   return_info: string | null;
   error?: string;
+  description?: string;
+  variants?: { name: string; price: string; stock: number; in_stock: boolean }[];
 };
 
 function isRecoveryBrowse(message: string) {
@@ -267,11 +270,13 @@ async function runShoppingFollowUp(history: ShoppingHistory, message: string, ct
   const positional = /\b(first|second|third|1st|2nd|3rd)(?: (?:one|option|item))?(?=\s*(?:to (?:my |the )?(?:cart|bag)\b|[.!?]*$))/.exec(text)?.[1];
   const specificPosition = positional ? Math.floor(["first", "1st", "second", "2nd", "third", "3rd"].indexOf(positional) / 2) : undefined;
   const cheapestRequested = /\b(?:cheaper|cheapest|least expensive|lowest priced)\b/.test(text);
+  const variantDetails = /\b(?:flavou?rs?|sizes?|colou?rs?|variants?|ingredients?|stock|how many|available options)\b/.test(text);
+  const affirmative = /^(?:yes|yes please|sure|go ahead)[.!? ]*$/.test(text);
   const shipping = /\b(?:shipping|delivery|returns?|refund policy)\b/.test(text);
   const alternatives = /\b(?:too (?:expensive|pricey|much)|cheaper option|lower.price(?:d)? option|more affordable option)\b/.test(text);
   const compareTwo = /\bcompare (?:the )?(?:first|top) two\b/.test(text);
   const compareRecent = compareTwo || /^(?:compare (?:them|these|those)|which (?:one )?is (?:cheaper|cheapest))[.?! ]*$/.test(text);
-  if (!addRequest && !shipping && !alternatives && !compareRecent) return null;
+  if (!addRequest && !shipping && !alternatives && !compareRecent && !variantDetails && !affirmative) return null;
   if (parseIntent(message).kind === "order_status") return null;
   const base = { mode: "catalog-search" as const, tokensIn: 0, tokensOut: 0, toolLog: [], links: [] };
   const ids = recentOfferIds(history, compareRecent);
@@ -295,7 +300,7 @@ async function runShoppingFollowUp(history: ShoppingHistory, message: string, ct
         ? available.find((item) => item.slug === ordinalSlug)
         : cheapestRequested
           ? [...available].sort((a, b) => a.priceCents - b.priceCents)[0]
-          : available.find((item) => text.includes(item.title.toLowerCase())) ?? (available.length === 1 && /\b(?:it|this|that|one)\b/.test(text) ? available[0] : undefined);
+          : available.find((item) => text.includes(item.title.toLowerCase())) ?? (available.length === 1 ? available[0] : undefined);
       if (!requested) return { ...base, reply: available.length ? "Which item would you like? Use Choose options on its card to confirm the variant." : "Which product would you like to add? Ask me to find it and I’ll show the available options." };
       ctx.seen.clear();
       ctx.seen.set(requested.slug, requested);
@@ -312,6 +317,10 @@ async function runShoppingFollowUp(history: ShoppingHistory, message: string, ct
   const detail = await readDetails(contextSlug);
   const current = ctx.seen.get(contextSlug);
   if (!current || detail.error) return null;
+  if (variantDetails || affirmative) {
+    const options = detail.variants?.filter(v => v.in_stock) ?? [];
+    return { ...base, reply: `${detail.title}${variantDetails && /ingredients?/.test(text) ? `\n${detail.description || "Full ingredients are not listed; check with the vendor before buying."}` : ""}\n${options.map(v => `• ${v.name}: ${v.price} · ${v.stock} in stock`).join("\n")}\nChoose options on the card below to select your variant and confirm Add to cart.` };
+  }
   if (shipping && !alternatives) {
     return { ...base, reply: `${detail.title}\nShipping: ${detail.shipping_info || "See the product page for the current shipping policy."}\nReturns: ${detail.return_info || "See the product page for the current return policy."}\nIf your cart includes multiple shops, shipping is calculated separately for each shop.` };
   }

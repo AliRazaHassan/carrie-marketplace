@@ -11,7 +11,7 @@ export async function retrieveCatalog(a: { query?: string; category?: string; mi
     hydration: ["electrolyte", "bottle"], stretching: ["yoga", "resistance"], relaxation: ["massage", "heating"],
   };
   const words = a.query.toLowerCase().match(/[a-z0-9]+/g) ?? [];
-  const ignored = new Set(["please", "recommend", "something", "looking", "would", "want", "need", "with", "under", "budget", "best", "help", "some", "for", "the", "and"]);
+  const ignored = new Set(["sell", "sells", "selling", "available", "currently", "stock", "please", "recommend", "something", "looking", "would", "want", "need", "with", "under", "budget", "best", "help", "some", "for", "the", "and"]);
   const terms = [...new Set(words.flatMap(w => aliases[w] ?? (w.length > 2 && !ignored.has(w) ? [w] : [])))].slice(0, 6);
   const candidates = await Promise.all(terms.map(q => searchProducts({ ...filters, q })));
   const ranked = new Map<string, { item: (typeof exact.items)[number]; score: number }>();
