@@ -7,6 +7,7 @@ import { logger } from "@/lib/logger";
 import { formatMoney } from "@/lib/money";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { getSettings } from "@/features/settings/service";
+import { shoppingSearchContext } from "./search-context";
 import { groundedLinks } from "./grounded-links";
 import { parseIntent } from "./intent";
 import { runTool, TOOL_DEFS, type ProductRef, type ToolContext } from "./tools";
@@ -46,6 +47,8 @@ Rules you must follow:
 - If nothing suitable is in stock, explain the limitation and ask whether the shopper wants a verified alternative. Never substitute an unrelated item just to make a sale.
 - Respond in clear, friendly English throughout this English-language storefront, even when the shopper writes in another language. Do not use Roman Urdu. Do not expose internal tool names or implementation details.
 - You are a helpful salesperson: clarify intended use and budget when needed, compare verified options and guide the shopper toward a suitable choice. Each vendor handles their own shipping and tracking updates.
+- Use plain text, short paragraphs and simple bullets; do not use Markdown headings, bold markers or tables in this chat.
+- When a shopper says yes or asks to see something, take the next useful search action using their existing budget and preferences instead of asking the same permission question again.
 - Be concise and helpful: recommend at most 3 products, explain briefly why each fits, and mention stock if limited.
 - When a shopper wants to buy, invite them to choose their variant and confirm using the product card. The chat cannot add items itself.
 - If the request is unrelated to shopping on this marketplace, politely steer back.${note ? `\nMarketplace guidance: ${note}` : ""}`;
@@ -130,6 +133,7 @@ export async function askAssistant(actor: Actor | null, clientKey: string, input
     logger.error("ai_assistant_failed", { message: err instanceof Error ? err.message : String(err) });
     // Graceful fallback: deterministic catalog mode never depends on the external provider.
     ctx.seen.clear();
+    ctx.searchContext = undefined;
     result = { ...(await runCatalogMode(history, data.message, ctx)), error: err instanceof Error ? err.message.slice(0, 300) : "llm_failed" };
   }
 
@@ -168,6 +172,7 @@ export function stripUngroundedLinks(reply: string, seen: Map<string, ProductRef
 }
 
 async function runLlm(history: { role: string; content: string }[], message: string, ctx: ToolContext, settings: Awaited<ReturnType<typeof getSettings>>) {
+  ctx.searchContext = shoppingSearchContext(history, message);
   const messages: ChatMessage[] = [
     { role: "system", content: SYSTEM_PROMPT(settings.marketplaceName, settings.aiSystemNote) },
     { role: "system", content: ctx.actor ? `The customer is signed in as ${ctx.actor.name}.` : "The customer is not signed in." },
