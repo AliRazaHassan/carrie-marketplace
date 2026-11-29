@@ -16,6 +16,8 @@ export type FormField = {
   label: string;
   kind?: "text" | "email" | "url" | "textarea" | "money" | "percent" | "int" | "select" | "checkbox" | "list" | "date" | "password" ;
   options?: { value: string; label: string }[];
+  dependsOn?: string;
+  optionsByDependency?: Record<string, string[]>;
   required?: boolean;
   hint?: string;
   placeholder?: string;
@@ -120,7 +122,15 @@ export function JsonForm({ method = "POST", url, fields, initial = {}, extra, su
           const id = `jf-${url.replace(/\W/g, "")}-${f.name}`;
           const common = { id, name: f.name, className: "input", placeholder: f.placeholder, "aria-invalid": !!errors[f.name] || undefined };
           const val = String(values[f.name] ?? "");
-          const set = (v: string | boolean) => setValues((x) => ({ ...x, [f.name]: v }));
+          const set = (v: string | boolean) => setValues((x) => {
+            const next = { ...x, [f.name]: v };
+            for (const dependent of fields.filter((field) => field.dependsOn === f.name)) next[dependent.name] = "";
+            return next;
+          });
+          const dependentOptions = f.optionsByDependency
+            ? (f.optionsByDependency[String(values[f.dependsOn ?? ""] ?? "")] ?? []).map((value) => ({ value, label: value }))
+            : f.options;
+          const dependencyMissing = !!f.dependsOn && !String(values[f.dependsOn] ?? "").trim();
           if (f.kind === "checkbox") {
             return (
               <label key={f.name} className={clsx("flex items-center gap-2 text-sm", (f.wide || columns === 1) && "md:col-span-2")}>
@@ -135,8 +145,8 @@ export function JsonForm({ method = "POST", url, fields, initial = {}, extra, su
                 {f.kind === "textarea" ? (
                   <textarea {...common} className="input min-h-28" value={val} onChange={(e) => set(e.target.value)} />
                 ) : f.kind === "select" ? (
-                  <select {...common} value={val} onChange={(e) => set(e.target.value)}>
-                    {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  <select {...common} value={val} disabled={dependencyMissing} onChange={(e) => set(e.target.value)}>
+                    {f.dependsOn && <option value="">{dependencyMissing ? `Select ${f.dependsOn} first` : `Any ${f.label.toLowerCase()}`}</option>}{dependentOptions?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                 ) : (
                   <input
