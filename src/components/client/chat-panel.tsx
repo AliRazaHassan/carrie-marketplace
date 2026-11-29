@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChatText } from "./chat-text";
 import { Paperclip, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { apiCall, useApi } from "./use-api";
@@ -236,7 +237,7 @@ export function ChatPanel({
               }
             >
               {m.role === "agent" && <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-brand-700">Support agent</div>}
-              <p className="whitespace-pre-wrap">{m.text}</p>
+              <ChatText text={m.text} />
               {m.attachment && (
                 <div className="mt-2 overflow-hidden rounded-xl border border-white/30 bg-black/10 p-2">
                   {m.attachment.previewable ? (
@@ -342,3 +343,4 @@ export function ChatPanel({
     </section>
   );
 }
+
