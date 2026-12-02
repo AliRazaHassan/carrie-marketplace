@@ -88,7 +88,7 @@ test('admin publishes an informational page and redirects an old URL',async({bro
  const publicPage=await browser.newPage();await publicPage.goto(`/pages/${slug}`);await expect(publicPage.getByRole('heading',{name:title})).toHaveCount(0);
  await page.goto(`/admin/customize/page.${slug}`);await page.getByRole('button',{name:'Publish these edits',exact:true}).click();await expect(page.getByText('Published successfully.',{exact:true})).toBeVisible();
  await publicPage.goto(`/pages/${slug}`);await expect(publicPage.getByRole('heading',{name:title})).toBeVisible();
- await page.goto('/admin/customize/redirects');await page.getByLabel('Old path 1',{exact:true}).fill(`/old-${slug}`);await page.getByLabel('New path 1',{exact:true}).fill(`/pages/${slug}`);await page.getByRole('button',{name:'Publish these edits',exact:true}).click();await expect(page.getByText('Published successfully.',{exact:true})).toBeVisible();
+ await page.goto('/admin/customize/redirects');await page.getByLabel('Old path 1',{exact:true}).fill(`/old-${slug}`);await page.getByLabel('New path 1',{exact:true}).fill(`/pages/${slug}`);const saved=page.waitForResponse(r=>r.url().includes('/api/admin/customize/redirects')&&r.request().method()==='PUT');await page.getByRole('button',{name:'Publish these edits',exact:true}).click();expect((await saved).status()).toBe(200);await expect(page.getByText('Published successfully.',{exact:true}).last()).toBeVisible();
  await publicPage.goto(`/old-${slug}`);await expect(publicPage).toHaveURL(new RegExp(`/pages/${slug}$`));await expect(publicPage.getByRole('heading',{name:title})).toBeVisible();
  await publicPage.close();await ctx.close();
 });
