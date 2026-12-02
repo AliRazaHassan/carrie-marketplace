@@ -18,9 +18,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const [products, vendors, posts, categories] = await Promise.all([
+    const [products, vendors, posts, pages, categories] = await Promise.all([
       db.product.findMany({
-        where: { status: "PUBLISHED", seoNoIndex: false, vendor: { status: { in: ["APPROVED", "ACTIVE"] } } },
+        where: {
+          status: "PUBLISHED",
+          seoNoIndex: false,
+          vendor: { status: { in: ["APPROVED", "ACTIVE"] } },
+        },
         select: { slug: true, updatedAt: true },
         take: 5000,
         orderBy: { updatedAt: "desc" },
@@ -35,6 +39,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         select: { slug: true, updatedAt: true },
         take: 500,
       }),
+      db.siteDocument.findMany({
+        where: { key: { startsWith: "page." }, publishedAt: { not: null } },
+        select: { key: true, publishedAt: true },
+        take: 1000,
+      }),
       db.category.findMany({
         where: { isActive: true },
         select: { slug: true, updatedAt: true },
@@ -44,6 +53,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     return [
       ...staticRoutes,
+      ...pages.map((p) => ({
+        url: `${base}/pages/${p.key.slice(5)}`,
+        lastModified: p.publishedAt ?? undefined,
+        changeFrequency: "monthly" as const,
+        priority: 0.4,
+      })),
       ...categories.map((c) => ({
         url: `${base}/products?category=${c.slug}`,
         lastModified: c.updatedAt,
@@ -73,4 +88,3 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return staticRoutes;
   }
 }
-

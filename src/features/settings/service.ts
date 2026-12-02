@@ -6,7 +6,10 @@ import { audit } from "@/lib/audit";
 import { db, type DbClient } from "@/lib/db";
 import { asStringArray } from "@/lib/json-array";
 
-export type SettingsView = Omit<MarketplaceSettings, "recruitmentCategories" | "recruitmentWeights"> & {
+export type SettingsView = Omit<
+  MarketplaceSettings,
+  "recruitmentCategories" | "recruitmentWeights"
+> & {
   recruitmentCategories: string[];
   recruitmentWeights: Record<string, number>;
 };
@@ -19,7 +22,7 @@ export const DEFAULT_SETTINGS = {
   id: 1,
   marketplaceName: "Abundance Exchange",
   tagline: "Health, wellness & fitness bestsellers from independent makers.",
-  supportEmail: "support@example.com",
+  supportEmail: "care@abundancexchange.com",
   currency: "USD",
   shippingFlatPerVendorCents: 599,
   freeShippingThresholdCents: 7500,
@@ -35,7 +38,8 @@ export const DEFAULT_SETTINGS = {
   returnPolicy:
     "Eligible items may be returned within the marketplace return window unless a listing states a lawful product-specific rule. Start a return from your order page; the selling shop reviews the request. Defective or misdescribed items are refunded or replaced. Draft template — replace with counsel-approved wording before launch.",
   heroHeadline: "Fitness, recovery & everyday wellness",
-  heroSubheadline: "Shop fitness and wellness gear from independent brands in one checkout.",
+  heroSubheadline:
+    "Shop fitness and wellness gear from independent brands in one checkout.",
   aiAssistantEnabled: true,
   aiDailyMessageLimit: 500,
   aiPerClientHourlyLimit: 30,
@@ -50,14 +54,25 @@ function toSettingsView(row: MarketplaceSettings): SettingsView {
   return {
     ...row,
     recruitmentCategories: asStringArray(row.recruitmentCategories),
-    recruitmentWeights: weights && typeof weights === "object" && !Array.isArray(weights) ? (weights as Record<string, number>) : {},
+    recruitmentWeights:
+      weights && typeof weights === "object" && !Array.isArray(weights)
+        ? (weights as Record<string, number>)
+        : {},
   };
 }
 
-export async function getSettings(client: DbClient = db): Promise<SettingsView> {
-  const existing = await client.marketplaceSettings.findUnique({ where: { id: 1 } });
+export async function getSettings(
+  client: DbClient = db,
+): Promise<SettingsView> {
+  const existing = await client.marketplaceSettings.findUnique({
+    where: { id: 1 },
+  });
   if (existing) return toSettingsView(existing);
-  const created = await client.marketplaceSettings.upsert({ where: { id: 1 }, update: {}, create: DEFAULT_SETTINGS });
+  const created = await client.marketplaceSettings.upsert({
+    where: { id: 1 },
+    update: {},
+    create: DEFAULT_SETTINGS,
+  });
   return toSettingsView(created);
 }
 
@@ -67,7 +82,12 @@ export const settingsUpdateSchema = z
     tagline: z.string().trim().max(160),
     supportEmail: z.string().trim().email(),
     shippingFlatPerVendorCents: z.number().int().min(0).max(100_000),
-    freeShippingThresholdCents: z.number().int().min(0).max(10_000_000).nullable(),
+    freeShippingThresholdCents: z
+      .number()
+      .int()
+      .min(0)
+      .max(10_000_000)
+      .nullable(),
     taxRateBps: z.number().int().min(0).max(5_000),
     requireProductModeration: z.boolean(),
     payoutHoldDays: z.number().int().min(0).max(120),
@@ -85,16 +105,34 @@ export const settingsUpdateSchema = z
     aiSystemNote: z.string().trim().max(1000).nullable(),
     recruitmentCategories: z.array(z.string().trim().min(2).max(60)).max(30),
     recruitmentTargetLocation: z.string().trim().max(120).nullable(),
-    recruitmentWeights: z.partialRecord(z.enum(["category", "productFit", "websiteQuality", "catalog", "location", "contact", "differentiation"]), z.number().int().min(0).max(100)),
+    recruitmentWeights: z.partialRecord(
+      z.enum([
+        "category",
+        "productFit",
+        "websiteQuality",
+        "catalog",
+        "location",
+        "contact",
+        "differentiation",
+      ]),
+      z.number().int().min(0).max(100),
+    ),
   })
   .partial();
 
-export async function updateSettings(actor: Actor | null, input: z.infer<typeof settingsUpdateSchema>) {
+export async function updateSettings(
+  actor: Actor | null,
+  input: z.infer<typeof settingsUpdateSchema>,
+) {
   const admin = requireAdmin(actor);
   const data = settingsUpdateSchema.parse(input);
   await getSettings();
-  const updated = await db.marketplaceSettings.update({ where: { id: 1 }, data });
-  await audit(db, admin, "settings.update", "MarketplaceSettings", "1", { fields: Object.keys(data) });
+  const updated = await db.marketplaceSettings.update({
+    where: { id: 1 },
+    data,
+  });
+  await audit(db, admin, "settings.update", "MarketplaceSettings", "1", {
+    fields: Object.keys(data),
+  });
   return updated;
 }
-

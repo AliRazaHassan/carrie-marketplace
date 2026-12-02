@@ -1,3 +1,6 @@
+import { publishedContent } from "@/features/site-content/service";
+import { APPEARANCE } from "@/features/site-content/schemas";
+import type { CSSProperties } from "react";
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, Outfit } from "next/font/google";
 import "./globals.css";
@@ -17,29 +20,69 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getPageSettings();
   return {
-    title: { default: s.marketplaceName, template: `%s · ${s.marketplaceName}` },
+    title: {
+      default: s.marketplaceName,
+      template: `%s · ${s.marketplaceName}`,
+    },
     description: s.tagline,
-    metadataBase: new URL(process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:3000"),
+    metadataBase: new URL(
+      process.env.APP_URL ||
+        process.env.RENDER_EXTERNAL_URL ||
+        "http://localhost:3000",
+    ),
     openGraph: {
       title: s.marketplaceName,
       description: s.tagline,
       siteName: s.marketplaceName,
       type: "website",
     },
-    twitter: { card: "summary_large_image", title: s.marketplaceName, description: s.tagline },
+    twitter: {
+      card: "summary_large_image",
+      title: s.marketplaceName,
+      description: s.tagline,
+    },
   };
 }
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0f172a" };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#0f172a",
+};
 
-export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [settings, cart, actor] = await Promise.all([getPageSettings(), getPageCart(), getActor()]);
+export default async function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  const [settings, cart, actor] = await Promise.all([
+    getPageSettings(),
+    getPageCart(),
+    getActor(),
+  ]);
+  const appearance = await publishedContent("appearance", APPEARANCE);
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable}`}>
+    <html
+      style={
+        {
+          "--color-paper": appearance.background,
+          "--color-sand": appearance.band,
+          "--color-line": appearance.border,
+        } as CSSProperties
+      }
+      lang="en"
+      className={`${sans.variable} ${display.variable}`}
+    >
       <body className={`${sans.className} flex min-h-dvh flex-col`}>
         <ToastProvider>
-          <StorefrontProvider initialCart={cart} signedIn={!!actor} baseCurrency={settings.currency} freeShippingCents={settings.freeShippingThresholdCents}>
-            <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2">
+          <StorefrontProvider
+            initialCart={cart}
+            signedIn={!!actor}
+            baseCurrency={settings.currency}
+            freeShippingCents={settings.freeShippingThresholdCents}
+          >
+            <a
+              href="#main"
+              className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2"
+            >
               Skip to content
             </a>
             <SiteHeader />
@@ -47,7 +90,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               {children}
             </main>
             <SiteFooter />
-            {settings.aiAssistantEnabled && <AiWidget currency={settings.currency} />}
+            {settings.aiAssistantEnabled && (
+              <AiWidget currency={settings.currency} />
+            )}
           </StorefrontProvider>
         </ToastProvider>
       </body>

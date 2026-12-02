@@ -1,114 +1,68 @@
+import { db } from "@/lib/db";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import { getPageSettings } from "@/lib/page-data";
+import { publishedContent } from "@/features/site-content/service";
+import {
+  APPEARANCE,
+  FOOTER_LINKS,
+  linkFields,
+  navigationLinks,
+} from "@/features/site-content/schemas";
+import { POLICY_KINDS } from "@/lib/policies";
 import { FooterShell } from "./client/footer-shell";
-
 export async function SiteFooter() {
-  const s = await getPageSettings();
+  const [s, a, nav, policies] = await Promise.all([
+    getPageSettings(),
+    publishedContent("appearance", APPEARANCE),
+    publishedContent("footer", linkFields(FOOTER_LINKS)),
+    db.siteDocument.count({where:{key:{in:POLICY_KINDS.map(k=>`policy.${k}`)},publishedJson:{path:"$.approved",equals:true}}}),
+  ]);
+  const reviewed = policies === POLICY_KINDS.length;
   return (
     <FooterShell>
-      <div className="container-page grid gap-8 py-10 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <div className="container-page grid gap-8 py-10 text-sm md:grid-cols-3">
         <div>
-          <BrandLogo size="footer" />
+          <BrandLogo size="footer" src={a.logoUrl || undefined} />
           <p className="mt-3 text-muted">{s.tagline}</p>
+          <a href={`mailto:${s.supportEmail}`} className="mt-3 block underline">
+            {s.supportEmail}
+          </a>
         </div>
-        <div>
-          <div className="font-semibold">Shop</div>
-          <ul className="mt-2 space-y-1.5 text-muted">
+        <nav aria-label="Footer links">
+          <ul className="grid gap-2">
+            {navigationLinks(nav).map((l) => (
+              <li key={l.href}>
+                <Link href={l.href}>{l.label}</Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <nav aria-label="Marketplace policies">
+          <ul className="grid gap-2">
+            {POLICY_KINDS.map((k) => (
+              <li key={k}>
+                <Link href={`/policies/${k}`} className="capitalize">
+                  {k.replaceAll("-", " ")}
+                </Link>
+              </li>
+            ))}
             <li>
-              <Link href="/products" className="hover:text-ink">
-                All products
-              </Link>
-            </li>
-            <li>
-              <Link href="/vendors" className="hover:text-ink">
-                Shops
-              </Link>
-            </li>
-            <li>
-              <Link href="/blog" className="hover:text-ink">
-                Journal
-              </Link>
-            </li>
-            <li>
-              <Link href="/chat" className="hover:text-ink">
-                Shopping chat
-              </Link>
-            </li>
-            <li>
-              <Link href="/cart" className="hover:text-ink">
-                Cart
-              </Link>
-            </li>
-            <li>
-              <Link href="/support" className="hover:text-ink">
-                Contact support
-              </Link>
+              <Link href="/vendor">Vendor dashboard</Link>
             </li>
           </ul>
-        </div>
-        <div>
-          <div className="font-semibold">Sell</div>
-          <ul className="mt-2 space-y-1.5 text-muted">
-            <li>
-              <Link href="/sell" className="hover:text-ink">
-                Apply to sell
-              </Link>
-            </li>
-            <li>
-              <Link href="/policies/vendor-terms" className="hover:text-ink">
-                Vendor terms
-              </Link>
-            </li>
-            <li>
-              <Link href="/policies/vendor-returns" className="hover:text-ink">
-                Vendor return policy
-              </Link>
-            </li>
-            <li>
-              <Link href="/vendor" className="hover:text-ink">
-                Vendor dashboard
-              </Link>
-            </li>
-          </ul>
-        </div>
-        <div>
-          <div className="font-semibold">Legal</div>
-          <ul className="mt-2 space-y-1.5 text-muted">
-            <li>
-              <Link href="/policies/privacy" className="hover:text-ink">
-                Privacy policy
-              </Link>
-            </li>
-            <li>
-              <Link href="/policies/terms" className="hover:text-ink">
-                Terms of service
-              </Link>
-            </li>
-            <li>
-              <Link href="/policies/shipping" className="hover:text-ink">
-                Shipping policy
-              </Link>
-            </li>
-            <li>
-              <Link href="/policies/returns" className="hover:text-ink">
-                Returns & refunds
-              </Link>
-            </li>
-            <li>
-              <Link href="/policies/cookies" className="hover:text-ink">
-                Cookie policy
-              </Link>
-            </li>
-          </ul>
-        </div>
+        </nav>
       </div>
       <div className="border-t border-line">
-        <div className="container-page flex flex-col gap-2 py-4 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+        <div className="container-page flex flex-col gap-2 py-4 text-xs text-muted">
           <span>
-            © {new Date().getFullYear()} {s.marketplaceName}. Payments are processed by our payment provider; card details never touch this site.
+            © {new Date().getFullYear()} {s.marketplaceName}. Payments are
+            processed by our payment provider; card details never touch this
+            site.
           </span>
-          <span>Policy pages are draft templates pending counsel review.</span>
+          {!reviewed && (
+            <span>Policy pages are draft templates pending owner review.</span>
+          )}
         </div>
       </div>
     </FooterShell>

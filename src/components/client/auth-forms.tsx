@@ -44,6 +44,7 @@ export function LoginForm({ next, demoAccounts, googleEnabled }: { next?: string
     <div className="space-y-6">
       {googleEnabled && (
         <div className="space-y-3">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- OAuth requires a full authorization navigation. */}
           <a href="/api/auth/google" className={buttonClass("secondary", "lg", "w-full")}>
             Continue with Google
           </a>

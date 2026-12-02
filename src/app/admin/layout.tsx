@@ -5,16 +5,23 @@ import { GlassShell } from "@/components/dashboard/glass-shell";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+export default async function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   await requirePageActor("/admin", "ADMIN");
-  const [vendors, products, refunds, payouts, tickets, flagged] = await Promise.all([
-    db.vendor.count({ where: { status: { in: ["APPLIED", "UNDER_REVIEW"] } } }),
-    db.product.count({ where: { status: "PENDING_REVIEW" } }),
-    db.refund.count({ where: { status: { in: ["REQUESTED", "FAILED"] } } }),
-    db.payout.count({ where: { status: { in: ["PENDING", "APPROVED"] } } }),
-    db.supportTicket.count({ where: { status: "OPEN" } }),
-    db.order.count({ where: { needsReview: true } }),
-  ]);
+  const [vendors, products, refunds, payouts, tickets, flagged] =
+    await Promise.all([
+      db.vendor.count({
+        where: { status: { in: ["APPLIED", "UNDER_REVIEW"] } },
+      }),
+      db.product.count({ where: { status: "PENDING_REVIEW" } }),
+      db.refund.count({ where: { status: { in: ["REQUESTED", "FAILED"] } } }),
+      db.payout.count({ where: { status: { in: ["PENDING", "APPROVED"] } } }),
+      db.supportTicket.count({ where: { status: "OPEN" } }),
+      db.order.count({ where: { needsReview: true } }),
+    ]);
   return (
     <GlassShell
       title="Admin"
@@ -34,6 +41,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         { href: "/admin/recruitment", label: "Recruitment" },
         { href: "/admin/content", label: "Content" },
         { href: "/admin/homepage", label: "Homepage" },
+        { href: "/admin/customize", label: "Website customization" },
         { href: "/admin/chat", label: "Chat" },
         { href: "/admin/integrations", label: "Integrations" },
         { href: "/admin/settings", label: "Settings" },
@@ -46,4 +54,3 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     </GlassShell>
   );
 }
-

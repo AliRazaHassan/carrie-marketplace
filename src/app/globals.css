@@ -4,10 +4,10 @@
   --color-ink: #0b1c2d;
   --color-ink-soft: #334155;
   --color-muted: #596b78;
-  --color-paper: #edf3f5;
+  --color-paper: #edf3fb;
   --color-card: #ffffff;
-  --color-line: #d5e1e5;
-  --color-sand: #e2ecef;
+  --color-line: #ceddec;
+  --color-sand: #e3edf8;
 
   --color-brand-50: #f0f7fc;
   --color-brand-100: #d9ebf7;
@@ -29,8 +29,10 @@
   --color-ok-50: #ecf8f1;
   --color-ok-700: #1f6b45;
 
-  --font-sans: var(--font-dm-sans), "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-outfit), Outfit, ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    var(--font-dm-sans), "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    var(--font-outfit), Outfit, ui-sans-serif, system-ui, sans-serif;
 
   --radius-card: 1rem;
 }
@@ -47,11 +49,22 @@
     @apply text-ink antialiased;
     font-family: var(--font-sans);
     background:
-      radial-gradient(900px 420px at 8% -10%, rgba(127, 165, 183, 0.08), transparent 55%),
-      radial-gradient(800px 480px at 100% 0%, rgba(97, 139, 160, 0.05), transparent 50%),
+      radial-gradient(
+        900px 420px at 8% -10%,
+        rgba(127, 165, 183, 0.08),
+        transparent 55%
+      ),
+      radial-gradient(
+        800px 480px at 100% 0%,
+        rgba(97, 139, 160, 0.05),
+        transparent 50%
+      ),
       var(--color-paper);
   }
-  h1, h2, h3, .font-display {
+  h1,
+  h2,
+  h3,
+  .font-display {
     font-family: var(--font-display);
     letter-spacing: -0.02em;
   }
@@ -117,4 +130,3 @@
     color: inherit;
   }
 }
-

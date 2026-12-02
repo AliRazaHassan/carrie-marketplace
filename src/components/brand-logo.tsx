@@ -9,6 +9,7 @@ type Props = {
   href?: string | null;
   className?: string;
   priority?: boolean;
+  src?: string;
 };
 
 const SIZES = {
@@ -18,11 +19,17 @@ const SIZES = {
 } as const;
 
 /** Official Abundance Exchange wordmark + mark. */
-export function BrandLogo({ size = "nav", href = "/", className, priority }: Props) {
+export function BrandLogo({
+  size = "nav",
+  href = "/",
+  className,
+  priority,
+  src = BRAND_LOGO_SRC,
+}: Props) {
   const img = (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={BRAND_LOGO_SRC}
+      src={src}
       alt="Abundance Exchange — Health, Wellness, Fitness"
       width={640}
       height={240}
@@ -33,7 +40,11 @@ export function BrandLogo({ size = "nav", href = "/", className, priority }: Pro
   );
   if (!href) return img;
   return (
-    <Link href={href} className="inline-flex min-w-0 shrink-0 items-center" aria-label="Abundance Exchange home">
+    <Link
+      href={href}
+      className="inline-flex min-w-0 shrink-0 items-center"
+      aria-label="Abundance Exchange home"
+    >
       {img}
     </Link>
   );
