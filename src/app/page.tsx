@@ -32,7 +32,7 @@ export default async function HomePage({
   const appearance = await publishedContent("appearance", APPEARANCE);
   const data = await loadStorefrontHomepage(preview);
 
-  const hasCatalog = data.newest.total > 0 || data.bestsellers.total > 0;
+  const hasCatalog = [data.newest,data.bestsellers,data.fitness,data.wellness,data.nutrition,data.recovery,...Object.values(data.customProducts)].some(result=>result.total>0);
   const used = new Set<string>();
   const reserve = (items: CatalogCard[], limit?: number) => {
     const fresh: CatalogCard[] = [];
@@ -638,7 +638,7 @@ export default async function HomePage({
         </div>
       ))}
 
-      {!hasCatalog && (
+      {!hasCatalog && data.order.some(key=>["bestsellers","newest","fitness","wellness","nutrition","recovery"].includes(key)||!!data.customProducts[key]) && (
         <section className="container-page py-12">
           <EmptyState
             title="Catalog coming soon"

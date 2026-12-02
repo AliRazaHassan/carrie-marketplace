@@ -123,7 +123,7 @@ export default async function AdminPayouts({
                 <tr key={p.id}>
                   <td>{p.vendorId}</td>
                   <td>{fmt(p.amountCents)}</td>
-                  <td>Bank: {p.status}</td>
+                  <td>Bank: {p.status} ({p.live ? "live" : "test"})</td>
                   <td>{p.id}</td>
                 </tr>
               ))}

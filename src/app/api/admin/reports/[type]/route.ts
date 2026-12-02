@@ -88,6 +88,7 @@ export const GET = api<{ type: string }>(async ({ req, actor, params }) => {
       currency: p.currency,
       status: p.status,
       reference: p.id,
+      mode: p.live ? "live" : "test",
       updated: p.updatedAt.toISOString(),
     }));
   } else if (params.type === "reconciliation") {
