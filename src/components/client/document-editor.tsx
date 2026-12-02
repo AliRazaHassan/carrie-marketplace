@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "./toast";
 import { useApi } from "./use-api";
 import { ImageUpload } from "./image-upload";
 import { buttonClass, Notice, Field } from "@/components/ui";
@@ -27,13 +28,12 @@ export function DocumentEditor({
 }) {
   const [data, setData] = useState(initial);
   const [revision, setRevision] = useState(initialRevision);
-  const [message, setMessage] = useState("");
+  const { push } = useToast();
   const [error, setError] = useState("");
   const { call, pending } = useApi();
   const router = useRouter();
   async function save(action: "save" | "publish" | "restore") {
     setError("");
-    setMessage("");
     const res = await call<{ revision: number }>(
       "PUT",
       `/api/admin/customize/${docKey}`,
@@ -41,7 +41,8 @@ export function DocumentEditor({
     );
     if (!res.ok) return setError(res.error.message);
     setRevision(res.data.revision);
-    setMessage(
+    push(
+      "success",
       action === "save"
         ? "Draft saved. Customers still see the published version."
         : "Published successfully.",
@@ -53,7 +54,6 @@ export function DocumentEditor({
   return (
     <div className="space-y-4">
       {error && <Notice tone="danger">{error}</Notice>}
-      {message && <Notice tone="ok">{message}</Notice>}
       {variables.length > 0 && (
         <p className="text-sm text-muted">
           Available variables: {variables.map((v) => `{{${v}}}`).join(", ")}.

@@ -32,7 +32,15 @@ export default async function HomePage({
   const appearance = await publishedContent("appearance", APPEARANCE);
   const data = await loadStorefrontHomepage(preview);
 
-  const hasCatalog = [data.newest,data.bestsellers,data.fitness,data.wellness,data.nutrition,data.recovery,...Object.values(data.customProducts)].some(result=>result.total>0);
+  const hasCatalog = [
+    data.newest,
+    data.bestsellers,
+    data.fitness,
+    data.wellness,
+    data.nutrition,
+    data.recovery,
+    ...Object.values(data.customProducts),
+  ].some((result) => result.total > 0);
   const used = new Set<string>();
   const reserve = (items: CatalogCard[], limit?: number) => {
     const fresh: CatalogCard[] = [];
@@ -117,7 +125,7 @@ export default async function HomePage({
         <HomeHero
           headline={heroHeadline}
           subheadline={heroSubheadline}
-          sceneImage={heroSlide?.desktopImageUrl || "/brand/hero-host.jpg"}
+          sceneImage="/brand/hero-host.jpg"
           slides={data.slides.map((s) => ({
             headline: s.headline,
             subheadline: s.subheadline,
@@ -638,15 +646,26 @@ export default async function HomePage({
         </div>
       ))}
 
-      {!hasCatalog && data.order.some(key=>["bestsellers","newest","fitness","wellness","nutrition","recovery"].includes(key)||!!data.customProducts[key]) && (
-        <section className="container-page py-12">
-          <EmptyState
-            title="Catalog coming soon"
-            description="Approved shops are stocking products. Apply to sell if you make fitness or wellness goods."
-            action={<ButtonLink href="/sell">Apply to sell</ButtonLink>}
-          />
-        </section>
-      )}
+      {!hasCatalog &&
+        data.order.some(
+          (key) =>
+            [
+              "bestsellers",
+              "newest",
+              "fitness",
+              "wellness",
+              "nutrition",
+              "recovery",
+            ].includes(key) || !!data.customProducts[key],
+        ) && (
+          <section className="container-page py-12">
+            <EmptyState
+              title="Catalog coming soon"
+              description="Approved shops are stocking products. Apply to sell if you make fitness or wellness goods."
+              action={<ButtonLink href="/sell">Apply to sell</ButtonLink>}
+            />
+          </section>
+        )}
     </>
   );
 }

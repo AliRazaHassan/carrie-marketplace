@@ -43,9 +43,9 @@ export function HomeHero({
   const [index, setIndex] = useState(0);
   const slide = slides[Math.min(index, slides.length - 1)];
   headline = slide?.headline || headline;
-  subheadline = slide?.subheadline ?? subheadline;
-  primaryHref = slide?.ctaUrl || primaryHref;
-  primaryLabel = slide?.ctaLabel || primaryLabel;
+  subheadline = slide ? slide.subheadline || "" : subheadline;
+  primaryHref = slide ? slide.ctaUrl || "/products" : primaryHref;
+  primaryLabel = slide ? slide.ctaLabel || "Shop all products" : primaryLabel;
   sceneImage = slide?.desktopImageUrl || sceneImage;
 
   return (
