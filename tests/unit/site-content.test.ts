@@ -86,3 +86,11 @@ it("validates paired redirects and prevents loops", () => {
     redirectsSchema.safeParse({ from1: "/old", to1: "//evil.example" }).success,
   ).toBe(false);
 });
+
+it("keeps expanded email subjects within notification storage limits", () => {
+  const rendered = renderEditableEmail(
+    { subject: "Hello {{name}}", body: "Example body text" },
+    { name: "A".repeat(500) },
+  );
+  expect(Array.from(rendered.subject).length).toBeLessThanOrEqual(190);
+});

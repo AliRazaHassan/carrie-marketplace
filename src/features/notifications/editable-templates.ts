@@ -43,7 +43,7 @@ export function emailTemplateSchema(name: string) {
         .string()
         .trim()
         .min(1)
-        .max(200)
+        .max(190)
         .regex(/^[^\r\n]+$/),
       body: z.string().trim().min(10).max(12000),
     })
@@ -87,7 +87,9 @@ export function renderEditableEmail(
       String(values[key as keyof typeof values] ?? ""),
     );
   return {
-    subject: render(template.subject).replace(/[\r\n]/g, " "),
+    subject: Array.from(render(template.subject).replace(/[\r\n]/g, " "))
+      .slice(0, 190)
+      .join(""),
     body: render(template.body),
   };
 }

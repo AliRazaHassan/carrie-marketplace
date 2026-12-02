@@ -40,7 +40,7 @@ export async function enqueue(
         userId: n.userId ?? null,
         toEmail: n.toEmail,
         template: n.template,
-        subject,
+        subject: Array.from(subject).slice(0, 190).join(""),
         body,
         payload: n.data as Prisma.InputJsonValue,
         dedupeKey: n.dedupeKey,
