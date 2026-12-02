@@ -568,3 +568,23 @@ model RateLimitBucket {
   count   Int
   resetAt DateTime
 }
+
+
+model WhatsAppMessage {
+  id         String   @id
+  phone     String
+  body       String
+  outbound   Boolean  @default(false)
+  occurredAt DateTime
+
+  @@index([phone, occurredAt])
+  @@index([occurredAt])
+}
+
+model WhatsAppDelivery {
+  messageId  String
+  status     String
+  occurredAt DateTime
+
+  @@id([messageId, status])
+}
