@@ -57,7 +57,6 @@ import {
 } from "@/features/vendor-recruitment/service";
 import { saveAddress } from "@/features/account/service";
 import { photoFor } from "@/lib/demo-imagery";
-import { uniqueSlug } from "@/lib/slug";
 
 const DEMO_PASSWORD = "DemoPass-2026!";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "AdminPass-2026!";
@@ -80,6 +79,11 @@ function actorOf(
 async function guard(): Promise<boolean> {
   const url = process.env.DATABASE_URL ?? "";
   const local = /@(localhost|127\.0\.0\.1)(:\d+)?\//.test(url);
+  const users = await db.user.count();
+  const products = await db.product.count();
+  const force =
+    process.argv.includes("--force") || process.env.SEED_FORCE === "1";
+  if(process.argv.includes("--if-empty") && !force && (users>0||products>0)) return false;
   if (
     process.env.NODE_ENV === "production" &&
     !process.env.SEED_ALLOW_PRODUCTION
@@ -87,10 +91,6 @@ async function guard(): Promise<boolean> {
     throw new Error(
       "Refusing to seed demo data in production (set SEED_ALLOW_PRODUCTION=1 for a staging demo).",
     );
-  const users = await db.user.count();
-  const products = await db.product.count();
-  const force =
-    process.argv.includes("--force") || process.env.SEED_FORCE === "1";
   if (force) {
     if (!local && !process.env.SEED_ALLOW_PRODUCTION)
       throw new Error(

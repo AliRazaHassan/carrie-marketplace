@@ -29,7 +29,28 @@ export default async function EditContent({
   let initial: Record<string, unknown> = {};
   let fields: EditorField[] = [];
   let variables: string[] = [];
-  if (key === "appearance") {
+  if (key === "redirects") {
+    fields = Array.from({ length: 10 }, (_, i) => [
+      {
+        name: `from${i + 1}`,
+        label: `Old path ${i + 1}`,
+        hint: "Only missing public pages redirect; use /old-path.",
+      },
+      {
+        name: `to${i + 1}`,
+        label: `New path ${i + 1}`,
+        hint: "Use a destination on this site such as /products/new-slug.",
+      },
+    ]).flat();
+  } else if (key.startsWith("page.")) {
+    initial = { title: "New page", summary: "", body: "", imageUrl: "" };
+    fields = [
+      { name: "title", label: "Page title" },
+      { name: "summary", label: "Summary", kind: "textarea" },
+      { name: "body", label: "Page text", kind: "textarea" },
+      { name: "imageUrl", label: "Cover image", kind: "image" },
+    ];
+  } else if (key === "appearance") {
     initial = APPEARANCE;
     fields = [
       { name: "background", label: "Page background", kind: "color" },
@@ -98,6 +119,7 @@ export default async function EditContent({
           fields={fields}
           variables={variables}
           canRestore={!!doc?.previousJson}
+          defaultTestEmail={(await getPageSettings()).supportEmail}
         />
       </Card>
     </div>

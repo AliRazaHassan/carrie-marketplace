@@ -1,8 +1,15 @@
+import { db } from "@/lib/db";
+import { JsonForm } from "@/components/client/json-form";
 import Link from "next/link";
 import { Card, PageHeader } from "@/components/ui";
 import { POLICY_KINDS } from "@/lib/policies";
 import { EMAIL_DEFAULTS } from "@/features/notifications/editable-templates";
-export default function Customize() {
+export default async function Customize() {
+  const pages = await db.siteDocument.findMany({
+    where: { key: { startsWith: "page." } },
+    select: { key: true },
+    orderBy: { key: "asc" },
+  });
   return (
     <div className="space-y-5">
       <PageHeader
@@ -11,7 +18,7 @@ export default function Customize() {
       />
       <Card title="Brand and navigation">
         <div className="flex flex-wrap gap-5">
-          {["appearance", "navigation", "footer"].map((k) => (
+          {["appearance", "navigation", "footer", "redirects"].map((k) => (
             <Link
               key={k}
               href={`/admin/customize/${k}`}
@@ -21,6 +28,39 @@ export default function Customize() {
             </Link>
           ))}
         </div>
+      </Card>
+      <Card title="Informational pages">
+        <ul className="mb-5 space-y-3">
+          {pages.map((p) => (
+            <li key={p.key}>
+              <Link className="underline" href={`/admin/customize/${p.key}`}>
+                {p.key.slice(5)} · /pages/{p.key.slice(5)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <JsonForm
+          url="/api/admin/pages"
+          fields={[
+            {
+              name: "slug",
+              label: "URL slug",
+              required: true,
+              hint: "For example about-us becomes /pages/about-us",
+            },
+            { name: "title", label: "Page title", required: true },
+            { name: "summary", label: "Summary", kind: "textarea" },
+            {
+              name: "body",
+              label: "Page text",
+              kind: "textarea",
+              required: true,
+            },
+          ]}
+          submitLabel="Create page draft"
+          success="Page draft created. Open its editor to publish."
+          resetOnSuccess
+        />
       </Card>
       <Card title="Policy pages">
         <div className="flex flex-wrap gap-5">

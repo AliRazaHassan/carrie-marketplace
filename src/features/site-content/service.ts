@@ -5,14 +5,25 @@ import type { Actor } from "@/lib/auth/actor";
 import { requireAdmin } from "@/lib/auth/actor";
 import { audit } from "@/lib/audit";
 import { AppError } from "@/lib/errors";
-import { appearanceSchema, navigationSchema, policySchema } from "./schemas";
+import {
+  appearanceSchema,
+  navigationSchema,
+  policySchema,
+  pageSchema,
+  redirectsSchema,
+} from "./schemas";
 import { POLICY_KINDS } from "@/lib/policies";
 import {
   emailTemplateSchema,
   EMAIL_DEFAULTS,
 } from "@/features/notifications/editable-templates";
 
-const publishedDocument = cache((key:string)=>db.siteDocument.findUnique({where:{key},select:{publishedJson:true}}));
+const publishedDocument = cache((key: string) =>
+  db.siteDocument.findUnique({
+    where: { key },
+    select: { publishedJson: true },
+  }),
+);
 
 export async function publishedContent<T>(
   key: string,
@@ -22,6 +33,9 @@ export async function publishedContent<T>(
   return (doc?.publishedJson ?? fallback) as T;
 }
 export function contentSchema(key: string) {
+  if (key === "redirects") return redirectsSchema;
+  if (/^page\.[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key) && key.length <= 65)
+    return pageSchema;
   if (key === "appearance") return appearanceSchema;
   if (key === "navigation" || key === "footer") return navigationSchema;
   if (POLICY_KINDS.some((k) => key === `policy.${k}`)) return policySchema;

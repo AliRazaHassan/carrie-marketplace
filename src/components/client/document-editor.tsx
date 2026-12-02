@@ -18,6 +18,7 @@ export function DocumentEditor({
   fields,
   variables = [],
   canRestore = false,
+  defaultTestEmail = "",
 }: {
   docKey: string;
   initial: Record<string, unknown>;
@@ -25,8 +26,10 @@ export function DocumentEditor({
   fields: EditorField[];
   variables?: string[];
   canRestore?: boolean;
+  defaultTestEmail?: string;
 }) {
   const [data, setData] = useState(initial);
+  const [testEmail, setTestEmail] = useState(defaultTestEmail);
   const [revision, setRevision] = useState(initialRevision);
   const { push } = useToast();
   const [error, setError] = useState("");
@@ -48,6 +51,16 @@ export function DocumentEditor({
         : "Published successfully.",
     );
     router.refresh();
+  }
+  async function sendTest() {
+    setError("");
+    const res = await call<{ message: string }>(
+      "POST",
+      `/api/admin/customize/${docKey}/test`,
+      { data, toEmail: testEmail },
+    );
+    if (!res.ok) return setError(res.error.message);
+    push("success", res.data.message);
   }
   const set = (name: string, value: unknown) =>
     setData({ ...data, [name]: value });
@@ -97,6 +110,31 @@ export function DocumentEditor({
           )}
         </Field>
       ))}
+      {docKey.startsWith("mail.") && (
+        <div className="rounded-xl border border-line p-4">
+          <Field label="Test recipient" htmlFor="template-test-recipient">
+            <input
+              id="template-test-recipient"
+              type="email"
+              className="input"
+              value={testEmail}
+              onChange={(e) => setTestEmail(e.target.value)}
+            />
+          </Field>
+          <button
+            type="button"
+            disabled={pending || !testEmail}
+            className={buttonClass("secondary", "sm", "mt-3")}
+            onClick={() => void sendTest()}
+          >
+            Send test email with current edits
+          </button>
+          <p className="mt-2 text-sm text-muted">
+            Sends one clearly labelled sample email. Saving or publishing a
+            template does not send mail.
+          </p>
+        </div>
+      )}
       <details className="rounded-xl border border-line p-4">
         <summary>Preview current edits</summary>
         {docKey === "appearance" ? (

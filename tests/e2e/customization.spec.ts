@@ -80,3 +80,15 @@ test("vendor uploads a durable shop image and buyer cannot upload", async ({
   await buyer.close();
   await ctx.close();
 });
+
+test('admin publishes an informational page and redirects an old URL',async({browser,viewport})=>{
+ const ctx=await browser.newContext({storageState:STATE.admin,...(viewport?{viewport}:{})});const page=await ctx.newPage();
+ const slug=`audit-${Date.now().toString(36)}`;const title=`Marketplace guide ${slug}`;
+ const created=await page.request.post('/api/admin/pages',{data:{slug,title,summary:'Information for our shoppers',body:'Independent vendors ship their own products and provide tracking.'}});expect(created.status()).toBe(200);
+ const publicPage=await browser.newPage();await publicPage.goto(`/pages/${slug}`);await expect(publicPage.getByRole('heading',{name:title})).toHaveCount(0);
+ await page.goto(`/admin/customize/page.${slug}`);await page.getByRole('button',{name:'Publish these edits',exact:true}).click();await expect(page.getByText('Published successfully.',{exact:true})).toBeVisible();
+ await publicPage.goto(`/pages/${slug}`);await expect(publicPage.getByRole('heading',{name:title})).toBeVisible();
+ await page.goto('/admin/customize/redirects');await page.getByLabel('Old path 1',{exact:true}).fill(`/old-${slug}`);await page.getByLabel('New path 1',{exact:true}).fill(`/pages/${slug}`);await page.getByRole('button',{name:'Publish these edits',exact:true}).click();await expect(page.getByText('Published successfully.',{exact:true})).toBeVisible();
+ await publicPage.goto(`/old-${slug}`);await expect(publicPage).toHaveURL(new RegExp(`/pages/${slug}$`));await expect(publicPage.getByRole('heading',{name:title})).toBeVisible();
+ await publicPage.close();await ctx.close();
+});

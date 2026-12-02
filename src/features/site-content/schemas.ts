@@ -96,3 +96,66 @@ export function linkFields(links: typeof HEADER_LINKS) {
     ]).flat(),
   );
 }
+
+export const pageSchema = z
+  .object({
+    title: z.string().trim().min(2).max(120),
+    summary: z.string().trim().max(500).default(""),
+    body: z.string().trim().min(20).max(30000),
+    imageUrl: optionalUrl,
+  })
+  .strict();
+const redirectFields: Record<string, z.ZodType> = {};
+for (let i = 1; i <= 10; i++) {
+  redirectFields[`from${i}`] = z
+    .string()
+    .trim()
+    .max(300)
+    .regex(/^(?:|\/[a-zA-Z0-9/_-]+)$/)
+    .default("");
+  redirectFields[`to${i}`] = z
+    .union([
+      siteUrl.refine(
+        (v) => v.startsWith("/"),
+        "Redirect to a page on this site",
+      ),
+      z.literal(""),
+    ])
+    .default("");
+}
+export function redirectPairs(data: Record<string, unknown>) {
+  return Array.from({ length: 10 }, (_, i) => ({
+    from: String(data[`from${i + 1}`] || ""),
+    to: String(data[`to${i + 1}`] || ""),
+  })).filter((p) => p.from && p.to);
+}
+export const redirectsSchema = z
+  .object(redirectFields)
+  .strict()
+  .superRefine((d, ctx) => {
+    for (let i = 1; i <= 10; i++)
+      if (!!d[`from${i}`] !== !!d[`to${i}`])
+        ctx.addIssue({
+          code: "custom",
+          message: "Every redirect needs both paths",
+        });
+    const pairs = redirectPairs(d);
+    if (new Set(pairs.map((p) => p.from)).size !== pairs.length)
+      ctx.addIssue({ code: "custom", message: "Use each old URL only once" });
+    const map = new Map(pairs.map((p) => [p.from, p.to]));
+    for (const pair of pairs) {
+      let path = pair.from;
+      const seen = new Set<string>();
+      while (map.has(path)) {
+        if (seen.has(path)) {
+          ctx.addIssue({
+            code: "custom",
+            message: "Redirect loops are not allowed",
+          });
+          break;
+        }
+        seen.add(path);
+        path = new URL(map.get(path)!, "https://example.invalid").pathname;
+      }
+    }
+  });

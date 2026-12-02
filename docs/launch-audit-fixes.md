@@ -9,6 +9,8 @@
 - Existing hero editing, slide switching, desktop/mobile images and overlay strength.
 - Removed hard-coded example AD placements; ordinary listings are not labelled paid advertisements.
 - Promo images supported; seeded testimonials hidden by default until owner verifies them.
+- Informational page drafts/publication and public URL redirects with loop validation; published pages join the sitemap.
+- Email editors can send clearly labelled samples to an explicitly entered test mailbox; provider acceptance is not proof of inbox delivery.
 - Seven policy editors with private drafts, explicit owner approval, publication and prior-version restore.
 - Nineteen transactional email editors, placeholder validation, plain-text preview and published-only runtime overrides.
 - Existing databases are not rewritten by redeploy seeding: vendor branding, catalog data and admin copy are preserved.

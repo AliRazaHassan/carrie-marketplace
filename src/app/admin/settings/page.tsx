@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { getPageSettings } from "@/lib/page-data";
 import { DEFAULT_WEIGHTS, FACTOR_LABELS, type FactorKey } from "@/features/vendor-recruitment/scoring";
@@ -19,7 +20,7 @@ export default async function AdminSettings() {
       <Notice tone="warn" title="Pending client confirmation">Marketplace name, shipping fees, tax rate and policy texts are placeholders. Have them reviewed (including legally) before launch.</Notice>
 
       <Notice tone="neutral" title="Vendor-managed shipping">Each vendor arranges shipping with their carrier and updates processing, shipped and delivered status in their order dashboard. Shipped orders require tracking. Customers see updates in their orders.</Notice>
-      <p className="text-sm"><a href="/admin/integrations" className="underline">Manage Stripe payments, automatic vendor payouts, SMTP email and OpenAI settings →</a> · <a href="/admin/seo" className="underline">Manage product SEO →</a></p>
+      <p className="text-sm"><Link href="/admin/integrations" className="underline">Manage Stripe payments, automatic vendor payouts, SMTP email and OpenAI settings →</Link> · <Link href="/admin/seo" className="underline">Manage product SEO →</Link></p>
       <Card title="Marketplace">
         <JsonForm method="PATCH" url={url} columns={2} fields={[
           { name: "marketplaceName", label: "Marketplace name", required: true },

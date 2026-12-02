@@ -1,8 +1,21 @@
+import { POST as sendTemplateTest } from "@/app/api/admin/customize/[key]/test/route";
+import { SmtpProvider } from "@/lib/email/smtp";
+import {
+  upsertIntegration,
+  markIntegrationVerified,
+} from "@/features/integrations/service";
 import { execFileSync } from "node:child_process";
-import { beforeEach, it, expect } from "vitest";
+import { afterEach, vi, beforeEach, it, expect } from "vitest";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { actorOf, makeUser, makeVendor, makeCategory, makeProduct, resetDb } from "../fixtures/factory";
+import {
+  actorOf,
+  makeUser,
+  makeVendor,
+  makeCategory,
+  makeProduct,
+  resetDb,
+} from "../fixtures/factory";
 import { saveContent, publishedContent } from "@/features/site-content/service";
 import { APPEARANCE } from "@/features/site-content/schemas";
 import {
@@ -189,7 +202,7 @@ it("redeploy seeding preserves vendor images, catalog edits and admin settings",
   execFileSync(
     process.execPath,
     ["node_modules/tsx/dist/cli.mjs", "prisma/seed.ts", "--if-empty"],
-    { env: { ...process.env }, stdio: "pipe", timeout: 20000 },
+    { env: { ...process.env,NODE_ENV:"production",SEED_ALLOW_PRODUCTION:"" }, stdio: "pipe", timeout: 20000 },
   );
   const shop = await db.vendor.findUniqueOrThrow({
     where: { id: v.vendor.id },
@@ -204,4 +217,74 @@ it("redeploy seeding preserves vendor images, catalog edits and admin settings",
     (await db.product.findUniqueOrThrow({ where: { id: p.id } })).title,
   ).toBe(p.title);
   expect(await db.promoBlock.count()).toBe(0);
+});
+
+it("keeps new informational pages and URL redirects private until published", async () => {
+  const admin = actorOf(await makeUser("ADMIN"));
+  const page = {
+    title: "About us",
+    summary: "Our marketplace",
+    body: "Independent vendors shipping their own quality products.",
+    imageUrl: "",
+  };
+  await saveContent(admin, "page.about-us", 0, "save", page);
+  expect(await publishedContent("page.about-us", null)).toBeNull();
+  await saveContent(admin, "page.about-us", 1, "publish", page);
+  expect(await publishedContent("page.about-us", null)).toMatchObject({
+    title: "About us",
+  });
+  await saveContent(admin, "redirects", 0, "publish", {
+    from1: "/old-about",
+    to1: "/pages/about-us",
+  });
+  expect(await publishedContent("redirects", null)).toMatchObject({
+    from1: "/old-about",
+    to1: "/pages/about-us",
+  });
+});
+
+afterEach(() => vi.restoreAllMocks());
+it("sends a labelled sample only through the configured provider after admin authorization", async () => {
+  const user = await makeUser("ADMIN");
+  const admin = actorOf(user);
+  const session = await createSession(user.id);
+  await upsertIntegration(admin, "email", {
+    enabled: true,
+    publicConfig: {
+      provider: "smtp",
+      fromEmail: "care@shop.example",
+      smtpHost: "smtp.shop.example",
+      smtpPort: 465,
+      smtpSecure: true,
+      smtpUser: "care@shop.example",
+    },
+    secrets: { smtpPass: "test-only" },
+  });
+  await markIntegrationVerified(admin, "email", true);
+  const send = vi.spyOn(SmtpProvider.prototype, "send").mockResolvedValue();
+  const req = new NextRequest(
+    "http://localhost/api/admin/customize/mail.order.confirmed/test",
+    {
+      method: "POST",
+      headers: {
+        cookie: `${SESSION_COOKIE}=${session.token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        toEmail: "inbox@real-shop.com",
+        data: EMAIL_DEFAULTS["order.confirmed"],
+      }),
+    },
+  );
+  const response = await sendTemplateTest(req, {
+    params: Promise.resolve({ key: "mail.order.confirmed" }),
+  });
+  expect(response.status).toBe(200);
+  expect(send).toHaveBeenCalledWith(
+    expect.objectContaining({
+      to: "inbox@real-shop.com",
+      subject: expect.stringContaining("[TEST]"),
+      text: expect.stringContaining("$38.99"),
+    }),
+  );
 });

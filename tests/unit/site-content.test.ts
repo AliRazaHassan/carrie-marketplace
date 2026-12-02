@@ -1,3 +1,4 @@
+import { redirectsSchema } from "@/features/site-content/schemas";
 import { describe, it, expect } from "vitest";
 import {
   safeSiteUrl,
@@ -64,4 +65,24 @@ describe("customization safety", () => {
     expect(rendered.body).toContain("https://shop.example/orders/MP-123");
     expect(rendered.body).not.toContain("{{");
   });
+});
+
+it("validates paired redirects and prevents loops", () => {
+  expect(
+    redirectsSchema.safeParse({ from1: "/old", to1: "/new" }).success,
+  ).toBe(true);
+  expect(redirectsSchema.safeParse({ from1: "/old", to1: "" }).success).toBe(
+    false,
+  );
+  expect(
+    redirectsSchema.safeParse({
+      from1: "/old",
+      to1: "/new",
+      from2: "/new",
+      to2: "/old",
+    }).success,
+  ).toBe(false);
+  expect(
+    redirectsSchema.safeParse({ from1: "/old", to1: "//evil.example" }).success,
+  ).toBe(false);
 });
