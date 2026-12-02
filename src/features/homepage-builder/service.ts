@@ -1,3 +1,4 @@
+import { optionalUrl } from "@/features/site-content/schemas";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -19,10 +20,11 @@ export const sectionUpdateSchema = z.object({
   subtitle: z.string().trim().max(200).nullable().optional(),
   description: z.string().trim().max(2000).nullable().optional(),
   ctaLabel: z.string().trim().max(60).nullable().optional(),
-  ctaUrl: z.string().trim().max(300).nullable().optional(),
-  imageUrl: z.string().trim().max(500).nullable().optional(),
+  ctaUrl: optionalUrl,
+  imageUrl: optionalUrl,
   enabled: z.boolean().optional(),
-  config: z.record(z.string(), z.unknown()).optional(),
+  sortOrder: z.number().int().min(0).max(1000).optional(),
+  config: z.object({source:z.enum(["products","content"]).optional(),category:z.string().max(100).nullable().optional(),query:z.string().max(200).nullable().optional(),limit:z.number().int().min(1).max(24).optional(),featuredOnly:z.boolean().optional(),productIds:z.array(z.string().max(100)).max(24).optional()}).strict().optional(),
 });
 
 export async function updateHomepageSection(actor: Actor | null, id: string, input: z.infer<typeof sectionUpdateSchema>) {
@@ -40,6 +42,7 @@ export async function updateHomepageSection(actor: Actor | null, id: string, inp
       ctaUrl: data.ctaUrl === undefined ? undefined : data.ctaUrl,
       imageUrl: data.imageUrl === undefined ? undefined : data.imageUrl,
       enabled: data.enabled,
+      sortOrder: data.sortOrder,
       config: data.config !== undefined ? (data.config as Prisma.InputJsonValue) : undefined,
     },
   });
@@ -69,9 +72,9 @@ export const heroSlideSchema = z.object({
   headline: z.string().trim().min(2).max(160),
   subheadline: z.string().trim().max(300).nullable().optional(),
   ctaLabel: z.string().trim().max(60).nullable().optional(),
-  ctaUrl: z.string().trim().max(300).nullable().optional(),
-  desktopImageUrl: z.string().trim().max(500).nullable().optional(),
-  mobileImageUrl: z.string().trim().max(500).nullable().optional(),
+  ctaUrl: optionalUrl,
+  desktopImageUrl: optionalUrl,
+  mobileImageUrl: optionalUrl,
   overlayIntensity: z.number().int().min(0).max(100).optional(),
   enabled: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(100).optional(),
@@ -132,7 +135,23 @@ export async function deleteHeroSlide(actor: Actor | null, id: string) {
 export async function publishHomepage(actor: Actor | null) {
   const admin = requireAdmin(actor);
   const now = new Date();
-  await db.homepageSection.updateMany({ data: { publishedAt: now } });
+  await db.$transaction(async tx=>{
+    const [sections,slides,prior]=await Promise.all([tx.homepageSection.findMany({orderBy:{sortOrder:"asc"}}),tx.heroSlide.findMany({orderBy:{sortOrder:"asc"}}),tx.siteDocument.findUnique({where:{key:"homepage"}})]);
+    const snapshot=JSON.parse(JSON.stringify({sections,slides})) as Prisma.InputJsonValue;
+    await tx.siteDocument.upsert({where:{key:"homepage"},create:{key:"homepage",draftJson:snapshot,publishedJson:snapshot,revision:1,publishedAt:now},update:{draftJson:snapshot,publishedJson:snapshot,previousJson:prior?.publishedJson??undefined,revision:{increment:1},publishedAt:now}});
+    await tx.homepageSection.updateMany({data:{publishedAt:now}});
+  });
   await audit(db, admin, "homepage.publish", "HomepageSection", "homepage", { at: now.toISOString() });
   return { publishedAt: now };
+}
+
+export const createSectionSchema = z.object({ title:z.string().trim().min(1).max(120), type:z.enum(["products","content"]) });
+export async function createHomepageSection(actor:Actor|null,input:z.infer<typeof createSectionSchema>) {
+ const admin=requireAdmin(actor); const data=createSectionSchema.parse(input);
+ const section=await db.homepageSection.create({data:{key:`custom_${crypto.randomUUID()}`,title:data.title,enabled:true,sortOrder:100,config:{source:data.type}}});
+ await audit(db,admin,"homepage.section_create","HomepageSection",section.id,{});return section;
+}
+export async function deleteHomepageSection(actor:Actor|null,id:string) {
+ const admin=requireAdmin(actor); await db.homepageSection.delete({where:{id}});
+ await audit(db,admin,"homepage.section_delete","HomepageSection",id,{});
 }

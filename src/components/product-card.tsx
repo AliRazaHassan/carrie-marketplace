@@ -7,13 +7,15 @@ import type { ProductCard as Card } from "@/features/catalog/service";
 import { useStorefront } from "./client/storefront-provider";
 
 export function ProductCard({ p }: { p: Card }) {
-  const { format, approximate, wished, toggleWish, openQuickView } = useStorefront();
+  const { format, approximate, wished, toggleWish, openQuickView, prefetchQuickView } = useStorefront();
   const reduce = useReducedMotion();
   const saved = wished(p.slug);
   return (
     <motion.article
       className="group relative flex flex-col"
       data-testid="product-card"
+      onMouseEnter={()=>prefetchQuickView(p.slug)}
+      onFocus={()=>prefetchQuickView(p.slug)}
       whileHover={reduce ? undefined : { y: -3 }}
       transition={{ type: "spring", stiffness: 340, damping: 26 }}
     >

@@ -36,8 +36,17 @@ type Storefront = {
   toggleWish: (slug: string, title: string) => void;
   openCart: () => void;
   openQuickView: (slug: string) => void;
+  prefetchQuickView: (slug:string)=>void;
   cartCount: number;
 };
+
+const quickRequests = new Map<string, ReturnType<typeof apiCall<{product:QuickProduct}>>>();
+function loadQuick(slug:string) {
+ let request=quickRequests.get(slug);
+ if(!request) {request=apiCall<{product:QuickProduct}>("GET",`/api/products/${encodeURIComponent(slug)}`);quickRequests.set(slug,request);void request.finally(()=>{setTimeout(()=>quickRequests.delete(slug),2000);});}
+ return request;
+}
+const prefetchQuickView=(slug:string)=>{void loadQuick(slug);};
 
 const Ctx = createContext<Storefront | null>(null);
 
@@ -143,7 +152,7 @@ export function StorefrontProvider({
   useEffect(() => {
     if (!quickSlug) return;
     let cancel = false;
-    apiCall<{ product: QuickProduct }>("GET", `/api/products/${quickSlug}`).then((res) => {
+    loadQuick(quickSlug).then((res) => {
       if (cancel) return;
       if (!res.ok) {
         setQuickError(res.error.message);
@@ -196,6 +205,7 @@ export function StorefrontProvider({
       toggleWish,
       openCart: () => setCartOpen(true),
       openQuickView,
+      prefetchQuickView,
       cartCount: cart.itemCount,
     }),
     [currency, setCurrency, baseCurrency, format, approximate, wishes, toggleWish, openQuickView, cart.itemCount],

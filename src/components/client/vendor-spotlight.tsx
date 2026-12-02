@@ -18,7 +18,7 @@ export type SpotlightVendor = {
   products: { id: string; slug: string; title: string; imageUrl: string | null }[];
 };
 
-export function VendorSpotlight({ vendors }: { vendors: SpotlightVendor[] }) {
+export function VendorSpotlight({ vendors,title="Featured shops",description="Independent shops with live listings." }: { vendors: SpotlightVendor[]; title?:string;description?:string }) {
   const [i, setI] = useState(0);
   const reduce = useReducedMotion();
   useEffect(() => {
@@ -32,8 +32,8 @@ export function VendorSpotlight({ vendors }: { vendors: SpotlightVendor[] }) {
     <section className="container-page py-10" aria-roledescription="carousel" aria-label="Featured shops">
       <div className="mb-5 flex items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-semibold">Featured shops</h2>
-          <p className="mt-1 text-sm text-muted">Verified sellers with live listings.</p>
+          <h2 className="text-2xl font-semibold">{title}</h2>
+          <p className="mt-1 text-sm text-muted">{description}</p>
         </div>
         <div className="flex gap-2">
           <button type="button" aria-label="Previous shop" className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white" onClick={() => setI((n) => (n - 1 + vendors.length) % vendors.length)}>
@@ -53,7 +53,7 @@ export function VendorSpotlight({ vendors }: { vendors: SpotlightVendor[] }) {
               {v.logoUrl && <img src={v.logoUrl} alt="" className="h-16 w-16 rounded-2xl border-2 border-white object-cover shadow-lg" />}
               <div className="min-w-0 text-white">
                 <div className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium backdrop-blur">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Verified shop
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Approved shop
                 </div>
                 <h3 className="mt-2 text-2xl font-semibold sm:text-3xl">{v.name}</h3>
                 {v.tagline && <p className="mt-1 max-w-xl text-sm text-white/85">{v.tagline}</p>}

@@ -1,3 +1,4 @@
+import { parseRange } from "@/features/admin/overview";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { PayoutStatus } from "@prisma/client";
@@ -15,21 +16,21 @@ const TABS: { key: string; label: string; statuses: PayoutStatus[] }[] = [
 ];
 
 export default async function AdminPayouts({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const tabKey = first((await searchParams).tab);
+  const sp=await searchParams; const tabKey = first(sp.tab);const page=Math.min(100000,Math.max(1,Math.floor(Number(first(sp.page))||1)));const range=parseRange({range:first(sp.range)??"all"});
   const tab = TABS.find((t) => t.key === tabKey) ?? TABS[0];
   const [payouts, fmt] = await Promise.all([
-    db.payout.findMany({ where: { status: { in: tab.statuses } }, orderBy: { createdAt: "desc" }, take: 100, include: { vendor: { select: { id: true, name: true, supportEmail: true, businessName: true } } } }),
+    db.payout.findMany({ where: { status: { in: tab.statuses },createdAt:{gte:range.from,lte:range.to} }, orderBy: { createdAt: "desc" }, take: 50,skip:(page-1)*50, include: { vendor: { select: { id: true, name: true, supportEmail: true, businessName: true } } } }),
     money(),
   ]);
-  const transfers = await db.connectTransfer.findMany({ orderBy: { createdAt: "desc" }, take: 100 });
-  const banks = await db.connectBankPayout.findMany({ orderBy: { updatedAt: "desc" }, take: 100 });
+  const transfers = await db.connectTransfer.findMany({where:{createdAt:{gte:range.from,lte:range.to}}, orderBy: { createdAt: "desc" }, take: 50,skip:(page-1)*50 });
+  const banks = await db.connectBankPayout.findMany({where:{updatedAt:{gte:range.from,lte:range.to}}, orderBy: { updatedAt: "desc" }, take: 50,skip:(page-1)*50 });
   return (
     <div>
-      <PageHeader title="Payouts" />
+      <PageHeader title="Payouts" /><nav className="mb-4 flex flex-wrap gap-4" aria-label="Payout date range">{["7d","30d","90d","365d","all"].map(k=><Link key={k} href={`/admin/payouts?tab=${tab.key}&range=${k}`} className="underline">{k}</Link>)}<Link href="/admin/reports" className="underline">Export payout reports</Link></nav>
       <div className="mb-4"><Notice tone="warn" title="Manual payouts">This section records transfers made outside Stripe Connect. Send the transfer through your bank or payment service, then record the reference here. “Paid” means a transfer was recorded by an administrator — not an automatic transfer.</Notice></div>
       <details className="card mb-4 p-4"><summary className="cursor-pointer font-semibold">Automatic Stripe transfers and bank deposits</summary><div className="table-wrap mt-4"><table className="table"><thead><tr><th>Vendor</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead><tbody>{transfers.map(t => <tr key={t.id}><td>{t.vendorId}</td><td>{fmt(t.amountCents)} {t.live ? "live" : "test"}</td><td>{t.status}{t.lastError && <p>{t.lastError}</p>}</td><td>{t.providerRef ?? "—"}</td></tr>)}{banks.map(p => <tr key={p.id}><td>{p.vendorId}</td><td>{fmt(p.amountCents)}</td><td>Bank: {p.status}</td><td>{p.id}</td></tr>)}</tbody></table></div></details>
       <nav className="mb-4 flex gap-1" aria-label="Filter payouts">
-        {TABS.map((t) => <Link key={t.key} href={`/admin/payouts?tab=${t.key}`} className={`rounded-full px-3 py-1.5 text-sm ${t.key === tab.key ? "bg-brand-700 text-white" : "bg-white hover:bg-sand"}`}>{t.label}</Link>)}
+        {TABS.map((t) => <Link key={t.key} href={`/admin/payouts?tab=${t.key}&range=${range.key}`} className={`rounded-full px-3 py-1.5 text-sm ${t.key === tab.key ? "bg-brand-700 text-white" : "bg-white hover:bg-sand"}`}>{t.label}</Link>)}
       </nav>
       {payouts.length === 0 ? <EmptyState title="No payouts here" /> : (
         <ul className="space-y-3">
@@ -70,6 +71,7 @@ export default async function AdminPayouts({ searchParams }: { searchParams: Pro
           })}
         </ul>
       )}
+      <nav className="mt-5 flex gap-4" aria-label="Payout history pages">{page>1&&<Link href={`/admin/payouts?tab=${tab.key}&range=${range.key}&page=${page-1}`}>Previous</Link>}{(payouts.length===50||transfers.length===50||banks.length===50)&&<Link href={`/admin/payouts?tab=${tab.key}&range=${range.key}&page=${page+1}`}>Next</Link>}</nav>
     </div>
   );
 }

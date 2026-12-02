@@ -9,6 +9,7 @@ import { JsonForm, type FormField } from "@/components/client/json-form";
 export const metadata: Metadata = { title: "Homepage & content" };
 
 const promoFields: FormField[] = [
+  {name:"imageUrl",label:"Campaign image",kind:"image",nullable:true,wide:true},
   { name: "title", label: "Title", required: true },
   { name: "body", label: "Text", kind: "textarea", required: true, wide: true },
   { name: "ctaLabel", label: "Button label", nullable: true },
@@ -101,7 +102,7 @@ export default async function AdminContent() {
                     Delete
                   </ActionButton>
                 </div>
-                <JsonForm method="PATCH" url={`/api/admin/promos/${p.id}`} columns={2} fields={promoFields} initial={{ title: p.title, body: p.body, ctaLabel: p.ctaLabel ?? "", ctaUrl: p.ctaUrl ?? "", sortOrder: String(p.sortOrder), isActive: p.isActive }} submitLabel="Save" success="Promo saved" />
+                <JsonForm method="PATCH" url={`/api/admin/promos/${p.id}`} columns={2} fields={promoFields} initial={{ imageUrl:p.imageUrl??"", title: p.title, body: p.body, ctaLabel: p.ctaLabel ?? "", ctaUrl: p.ctaUrl ?? "", sortOrder: String(p.sortOrder), isActive: p.isActive }} submitLabel="Save" success="Promo saved" />
               </li>
             ))}
           </ul>

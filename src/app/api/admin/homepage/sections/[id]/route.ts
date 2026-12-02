@@ -7,3 +7,5 @@ export const PATCH = api<{ id: string }>(async ({ actor, params, req }) => {
   const section = await updateHomepageSection(actor, params.id, input);
   return NextResponse.json({ section });
 });
+
+export const DELETE = api<{id:string}>(async({actor,params})=>{const {deleteHomepageSection}=await import("@/features/homepage-builder/service");await deleteHomepageSection(actor,params.id);return {ok:true};});

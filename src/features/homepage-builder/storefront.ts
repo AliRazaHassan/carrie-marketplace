@@ -1,7 +1,7 @@
 import type { HomepageSection, HeroSlide } from "@prisma/client";
 import { db } from "@/lib/db";
 import { searchProducts } from "@/features/catalog/service";
-import { listEnabledHomepageSections, listHeroSlides } from "./service";
+import { listHeroSlides } from "./service";
 
 export type SectionConfig = {
   source?: string;
@@ -25,9 +25,13 @@ function limitOf(section: HomepageSection, fallback: number) {
 }
 
 /** Loads homepage content driven by HomepageSection / HeroSlide. Falls back to legacy full layout when no sections exist. */
-export async function loadStorefrontHomepage() {
-  const [sections, slides] = await Promise.all([listEnabledHomepageSections(), listHeroSlides(false)]);
-  const useBuilder = sections.length > 0;
+export async function loadStorefrontHomepage(preview = false) {
+  const snapshot = await db.siteDocument.findUnique({where:{key:"homepage"}});
+  const live=(preview ? null : snapshot?.publishedJson) as unknown as {sections:HomepageSection[];slides:HeroSlide[]}|null;
+  const [draftSections,draftSlides]=live ? [live.sections,live.slides] : await Promise.all([db.homepageSection.findMany({orderBy:{sortOrder:"asc"}}),listHeroSlides(false)]);
+  const sections=draftSections.filter(s=>s.enabled).sort((a,b)=>a.sortOrder-b.sortOrder);
+  const slides=draftSlides.filter(s=>s.enabled).sort((a,b)=>a.sortOrder-b.sortOrder);
+  const useBuilder = !!live || draftSections.length > 0;
   const enabled = useBuilder ? new Set(sections.map((s) => s.key)) : null;
   const byKey = new Map(sections.map((s) => [s.key, s]));
   const order = useBuilder ? sections.map((s) => s.key) : DEFAULT_ORDER;
@@ -135,7 +139,9 @@ export async function loadStorefrontHomepage() {
       : Promise.resolve([]),
   ]);
 
+  const customProducts = Object.fromEntries(await Promise.all(sections.filter(s=>s.key.startsWith("custom_")&&cfg(s).source==="products").map(async s=>[s.key,await searchProducts({q:cfg(s).query,category:cfg(s).category,pageSize:limitOf(s,8)})] as const)));
   return {
+    customProducts,
     useBuilder,
     order,
     byKey,

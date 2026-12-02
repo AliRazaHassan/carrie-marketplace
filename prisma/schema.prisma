@@ -1,6 +1,23 @@
 // Carrie Miller Multivendor Marketplace — MySQL 8 schema (GreenGeeks-compatible)
 // All money is stored as integer minor units (cents). Rates are basis points (1 bp = 0.01%).
 
+model SiteDocument {
+  key String @id @db.VarChar(100)
+  draftJson Json
+  publishedJson Json?
+  previousJson Json?
+  revision Int @default(0)
+  publishedAt DateTime?
+  updatedAt DateTime @updatedAt
+}
+
+model StoredFile {
+  path String @id @db.VarChar(500)
+  mime String @db.VarChar(100)
+  data Bytes @db.LongBlob
+  createdAt DateTime @default(now())
+}
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -1203,3 +1220,4 @@ model ConnectBankPayout {
   updatedAt DateTime @updatedAt
   @@index([vendorId, updatedAt])
 }
+

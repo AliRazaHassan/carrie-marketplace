@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { publishedContent } from "@/features/site-content/service";
+import { APPEARANCE } from "@/features/site-content/schemas";
 import { HomeHero } from "@/components/client/home-hero";
 import { VendorSpotlight } from "@/components/client/vendor-spotlight";
 import { getPageSettings } from "@/lib/page-data";
@@ -10,9 +12,12 @@ import { MarketSection, MarketTrustBar, ShelfFrame } from "@/components/market-s
 import type { ProductCard as CatalogCard } from "@/features/catalog/service";
 import { loadStorefrontHomepage, sectionCopy } from "@/features/homepage-builder/storefront";
 
-export default async function HomePage() {
+export default async function HomePage({searchParams}:{searchParams:Promise<{preview?:string}>}) {
+  const requested=(await searchParams).preview === "1";
+  const preview=requested && (await (await import("@/lib/auth/server")).getActor())?.role === "ADMIN";
   const settings = await getPageSettings();
-  const data = await loadStorefrontHomepage();
+  const appearance = await publishedContent("appearance",APPEARANCE);
+  const data = await loadStorefrontHomepage(preview);
 
   const hasCatalog = data.newest.total > 0 || data.bestsellers.total > 0;
   const used = new Set<string>();
@@ -30,8 +35,7 @@ export default async function HomePage() {
   };
   const splitShelf = (items: CatalogCard[]) => {
     const fresh = reserve(items);
-    if (fresh.length < 4) return { ads: [] as CatalogCard[], grid: fresh };
-    return { ads: fresh.slice(0, 2), grid: fresh.slice(2) };
+    return { ads: [] as CatalogCard[], grid: fresh };
   };
   const heroPicks = reserve(
     [...data.bestsellers.items, ...data.newest.items, ...data.fitness.items, ...data.recovery.items],
@@ -81,7 +85,8 @@ export default async function HomePage() {
         <HomeHero
           headline={heroHeadline}
           subheadline={heroSubheadline}
-          sceneImage="/brand/hero-host.jpg"
+          sceneImage={heroSlide?.desktopImageUrl || "/brand/hero-host.jpg"}
+          slides={data.slides.map(s=>({headline:s.headline,subheadline:s.subheadline,ctaLabel:s.ctaLabel,ctaUrl:s.ctaUrl,desktopImageUrl:s.desktopImageUrl,mobileImageUrl:s.mobileImageUrl,overlayIntensity:s.overlayIntensity}))}
           products={heroProducts}
           primaryHref={heroPrimaryHref}
           primaryLabel={heroPrimaryLabel}
@@ -129,24 +134,12 @@ export default async function HomePage() {
             tone="band"
           >
             <ShelfFrame
-              left={{ href: "/products?category=fitness-equipment", image: "/brand/ad-fitness.jpg", kicker: "Ad", title: "Train at home" }}
-              right={{ href: "/products?category=recovery-self-care", image: "/brand/ad-recovery.jpg", kicker: "Ad", title: "Recover after" }}
+
             >
               <ProductGrid items={bestShelf.grid} layout="shelf" />
             </ShelfFrame>
           </MarketSection>
-          <section className="container-page py-6">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Link href="/products?category=fitness-equipment" className="rounded-2xl bg-brand-900 px-6 py-6 text-white">
-                <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-300">Shop the floor</div>
-                <div className="mt-1 font-display text-xl font-semibold">Gym gear, ready to ship</div>
-              </Link>
-              <Link href="/products?category=recovery-self-care" className="rounded-2xl bg-sky-100 px-6 py-6 text-brand-950 ring-1 ring-sky-200">
-                <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-brand-600">After the session</div>
-                <div className="mt-1 font-display text-xl font-semibold">Recovery tools on white</div>
-              </Link>
-            </div>
-          </section>
+
         </>
       ) : null,
 
@@ -242,10 +235,10 @@ export default async function HomePage() {
         </MarketSection>
       ) : null,
 
-    vendors: spotlight.length > 0 ? <VendorSpotlight vendors={spotlight} /> : null,
+    vendors: spotlight.length > 0 ? <VendorSpotlight vendors={spotlight} {...sectionCopy(data.byKey.get("vendors"),"Featured shops","Independent shops with live listings.")} /> : null,
 
     testimonials:
-      data.testimonials.length > 0 ? (
+      appearance.showTestimonials && data.testimonials.length > 0 ? (
         <MarketSection
           {...sectionCopy(data.byKey.get("testimonials"), "From real shoppers", "Feedback from buyers on this marketplace.")}
           tone="band"
@@ -358,8 +351,19 @@ export default async function HomePage() {
     ) : null,
   };
 
+  for(const section of data.byKey.values()) {
+    if(!section.key.startsWith("custom_")) continue;
+    const copy=sectionCopy(section,section.title);
+    blocks[section.key]=<MarketSection key={section.key} {...copy}>
+      {section.imageUrl&&<img src={section.imageUrl} alt="" className="mb-4 max-h-96 w-full rounded-2xl object-cover"/>}
+      {section.description&&<p className="mb-4 whitespace-pre-line text-ink-soft">{section.description}</p>}
+      {data.customProducts[section.key]&&<ProductGrid items={data.customProducts[section.key].items}/>}
+      {section.ctaUrl&&<ButtonLink href={section.ctaUrl}>{section.ctaLabel||"Browse products"}</ButtonLink>}
+    </MarketSection>;
+  }
   return (
     <>
+      {preview&&<div className="container-page rounded-xl bg-warn-50 p-4 text-warn-700">Admin preview · these layout and hero drafts are not published.</div>}
       {data.order.map((key) => (
         <div key={key}>{blocks[key] ?? null}</div>
       ))}

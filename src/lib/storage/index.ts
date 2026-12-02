@@ -1,5 +1,6 @@
+import { db } from "@/lib/db";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { randomToken } from "@/lib/auth/tokens";
 import { AppError } from "@/lib/errors";
@@ -82,11 +83,10 @@ export async function storeImage(scope: string, buf: Buffer): Promise<{ url: str
   const kind = sniffImage(buf);
   if (!kind) throw new AppError("VALIDATION_FAILED", "Upload a JPEG, PNG, WebP or GIF image");
   assertSafeScope(scope);
-  const dir = path.join(uploadRoot(), scope);
-  await mkdir(dir, { recursive: true });
   const name = `${randomToken(12)}.${kind.ext}`;
-  await writeFile(path.join(dir, name), buf);
-  return { url: `/uploads/${scope}/${name}`, mime: kind.mime, bytes: buf.length };
+  const storagePath = `${scope}/${name}`;
+  await db.storedFile.create({data:{path:storagePath,mime:kind.mime,data:new Uint8Array(buf)}});
+  return { url: `/uploads/${storagePath}`, mime: kind.mime, bytes: buf.length };
 }
 
 /**
@@ -106,22 +106,25 @@ export async function storePrivateAttachment(
   if (!/^[a-z0-9_-]+$/i.test(conversationId)) throw new AppError("VALIDATION_FAILED", "Invalid conversation");
   const relativeDir = path.posix.join("private", "chat", conversationId);
   assertSafeScope(relativeDir);
-  const dir = path.join(uploadRoot(), ...relativeDir.split("/"));
-  await mkdir(dir, { recursive: true });
   const name = `${randomToken(16)}.${kind.ext}`;
   const storageKey = `${relativeDir}/${name}`;
-  await writeFile(path.join(dir, name), buf);
+  await db.storedFile.create({data:{path:storageKey,mime:kind.mime,data:new Uint8Array(buf)}});
   const sha256 = createHash("sha256").update(buf).digest("hex");
   return { storageKey, mime: kind.mime, bytes: buf.length, sha256, ext: kind.ext };
 }
 
 export async function readPrivateAttachment(storageKey: string): Promise<Buffer | null> {
   if (!storageKey.startsWith("private/") || storageKey.includes("..") || storageKey.includes("\\")) return null;
+  const asset = await db.storedFile.findUnique({where:{path:storageKey}});
+  if(asset) return Buffer.from(asset.data);
   const root = uploadRoot();
   const file = path.resolve(root, ...storageKey.split("/"));
   if (!file.startsWith(root + path.sep)) return null;
   try {
-    return await readFile(file);
+    const data=await readFile(file);
+    const kind=sniffChatAttachment(data,file);
+    if(kind&&data.length<=MAX_CHAT_ATTACHMENT_BYTES) await db.storedFile.upsert({where:{path:storageKey},create:{path:storageKey,mime:kind.mime,data:new Uint8Array(data)},update:{}});
+    return data;
   } catch {
     return null;
   }
@@ -135,8 +138,12 @@ export async function readUpload(segments: string[]): Promise<{ data: Buffer; mi
   const ext = path.extname(file).slice(1).toLowerCase();
   const mime = MIME_BY_EXT[ext];
   if (!mime || ext === "pdf" || ext === "doc" || ext === "docx" || ext === "txt") return null;
+  const asset = await db.storedFile.findUnique({where:{path:segments.join("/")}});
+  if(asset) return {data:Buffer.from(asset.data),mime:asset.mime};
   try {
-    return { data: await readFile(file), mime };
+    const data=await readFile(file);
+    if(data.length<=MAX_UPLOAD_BYTES) await db.storedFile.upsert({where:{path:segments.join("/")},create:{path:segments.join("/"),mime,data:new Uint8Array(data)},update:{}});
+    return { data, mime };
   } catch {
     return null;
   }

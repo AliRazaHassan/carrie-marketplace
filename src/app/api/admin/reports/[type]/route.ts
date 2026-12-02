@@ -25,6 +25,12 @@ export const GET = api<{ type: string }>(async ({ req, actor, params }) => {
   } else if (params.type === "payouts") {
     const payouts = await db.payout.findMany({ where: { createdAt: { gte: range.from, lte: range.to } }, include: { vendor: { select: { name: true } } }, orderBy: { createdAt: "asc" } });
     rows = payouts.map((p) => ({ vendor: p.vendor.name, amount: cents(p.amountCents), currency: p.currency, status: p.status, method: p.method, reference: p.reference, created: p.createdAt.toISOString(), paid: p.paidAt?.toISOString() ?? null }));
+  } else if (params.type === "connect-transfers") {
+    const transfers=await db.connectTransfer.findMany({where:{createdAt:{gte:range.from,lte:range.to}},orderBy:{createdAt:"asc"}});
+    rows=transfers.map(t=>({vendor_id:t.vendorId,amount:cents(t.amountCents),currency:t.currency,status:t.status,mode:t.live?"live":"test",reference:t.providerRef,error:t.lastError,created:t.createdAt.toISOString()}));
+  } else if (params.type === "bank-payouts") {
+    const payouts=await db.connectBankPayout.findMany({where:{updatedAt:{gte:range.from,lte:range.to}},orderBy:{updatedAt:"asc"}});
+    rows=payouts.map(p=>({vendor_id:p.vendorId,amount:cents(p.amountCents),currency:p.currency,status:p.status,reference:p.id,updated:p.updatedAt.toISOString()}));
   } else if (params.type === "reconciliation") {
     const payments = await db.payment.findMany({ where: { createdAt: { gte: range.from, lte: range.to } }, include: { order: { select: { number: true, totalCents: true, refundedCents: true, paymentStatus: true } } }, orderBy: { createdAt: "asc" } });
     rows = payments.map((p) => ({ order: p.order.number, provider: p.provider, provider_ref: p.providerRef, payment_ref: p.providerPaymentRef, status: p.status, amount: cents(p.amountCents), order_total: cents(p.order.totalCents), refunded: cents(p.order.refundedCents), order_payment_status: p.order.paymentStatus, matches: p.status === "SUCCEEDED" ? (p.amountCents === p.order.totalCents ? "yes" : "NO") : "-" }));

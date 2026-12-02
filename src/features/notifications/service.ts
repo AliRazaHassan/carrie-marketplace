@@ -1,3 +1,4 @@
+import { renderEditableEmail, emailTemplateSchema } from "./editable-templates";
 import type { Prisma } from "@prisma/client";
 import { db, type DbClient } from "@/lib/db";
 import { logger } from "@/lib/logger";
@@ -20,7 +21,9 @@ export async function enqueue(
   client: DbClient,
   n: { userId?: string | null; toEmail: string; template: TemplateName; data: Record<string, string | number | null | undefined>; dedupeKey: string },
 ) {
-  const { subject, body } = TEMPLATES[n.template](n.data);
+  const doc=await client.siteDocument.findUnique({where:{key:`mail.${n.template}`}});
+  const parsed=emailTemplateSchema(n.template).safeParse(doc?.publishedJson);
+  const { subject, body } = parsed.success ? renderEditableEmail(parsed.data,n.data) : TEMPLATES[n.template](n.data);
   await client.notification.createMany({
     data: [{ userId: n.userId ?? null, toEmail: n.toEmail, template: n.template, subject, body, payload: n.data as Prisma.InputJsonValue, dedupeKey: n.dedupeKey }],
     skipDuplicates: true,

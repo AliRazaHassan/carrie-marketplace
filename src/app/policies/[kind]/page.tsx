@@ -1,3 +1,4 @@
+import { publishedContent } from "@/features/site-content/service";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -31,7 +32,8 @@ export async function generateMetadata({ params }: { params: Promise<{ kind: str
     shippingPolicy: s.shippingPolicy,
     returnPolicy: s.returnPolicy,
   })[kind];
-  return { title: doc.title, description: doc.summary };
+  const saved=await publishedContent<{title:string;summary:string}|null>(`policy.${kind}`,null);
+  return { title: saved?.title??doc.title, description:saved?.summary??doc.summary };
 }
 
 export default async function PolicyPage({ params }: { params: Promise<{ kind: string }> }) {
@@ -45,11 +47,13 @@ export default async function PolicyPage({ params }: { params: Promise<{ kind: s
     shippingPolicy: s.shippingPolicy,
     returnPolicy: s.returnPolicy,
   });
-  const doc = docs[kind];
+  let doc = docs[kind];
+  const saved=await publishedContent<{title:string;summary:string;body:string;approved:boolean}|null>(`policy.${kind}`,null);
+  if(saved) doc={...doc,title:saved.title,summary:saved.summary,updatedLabel:saved.approved?"Published marketplace policy":"Draft · pending owner approval",sections:[{id:"policy",title:saved.title,body:saved.body}]};
 
   return (
     <div className="relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,rgba(161,98,7,0.14),transparent_55%)]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,rgba(70,130,190,0.12),transparent_55%)]" />
       <div className="container-page relative max-w-4xl py-12 sm:py-16">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-600">{doc.eyebrow}</p>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">{doc.title}</h1>
@@ -73,11 +77,11 @@ export default async function PolicyPage({ params }: { params: Promise<{ kind: s
           ))}
         </nav>
 
-        <div className="mt-6">
+        {!saved?.approved&&<div className="mt-6">
           <Notice tone="warn" title="Pending counsel review">
             This is operational template wording for the demo marketplace. Replace with jurisdiction-specific text approved by the marketplace owner’s legal advisor before a real launch.
           </Notice>
-        </div>
+        </div>}
 
         <div className="mt-8">
           <PolicyAccordion sections={doc.sections} />

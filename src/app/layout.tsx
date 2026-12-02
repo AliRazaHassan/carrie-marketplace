@@ -1,3 +1,6 @@
+import { publishedContent } from "@/features/site-content/service";
+import { APPEARANCE } from "@/features/site-content/schemas";
+import type { CSSProperties } from "react";
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, Outfit } from "next/font/google";
 import "./globals.css";
@@ -34,8 +37,9 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [settings, cart, actor] = await Promise.all([getPageSettings(), getPageCart(), getActor()]);
+  const appearance=await publishedContent("appearance",APPEARANCE);
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable}`}>
+    <html style={{"--color-paper":appearance.background,"--color-sand":appearance.band,"--color-line":appearance.border} as CSSProperties} lang="en" className={`${sans.variable} ${display.variable}`}>
       <body className={`${sans.className} flex min-h-dvh flex-col`}>
         <ToastProvider>
           <StorefrontProvider initialCart={cart} signedIn={!!actor} baseCurrency={settings.currency} freeShippingCents={settings.freeShippingThresholdCents}>

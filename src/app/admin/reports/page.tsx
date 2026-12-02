@@ -7,6 +7,8 @@ import { buttonClass, Card, PageHeader } from "@/components/ui";
 export const metadata: Metadata = { title: "Reports" };
 
 const REPORTS = [
+  {type:"connect-transfers",title:"Stripe Connect transfers",description:"Platform-to-connected-account transfers. These are separate from bank deposits."},
+  {type:"bank-payouts",title:"Connected bank payouts",description:"Bank payout events and their current status."},
   { type: "orders", title: "Orders", description: "Every order with status, totals, shipping, tax and refunds." },
   { type: "commissions", title: "Commissions by vendor", description: "Gross sales, marketplace commission and vendor net from the ledger (refunds included)." },
   { type: "payouts", title: "Payouts", description: "Payout requests and manually recorded payments with references." },

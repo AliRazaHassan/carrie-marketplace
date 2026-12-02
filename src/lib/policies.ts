@@ -75,7 +75,7 @@ export function buildPolicyDocs(ctx: {
         {
           id: "share",
           title: "Sharing",
-          body: "We share necessary order and shipping details with the shops that must fulfil your purchase, and with payment, hosting, and email providers that process data on our behalf under contractual safeguards. We may disclose information when required by law.",
+          body: "We share necessary order and shipping details with the shops that must fulfil your purchase, and with payment, hosting, email, and AI assistant providers that process data on our behalf under contractual safeguards. Assistant questions and relevant catalog context may be processed by our AI provider to generate replies. Avoid including payment details or sensitive personal information in chat. We may disclose information when required by law.",
         },
         {
           id: "rights",
@@ -183,7 +183,7 @@ export function buildPolicyDocs(ctx: {
         {
           id: "process",
           title: "How to request a return",
-          body: "Open the order in your account, select the item, and submit a return request with a reason. The selling shop reviews the request. Approved returns receive return instructions; refunds are issued after the seller confirms receipt or as otherwise approved by marketplace operations.",
+          body: "Open the order in your account, select the item, and submit a return request with a reason. Marketplace operations reviews the request with the selling shop. Approved returns receive return instructions; marketplace administrators authorize refunds to the original payment method after the required checks.",
         },
         {
           id: "condition",
@@ -251,7 +251,7 @@ export function buildPolicyDocs(ctx: {
         {
           id: "fees",
           title: "Fees & payouts",
-          body: "Marketplace commission and payout holds follow Admin settings. Payouts are recorded manually unless otherwise configured. Chargebacks or refunds may be deducted from future payouts.",
+          body: "Marketplace commission and payout holds follow Admin settings. Eligible vendors may onboard through Stripe Connect for cleared-earnings transfers and bank payout tracking when enabled. Manual payouts are separately recorded with a transfer reference. A platform-to-Stripe transfer is not confirmation of a bank deposit. Chargebacks or refunds may be deducted from future payouts.",
         },
         {
           id: "returns-duty",
@@ -281,7 +281,7 @@ export function buildPolicyDocs(ctx: {
         {
           id: "respond",
           title: "Respond to requests",
-          body: "Review return requests promptly from your vendor orders tools. Approve eligible returns, provide a return address, and update the order. If you decline, give a clear reason consistent with published policy.",
+          body: "Review return issues promptly with marketplace operations. Provide a return address and relevant order information. Marketplace administrators authorize refund decisions and payment processing; vendors must provide a clear reason for any disputed request.",
         },
         {
           id: "refunds",

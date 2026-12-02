@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { parseRange } from "@/features/admin/overview";
 import { ConnectPayoutPanel } from "@/components/connect-payout-panel";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
@@ -9,16 +11,17 @@ import { PayoutRequestForm } from "@/components/client/payout-request";
 
 export const metadata: Metadata = { title: "Earnings & payouts" };
 
-export default async function VendorEarnings() {
+export default async function VendorEarnings({searchParams}:{searchParams:Promise<{range?:string;page?:string}>}) {
+  const sp=await searchParams;const range=parseRange({range:sp.range??"all"});const page=Math.min(100000,Math.max(1,Math.floor(Number(sp.page)||1)));
   const actor = await requireOperatingVendorPage("/vendor/earnings");
   const settings = await getPageSettings();
   const [balance, fmt, payouts, ledger] = await Promise.all([
     getVendorBalance(actor.vendorId),
     money(),
-    db.payout.findMany({ where: { vendorId: actor.vendorId }, orderBy: { createdAt: "desc" }, take: 30 }),
-    db.vendorLedgerEntry.findMany({ where: { vendorId: actor.vendorId }, orderBy: { createdAt: "desc" }, take: 50 }),
+    db.payout.findMany({ where: { vendorId: actor.vendorId,createdAt:{gte:range.from,lte:range.to} }, orderBy: { createdAt: "desc" }, take: 25,skip:(page-1)*25 }),
+    db.vendorLedgerEntry.findMany({ where: { vendorId: actor.vendorId,createdAt:{gte:range.from,lte:range.to} }, orderBy: { createdAt: "desc" }, take: 50,skip:(page-1)*50 }),
   ]);
-  const openPayout = payouts.some((p) => p.status === "PENDING" || p.status === "APPROVED");
+  const openPayout = await db.payout.count({where:{vendorId:actor.vendorId,status:{in:["PENDING","APPROVED"]}}})>0;
   return (
     <div className="space-y-6">
       <PageHeader title="Earnings & payouts" description={`Earnings clear ${settings.payoutHoldDays} days after payment. Minimum payout ${fmt(settings.minimumPayoutCents)}.`} />
@@ -28,6 +31,7 @@ export default async function VendorEarnings() {
         <Stat label="Requested / approved" value={fmt(balance.reservedForPayoutsCents)} />
         <Stat label="Paid out (lifetime)" value={fmt(balance.paidOutCents)} />
       </div>
+      <nav className="flex flex-wrap gap-4" aria-label="Earnings date range">{["7d","30d","90d","365d","all"].map(k=><Link key={k} href={`/vendor/earnings?range=${k}`} aria-current={range.key===k?"page":undefined} className="underline">{k}</Link>)}<Link href={`/api/vendor/reports/ledger?range=${range.key}`} className="underline">Export ledger CSV</Link><Link href="/api/vendor/reports/payouts" className="underline">Export payouts CSV</Link></nav>
       <ConnectPayoutPanel vendorId={actor.vendorId} />
       <Card title="Request a manual payout">
         <Notice tone="neutral">Payouts are sent manually by the marketplace team using the payout details agreed with you. A payout shows “Paid” only after the team records the transfer reference.</Notice>
@@ -43,7 +47,7 @@ export default async function VendorEarnings() {
           </table></div>
         )}
       </Card>
-      <Card title="Ledger (latest 50 entries)">
+      <Card title={`Ledger · page ${page}`}>
         {ledger.length === 0 ? <EmptyState title="No ledger entries yet" description="Entries appear when an order is paid." /> : (
           <div className="table-wrap"><table className="table">
             <thead><tr><th>Date</th><th>Type</th><th>Gross</th><th>Commission</th><th>Net</th><th>Clears</th></tr></thead>
@@ -51,6 +55,7 @@ export default async function VendorEarnings() {
           </table></div>
         )}
       </Card>
+      <nav aria-label="History pages" className="flex gap-5">{page>1&&<Link href={`/vendor/earnings?range=${range.key}&page=${page-1}`}>Previous</Link>}{(ledger.length===50||payouts.length===25)&&<Link href={`/vendor/earnings?range=${range.key}&page=${page+1}`}>Next</Link>}</nav>
     </div>
   );
 }

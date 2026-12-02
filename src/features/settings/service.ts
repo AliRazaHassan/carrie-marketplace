@@ -19,7 +19,7 @@ export const DEFAULT_SETTINGS = {
   id: 1,
   marketplaceName: "Abundance Exchange",
   tagline: "Health, wellness & fitness bestsellers from independent makers.",
-  supportEmail: "support@example.com",
+  supportEmail: "care@abundancexchange.com",
   currency: "USD",
   shippingFlatPerVendorCents: 599,
   freeShippingThresholdCents: 7500,

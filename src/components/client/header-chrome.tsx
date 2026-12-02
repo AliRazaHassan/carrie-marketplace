@@ -10,12 +10,14 @@ type Actor = { name: string; role: "CUSTOMER" | "VENDOR" | "ADMIN"; vendorStatus
 
 export function HeaderChrome({
   brand,
+  logoUrl,
   storeLinks,
   categories,
   cartCount,
   actor,
 }: {
   brand: string;
+  logoUrl?: string;
   storeLinks: { href: string; label: string }[];
   categories: { name: string; slug: string }[];
   cartCount: number;
@@ -35,7 +37,7 @@ export function HeaderChrome({
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 shadow-[0_1px_0_rgba(15,23,42,0.04)] backdrop-blur-md">
       <div className="container-page flex h-[4.25rem] min-w-0 items-center gap-2 overflow-x-clip sm:gap-3">
         <MobileMenu links={[...links, ...(onDash ? [] : categories.map((c) => ({ href: `/products?category=${c.slug}`, label: c.name })))]} />
-        <BrandLogo size="nav" />
+        <BrandLogo size="nav" src={logoUrl} />
         <span className="sr-only">{brand}</span>
         <nav aria-label="Main" className="ml-3 hidden min-w-0 items-center gap-0.5 lg:flex">
           {links.map((l) => (

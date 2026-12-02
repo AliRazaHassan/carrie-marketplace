@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Heart, ShoppingBag } from "lucide-react";
 import { useStorefront } from "./storefront-provider";
@@ -19,6 +20,7 @@ export function HomeHero({
   products,
   primaryHref,
   primaryLabel,
+  slides = [],
 }: {
   headline: string;
   subheadline: string;
@@ -26,21 +28,30 @@ export function HomeHero({
   products: HeroProduct[];
   primaryHref: string;
   primaryLabel: string;
+  slides?: {headline:string;subheadline:string|null;ctaLabel:string|null;ctaUrl:string|null;desktopImageUrl:string|null;mobileImageUrl:string|null;overlayIntensity:number}[];
 }) {
   const { wished, toggleWish, openQuickView } = useStorefront();
   const picks = products.slice(0, 2);
+  const [index,setIndex]=useState(0);
+  const slide=slides[Math.min(index,slides.length-1)];
+  headline=slide?.headline||headline; subheadline=slide?.subheadline??subheadline;
+  primaryHref=slide?.ctaUrl||primaryHref; primaryLabel=slide?.ctaLabel||primaryLabel;
+  sceneImage=slide?.desktopImageUrl||sceneImage;
 
   return (
     <section className="bg-paper">
       <div className={`mx-auto grid max-w-7xl gap-5 px-4 py-4 sm:px-6 lg:py-7 ${picks.length ? "lg:grid-cols-[minmax(0,2.4fr)_minmax(16rem,1fr)]" : ""}`}>
         <div className="relative isolate flex min-h-64 items-center overflow-hidden rounded-3xl bg-brand-900 text-white sm:min-h-80 lg:min-h-100">
+          <picture>
+          {slide?.mobileImageUrl&&<source media="(max-width: 639px)" srcSet={slide.mobileImageUrl}/>}
           <img
             src={sceneImage}
             alt=""
             fetchPriority="high"
             className="absolute inset-y-0 right-0 -z-20 h-full w-[42%] object-cover object-[58%_24%] sm:w-[58%] lg:w-[66%]"
           />
-          <div className="absolute inset-y-0 right-0 -z-10 w-[43%] bg-gradient-to-r from-brand-900 via-brand-900/30 to-transparent sm:w-[59%] lg:w-[67%]" />
+          </picture>
+          <div style={{opacity:slide ? slide.overlayIntensity/100 : 1}} className="absolute inset-y-0 right-0 -z-10 w-[43%] bg-gradient-to-r from-brand-900 via-brand-900/30 to-transparent sm:w-[59%] lg:w-[67%]" />
           <div className="w-[72%] px-5 py-6 sm:w-[62%] sm:p-8 lg:p-10">
             <h1 className="text-[clamp(1.5rem,5vw,2.25rem)] font-semibold leading-tight tracking-tight lg:text-5xl">{headline}</h1>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/85 sm:text-base">{subheadline}</p>
@@ -48,6 +59,7 @@ export function HomeHero({
               {primaryLabel}
               <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
             </Link>
+            {slides.length>1&&<div className="mt-4 flex gap-2" aria-label="Hero slides">{slides.map((s,i)=><button key={i} type="button" aria-label={`Show slide ${i+1}`} aria-pressed={index===i} onClick={()=>setIndex(i)} className="min-h-10 min-w-10 rounded-full border border-white/60 px-3">{i+1}</button>)}</div>}
           </div>
         </div>
 
