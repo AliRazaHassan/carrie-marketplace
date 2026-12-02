@@ -3,7 +3,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPageSettings } from "@/lib/page-data";
-import { buildPolicyDocs, isPolicyKind, POLICY_KINDS, type PolicyKind } from "@/lib/policies";
+import {
+  buildPolicyDocs,
+  isPolicyKind,
+  POLICY_KINDS,
+  type PolicyKind,
+} from "@/lib/policies";
 import { PolicyAccordion } from "@/components/client/policy-accordion";
 import { Notice } from "@/components/ui";
 
@@ -21,7 +26,11 @@ export function generateStaticParams() {
   return POLICY_KINDS.map((kind) => ({ kind }));
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ kind: string }> }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ kind: string }>;
+}): Promise<Metadata> {
   const kind = (await params).kind;
   if (!isPolicyKind(kind)) return { title: "Policy" };
   const s = await getPageSettings();
@@ -32,11 +41,21 @@ export async function generateMetadata({ params }: { params: Promise<{ kind: str
     shippingPolicy: s.shippingPolicy,
     returnPolicy: s.returnPolicy,
   })[kind];
-  const saved=await publishedContent<{title:string;summary:string}|null>(`policy.${kind}`,null);
-  return { title: saved?.title??doc.title, description:saved?.summary??doc.summary };
+  const saved = await publishedContent<{
+    title: string;
+    summary: string;
+  } | null>(`policy.${kind}`, null);
+  return {
+    title: saved?.title ?? doc.title,
+    description: saved?.summary ?? doc.summary,
+  };
 }
 
-export default async function PolicyPage({ params }: { params: Promise<{ kind: string }> }) {
+export default async function PolicyPage({
+  params,
+}: {
+  params: Promise<{ kind: string }>;
+}) {
   const kind = (await params).kind;
   if (!isPolicyKind(kind)) notFound();
   const s = await getPageSettings();
@@ -48,19 +67,42 @@ export default async function PolicyPage({ params }: { params: Promise<{ kind: s
     returnPolicy: s.returnPolicy,
   });
   let doc = docs[kind];
-  const saved=await publishedContent<{title:string;summary:string;body:string;approved:boolean}|null>(`policy.${kind}`,null);
-  if(saved) doc={...doc,title:saved.title,summary:saved.summary,updatedLabel:saved.approved?"Published marketplace policy":"Draft · pending owner approval",sections:[{id:"policy",title:saved.title,body:saved.body}]};
+  const saved = await publishedContent<{
+    title: string;
+    summary: string;
+    body: string;
+    approved: boolean;
+  } | null>(`policy.${kind}`, null);
+  if (saved)
+    doc = {
+      ...doc,
+      title: saved.title,
+      summary: saved.summary,
+      updatedLabel: saved.approved
+        ? "Published marketplace policy"
+        : "Draft · pending owner approval",
+      sections: [{ id: "policy", title: saved.title, body: saved.body }],
+    };
 
   return (
     <div className="relative overflow-hidden">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,rgba(70,130,190,0.12),transparent_55%)]" />
       <div className="container-page relative max-w-4xl py-12 sm:py-16">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-600">{doc.eyebrow}</p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">{doc.title}</h1>
-        <p className="mt-4 max-w-2xl text-base text-ink-soft sm:text-lg">{doc.summary}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-600">
+          {doc.eyebrow}
+        </p>
+        <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
+          {doc.title}
+        </h1>
+        <p className="mt-4 max-w-2xl text-base text-ink-soft sm:text-lg">
+          {doc.summary}
+        </p>
         <p className="mt-2 text-xs text-muted">{doc.updatedLabel}</p>
 
-        <nav aria-label="Policy pages" className="mt-8 flex gap-2 overflow-x-auto pb-1">
+        <nav
+          aria-label="Policy pages"
+          className="mt-8 flex gap-2 overflow-x-auto pb-1"
+        >
           {NAV.map((item) => (
             <Link
               key={item.kind}
@@ -77,22 +119,39 @@ export default async function PolicyPage({ params }: { params: Promise<{ kind: s
           ))}
         </nav>
 
-        {!saved?.approved&&<div className="mt-6">
-          <Notice tone="warn" title="Pending counsel review">
-            This is operational template wording for the demo marketplace. Replace with jurisdiction-specific text approved by the marketplace owner’s legal advisor before a real launch.
-          </Notice>
-        </div>}
+        {!saved?.approved && (
+          <div className="mt-6">
+            <Notice tone="warn" title="Pending counsel review">
+              This is operational template wording for the demo marketplace.
+              Replace with jurisdiction-specific text approved by the
+              marketplace owner’s legal advisor before a real launch.
+            </Notice>
+          </div>
+        )}
 
         <div className="mt-8">
           <PolicyAccordion sections={doc.sections} />
         </div>
 
-        {doc.footerNote && <p className="mt-6 text-sm text-muted">{doc.footerNote}</p>}
+        {doc.footerNote && (
+          <p className="mt-6 text-sm text-muted">{doc.footerNote}</p>
+        )}
 
         <p className="mt-10 text-sm text-muted">
-          Need help? <Link href="/support" className="font-medium text-ink underline-offset-2 hover:underline">Contact support</Link>
+          Need help?{" "}
+          <Link
+            href="/support"
+            className="font-medium text-ink underline-offset-2 hover:underline"
+          >
+            Contact support
+          </Link>
           {" · "}
-          <a href={`mailto:${s.supportEmail}`} className="font-medium text-ink underline-offset-2 hover:underline">{s.supportEmail}</a>
+          <a
+            href={`mailto:${s.supportEmail}`}
+            className="font-medium text-ink underline-offset-2 hover:underline"
+          >
+            {s.supportEmail}
+          </a>
         </p>
       </div>
     </div>

@@ -1,6 +1,7 @@
 # Launch audit remediation
 
 ## Implemented in this change
+
 - Blue page/band/border defaults; owner-managed logo and colors.
 - Editable header/footer menus; safe local/HTTPS destinations.
 - Homepage section creation/removal, copy, media, links, order and bounded product source filters.
@@ -16,6 +17,7 @@
 - Placeholder support@example.com migrated to the authorized care@abundancexchange.com only; custom addresses preserved.
 
 ## Controls
+
 Admin → Website customization: appearance, navigation, footer, policies, email templates.
 Admin → Homepage: save draft edits, preview, then publish layout and hero together.
 Admin → Content: campaigns, testimonials and journal. These edits retain their existing immediate-save/publish semantics.
@@ -23,11 +25,13 @@ Admin → Integrations: SMTP server, sending identity, keys, verification and au
 Vendor → Products / Store settings: product photos and shop logo/banner uploads.
 
 ## Verification and limits
+
 Run typecheck, lint, unit/integration tests, build and desktop/mobile Playwright on the release candidate.
 Existing tests cover vendor image upload and product moderation. New tests cover durable storage, private-file isolation, upload size/content/auth restrictions, CMS authorization/revision control, publish separation and email-template runtime.
 Storage writes are now in MySQL, consuming existing database disk space. Existing local files already lost on an earlier deployment cannot be recovered by this change; re-upload originals. Legacy disk files are readable but not automatically copied until accessed (see storage code).
 
 ## External launch acceptance still required
+
 - Owner-reviewed policy/business wording, authentic testimonials and real approved vendor/supplement inventory.
 - Google account popup completion with the owner's authorized test identity.
 - Real inbox delivery checks for transactional notifications (SMTP connection verification alone is not delivery).

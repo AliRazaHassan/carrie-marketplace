@@ -7,15 +7,22 @@ import type { ProductCard as Card } from "@/features/catalog/service";
 import { useStorefront } from "./client/storefront-provider";
 
 export function ProductCard({ p }: { p: Card }) {
-  const { format, approximate, wished, toggleWish, openQuickView, prefetchQuickView } = useStorefront();
+  const {
+    format,
+    approximate,
+    wished,
+    toggleWish,
+    openQuickView,
+    prefetchQuickView,
+  } = useStorefront();
   const reduce = useReducedMotion();
   const saved = wished(p.slug);
   return (
     <motion.article
       className="group relative flex flex-col"
       data-testid="product-card"
-      onMouseEnter={()=>prefetchQuickView(p.slug)}
-      onFocus={()=>prefetchQuickView(p.slug)}
+      onMouseEnter={() => prefetchQuickView(p.slug)}
+      onFocus={() => prefetchQuickView(p.slug)}
       whileHover={reduce ? undefined : { y: -3 }}
       transition={{ type: "spring", stiffness: 340, damping: 26 }}
     >
@@ -28,7 +35,9 @@ export function ProductCard({ p }: { p: Card }) {
             className="h-full w-full object-contain p-3 transition duration-500 group-hover:scale-[1.04]"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-sm text-muted">No image</div>
+          <div className="flex h-full items-center justify-center text-sm text-muted">
+            No image
+          </div>
         )}
         {p.onSale && (
           <span className="absolute left-2.5 top-2.5 rounded-md bg-brand-800 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
@@ -38,11 +47,16 @@ export function ProductCard({ p }: { p: Card }) {
         <button
           type="button"
           aria-pressed={saved}
-          aria-label={saved ? `Remove ${p.title} from wishlist` : `Save ${p.title}`}
+          aria-label={
+            saved ? `Remove ${p.title} from wishlist` : `Save ${p.title}`
+          }
           onClick={() => toggleWish(p.slug, p.title)}
           className="absolute right-2.5 top-2.5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white text-brand-900 shadow-md ring-1 ring-black/5"
         >
-          <Heart className={`h-4 w-4 ${saved ? "fill-brand-800 text-brand-800" : ""}`} aria-hidden />
+          <Heart
+            className={`h-4 w-4 ${saved ? "fill-brand-800 text-brand-800" : ""}`}
+            aria-hidden
+          />
         </button>
         <button
           type="button"
@@ -53,9 +67,14 @@ export function ProductCard({ p }: { p: Card }) {
         </button>
       </div>
       <div className="mt-3 flex flex-1 flex-col px-0.5">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-500">{p.vendorName}</div>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-500">
+          {p.vendorName}
+        </div>
         <h3 className="mt-1 line-clamp-2 text-[0.95rem] font-semibold leading-snug text-ink">
-          <Link href={`/products/${p.slug}`} className="after:absolute after:inset-0">
+          <Link
+            href={`/products/${p.slug}`}
+            className="after:absolute after:inset-0"
+          >
             {p.title}
           </Link>
         </h3>
@@ -65,26 +84,41 @@ export function ProductCard({ p }: { p: Card }) {
             {approximate ? "*" : ""}
           </span>
           {p.onSale && p.maxRegularCents > p.minPriceCents && (
-            <span className="text-sm text-muted line-through">{format(p.maxRegularCents)}</span>
+            <span className="text-sm text-muted line-through">
+              {format(p.maxRegularCents)}
+            </span>
           )}
         </div>
         <div className="mt-1 flex items-center gap-2 text-xs text-muted">
           {p.rating !== null && (
             <span className="inline-flex items-center gap-0.5 font-medium text-ink-soft">
-              <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden />
+              <Star
+                className="h-3 w-3 fill-amber-400 text-amber-400"
+                aria-hidden
+              />
               {p.rating.toFixed(1)}
               <span className="font-normal text-muted">({p.reviewCount})</span>
             </span>
           )}
-          {p.totalStock <= 0 && <span className="font-semibold text-danger-600">Out of stock</span>}
-          {p.totalStock > 0 && p.totalStock <= 5 && <span className="text-amber-700">Only {p.totalStock} left</span>}
+          {p.totalStock <= 0 && (
+            <span className="font-semibold text-danger-600">Out of stock</span>
+          )}
+          {p.totalStock > 0 && p.totalStock <= 5 && (
+            <span className="text-amber-700">Only {p.totalStock} left</span>
+          )}
         </div>
       </div>
     </motion.article>
   );
 }
 
-export function ProductGrid({ items, layout = "grid" }: { items: Card[]; layout?: "grid" | "compact" | "list" | "shelf" }) {
+export function ProductGrid({
+  items,
+  layout = "grid",
+}: {
+  items: Card[];
+  layout?: "grid" | "compact" | "list" | "shelf";
+}) {
   if (layout === "list") {
     return (
       <div className="flex flex-col gap-4">

@@ -46,7 +46,13 @@ export function buildPolicyDocs(ctx: {
   shippingPolicy: string;
   returnPolicy: string;
 }): Record<PolicyKind, PolicyDoc> {
-  const { marketplaceName: name, supportEmail, returnWindowDays, shippingPolicy, returnPolicy } = ctx;
+  const {
+    marketplaceName: name,
+    supportEmail,
+    returnWindowDays,
+    shippingPolicy,
+    returnPolicy,
+  } = ctx;
   const updatedLabel = "Draft template · pending client legal review";
 
   return {
@@ -269,7 +275,8 @@ export function buildPolicyDocs(ctx: {
       kind: "vendor-returns",
       title: "Vendor Return Policy",
       eyebrow: "Seller duties",
-      summary: "What every shop must do when a buyer requests a return or refund.",
+      summary:
+        "What every shop must do when a buyer requests a return or refund.",
       updatedLabel,
       footerNote: `Align product “Return details” with this policy. Marketplace default window: ${returnWindowDays} days.`,
       sections: [
