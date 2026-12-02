@@ -11,6 +11,7 @@
 - Promo images supported; seeded testimonials hidden by default until owner verifies them.
 - Seven policy editors with private drafts, explicit owner approval, publication and prior-version restore.
 - Nineteen transactional email editors, placeholder validation, plain-text preview and published-only runtime overrides.
+- Existing databases are not rewritten by redeploy seeding: vendor branding, catalog data and admin copy are preserved.
 - Database-backed uploaded images and private attachments; existing disk assets remain readable.
 - Vendor history pagination/date filters/CSV; admin history filters/pagination and separate Connect/bank exports.
 - Quick-view hover/focus request sharing without long-lived stock caching.

@@ -1,7 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { beforeEach, it, expect } from "vitest";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { actorOf, makeUser, makeVendor, resetDb } from "../fixtures/factory";
+import { actorOf, makeUser, makeVendor, makeCategory, makeProduct, resetDb } from "../fixtures/factory";
 import { saveContent, publishedContent } from "@/features/site-content/service";
 import { APPEARANCE } from "@/features/site-content/schemas";
 import {
@@ -168,4 +169,39 @@ it("only published email templates affect newly queued messages", async () => {
     (await db.notification.findUniqueOrThrow({ where: { dedupeKey: "after" } }))
       .subject,
   ).toBe("Hello Ada");
+});
+
+it("redeploy seeding preserves vendor images, catalog edits and admin settings", async () => {
+  const v = await makeVendor();
+  const category = await makeCategory();
+  const p = await makeProduct(v.vendor.id, category.id);
+  await db.vendor.update({
+    where: { id: v.vendor.id },
+    data: {
+      logoUrl: "/uploads/vendors/custom-logo.png",
+      bannerUrl: "/uploads/vendors/custom-banner.png",
+    },
+  });
+  await db.marketplaceSettings.update({
+    where: { id: 1 },
+    data: { heroHeadline: "Owner edited homepage heading" },
+  });
+  execFileSync(
+    process.execPath,
+    ["node_modules/tsx/dist/cli.mjs", "prisma/seed.ts", "--if-empty"],
+    { env: { ...process.env }, stdio: "pipe", timeout: 20000 },
+  );
+  const shop = await db.vendor.findUniqueOrThrow({
+    where: { id: v.vendor.id },
+  });
+  expect(shop.logoUrl).toBe("/uploads/vendors/custom-logo.png");
+  expect(shop.bannerUrl).toBe("/uploads/vendors/custom-banner.png");
+  expect(
+    (await db.marketplaceSettings.findUniqueOrThrow({ where: { id: 1 } }))
+      .heroHeadline,
+  ).toBe("Owner edited homepage heading");
+  expect(
+    (await db.product.findUniqueOrThrow({ where: { id: p.id } })).title,
+  ).toBe(p.title);
+  expect(await db.promoBlock.count()).toBe(0);
 });
