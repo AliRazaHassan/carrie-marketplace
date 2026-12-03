@@ -76,6 +76,8 @@ export class SmtpProvider implements EmailProvider {
         to: msg.to,
         subject: msg.subject,
         text: msg.text,
+        html: msg.html,
+        replyTo: msg.replyTo,
         messageId: `<${id}@${domain}>`,
       });
       if (!result.accepted?.length || result.rejected?.length) throw new Error("Recipient was not accepted");

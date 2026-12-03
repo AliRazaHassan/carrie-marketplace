@@ -1,7 +1,7 @@
 import { SmtpProvider } from "./smtp";
 import { managedIntegration } from "@/lib/integration-runtime";
 
-export type EmailMessage = { to: string; subject: string; text: string; idempotencyKey: string };
+export type EmailMessage = { to: string; subject: string; text: string; html?: string; replyTo?: string; idempotencyKey: string };
 
 export interface EmailProvider {
   name: string;
@@ -26,7 +26,7 @@ class ResendProvider implements EmailProvider {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${this.apiKey}`, "Content-Type": "application/json", "Idempotency-Key": msg.idempotencyKey.slice(0, 256) },
-      body: JSON.stringify({ from: this.from, to: [msg.to], subject: msg.subject, text: msg.text }),
+      body: JSON.stringify({ from: this.from, to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html, reply_to: msg.replyTo }),
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) throw new Error(`Resend responded ${res.status}: ${(await res.text()).slice(0, 200)}`);
