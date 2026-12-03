@@ -1,3 +1,4 @@
+import { POPUP_DEFAULTS } from "@/features/promotions/popup";
 import { emailBrandingSchema } from "@/features/notifications/email-branding";
 import { appUrl } from "@/lib/env";
 import { appearanceSchema } from "@/features/site-content/schemas";
@@ -33,7 +34,27 @@ export default async function EditContent({
   let initial: Record<string, unknown> = {};
   let fields: EditorField[] = [];
   let variables: string[] = [];
-  if (key === "email-branding") {
+  if (key === "popup") {
+    initial = POPUP_DEFAULTS;
+    fields = [
+      { name: "enabled", label: "Enable popup", kind: "checkbox" },
+      { name: "title", label: "Heading" },
+      { name: "body", label: "Message", kind: "textarea" },
+      { name: "imageUrl", label: "Banner image", kind: "image" },
+      { name: "imageAlt", label: "Image description" },
+      { name: "buttonLabel", label: "Button text" },
+      { name: "buttonUrl", label: "Button destination", hint: "Use /products, a collection path or an HTTPS URL." },
+      { name: "couponCode", label: "Coupon code (optional)", hint: "Display only. Configure the matching discount separately before publishing." },
+      { name: "startsAt", label: "Start time (UTC)", kind: "datetime-utc", hint: "Leave blank to start immediately. All campaign times are UTC." },
+      { name: "endsAt", label: "End time (UTC)", kind: "datetime-utc", hint: "Leave blank for no expiry." },
+      { name: "delaySeconds", label: "Delay after page opens (seconds, 0–120)", kind: "number" },
+      { name: "frequency", label: "Show frequency", kind: "select", options: [{value:"session",label:"Once per browser session"},{value:"daily",label:"Once every 24 hours"},{value:"once",label:"Once per published campaign on this browser"},{value:"always",label:"Every eligible page visit"}] },
+      { name: "audience", label: "Audience", kind: "select", options: [{value:"all",label:"All visitors"},{value:"guests",label:"Guests only"},{value:"signed_in",label:"Signed-in visitors only"}] },
+      { name: "pages", label: "Show on", kind: "select", options: [{value:"home",label:"Homepage only"},{value:"shop",label:"Homepage, products, shops and journal"}] },
+      { name: "showOnMobile", label: "Show on mobile", kind: "checkbox" },
+      { name: "showOnDesktop", label: "Show on desktop", kind: "checkbox" },
+    ];
+  } else if (key === "email-branding") {
     initial = EMAIL_BRANDING;
     fields = [
       { name: "closing", label: "Signature closing" },

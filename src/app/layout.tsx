@@ -1,3 +1,6 @@
+import { db } from "@/lib/db";
+import { popupSchema } from "@/features/promotions/popup";
+import { OfferPopup } from "@/components/client/offer-popup";
 import { publishedContent } from "@/features/site-content/service";
 import { APPEARANCE } from "@/features/site-content/schemas";
 import type { CSSProperties } from "react";
@@ -58,6 +61,8 @@ export default async function RootLayout({
     getPageCart(),
     getActor(),
   ]);
+  const popupDoc = await db.siteDocument.findUnique({ where: { key: "popup" }, select: { publishedJson: true, publishedAt: true } });
+  const popup = popupSchema.safeParse(popupDoc?.publishedJson);
   const appearance = await publishedContent("appearance", APPEARANCE);
   return (
     <html
@@ -90,6 +95,7 @@ export default async function RootLayout({
               {children}
             </main>
             <SiteFooter />
+            {popup.success && popup.data.enabled && <OfferPopup config={popup.data} version={popupDoc?.publishedAt?.toISOString() || "initial"} signedIn={!!actor} />}
             {settings.aiAssistantEnabled && (
               <AiWidget currency={settings.currency} />
             )}
