@@ -55,3 +55,10 @@ export async function getConfiguredEmailProvider(): Promise<EmailProvider> {
   return key ? new ResendProvider(key, from) : new LogOnlyProvider();
 }
 
+
+/** Preserve environment-managed delivery until an administrator takes ownership. */
+export async function automaticEmailDeliveryEnabled(): Promise<boolean> {
+  const settings = await managedIntegration("email");
+  if (settings) return settings.enabled && settings.config.autoSend === true;
+  return getEmailProvider().configured;
+}

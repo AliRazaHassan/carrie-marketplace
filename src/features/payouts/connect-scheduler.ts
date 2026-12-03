@@ -1,6 +1,6 @@
 import { runConnectJobs } from "./connect-service";
 import { logger } from "@/lib/logger";
-import { managedIntegration } from "@/lib/integration-runtime";
+import { automaticEmailDeliveryEnabled } from "@/lib/email";
 import { deliverPending } from "@/features/notifications/service";
 
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -13,8 +13,12 @@ export function startConnectScheduler() {
     try {
       try { await runConnectJobs(); }
       catch { logger.warn("connect_scheduler_deferred", { message: "Stripe vendor payout reconciliation needs attention" }); }
-      const email = await managedIntegration("email");
-      if (email?.enabled && email.config.autoSend === true) await deliverPending(25, true);
+      if (await automaticEmailDeliveryEnabled()) {
+        const result = await deliverPending(25, true);
+        if (result.sent || result.failed || result.deferred) {
+          logger.info("notification_delivery_batch", result);
+        }
+      }
     } catch { logger.warn("notification_scheduler_deferred", { message: "Email settings or delivery need attention" }); }
     finally { running = false; }
   };
