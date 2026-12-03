@@ -8,7 +8,7 @@ export function PopupContent({ config: p }: { config: PopupConfig }) {
   return <>
     {p.imageUrl && <img src={p.imageUrl} alt={p.imageAlt} className="max-h-64 w-full object-cover" />}
     <div className="space-y-4 p-6 sm:p-8">
-      <h2 className="font-display text-2xl font-semibold text-ink sm:text-3xl">{p.title}</h2>
+      <h2 className="pr-10 font-display text-2xl font-semibold text-ink sm:text-3xl">{p.title}</h2>
       {p.body && <p className="whitespace-pre-line text-base leading-relaxed text-ink-soft">{p.body}</p>}
       {p.couponCode && <p className="rounded-xl border border-dashed border-brand-300 bg-brand-50 px-4 py-3 text-sm text-ink">Use code <strong className="break-all select-all">{p.couponCode}</strong> at checkout</p>}
       {p.buttonLabel && p.buttonUrl && <a href={p.buttonUrl} className={buttonClass("primary", "lg", "w-full")}>{p.buttonLabel}</a>}
