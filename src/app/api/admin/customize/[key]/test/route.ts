@@ -1,3 +1,5 @@
+import { presentEmail } from "@/features/notifications/email-presentation";
+import type { TemplateName } from "@/features/notifications/templates";
 import { z } from "zod";
 import { api, parseJson } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth/actor";
@@ -54,11 +56,16 @@ export const POST = api<{ key: string }>(async ({ actor, params, req }) => {
     reference: "TEST-REFERENCE",
   });
   const message = renderEditableEmail(input.data, values);
+  const subject = `[TEST] ${message.subject}`;
+  const presentation = await presentEmail({ subject,
+    text: `Template delivery test — sample information only. No order, refund or payout has been created.\n\n${message.body}`,
+    template: name as TemplateName, data: values,
+  });
   await provider.send({
+    ...presentation,
     idempotencyKey: `template-test:${crypto.randomUUID()}`,
     to: input.toEmail,
-    subject: `[TEST] ${message.subject}`,
-    text: `Template delivery test — sample information only. No order, refund or payout has been created.\n\n${message.body}`,
+    subject,
   });
   await audit(db, admin, "email.template_test", "SiteDocument", params.key, {
     toEmail: input.toEmail,

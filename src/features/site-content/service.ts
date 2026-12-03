@@ -1,3 +1,4 @@
+import { emailBrandingSchema } from "@/features/notifications/email-branding";
 import { cache } from "react";
 import { db, serializable } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
@@ -33,6 +34,7 @@ export async function publishedContent<T>(
   return (doc?.publishedJson ?? fallback) as T;
 }
 export function contentSchema(key: string) {
+  if (key === "email-branding") return emailBrandingSchema;
   if (key === "redirects") return redirectsSchema;
   if (/^page\.[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key) && key.length <= 65)
     return pageSchema;

@@ -1,3 +1,7 @@
+import { emailBrandingSchema } from "@/features/notifications/email-branding";
+import { appUrl } from "@/lib/env";
+import { appearanceSchema } from "@/features/site-content/schemas";
+import { EMAIL_BRANDING } from "@/features/notifications/email-design";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { contentSchema } from "@/features/site-content/service";
@@ -29,7 +33,15 @@ export default async function EditContent({
   let initial: Record<string, unknown> = {};
   let fields: EditorField[] = [];
   let variables: string[] = [];
-  if (key === "redirects") {
+  if (key === "email-branding") {
+    initial = EMAIL_BRANDING;
+    fields = [
+      { name: "closing", label: "Signature closing" },
+      { name: "signatureName", label: "Signature name", hint: "Leave blank to use The [marketplace name] Team." },
+      { name: "signatureRole", label: "Team or role" },
+      { name: "footerNote", label: "Email footer note", kind: "textarea" },
+    ];
+  } else if (key === "redirects") {
     fields = Array.from({ length: 10 }, (_, i) => [
       {
         name: `from${i + 1}`,
@@ -79,7 +91,7 @@ export default async function EditContent({
     variables = templateVariables(key.slice(5));
     fields = [
       { name: "subject", label: "Email subject" },
-      { name: "body", label: "Plain-text message", kind: "textarea" },
+      { name: "body", label: "Message text (automatically styled in the branded email)", kind: "textarea" },
     ];
   } else {
     const s = await getPageSettings();
@@ -101,6 +113,13 @@ export default async function EditContent({
       },
     ];
   }
+  const settings = await getPageSettings();
+  const [appearanceDoc, brandingDoc] = await Promise.all([
+    db.siteDocument.findUnique({ where: { key: "appearance" } }),
+    db.siteDocument.findUnique({ where: { key: "email-branding" } }),
+  ]);
+  const appearance = appearanceSchema.safeParse(appearanceDoc?.publishedJson);
+  const branding = emailBrandingSchema.safeParse(brandingDoc?.publishedJson);
   return (
     <div className="space-y-5">
       <Link href="/admin/customize" className="underline">
@@ -119,7 +138,8 @@ export default async function EditContent({
           fields={fields}
           variables={variables}
           canRestore={!!doc?.previousJson}
-          defaultTestEmail={(await getPageSettings()).supportEmail}
+          defaultTestEmail={settings.supportEmail}
+          emailDesign={{ marketplace: settings.marketplaceName, supportEmail: settings.supportEmail, website: appUrl(), logoUrl: appearance.success ? appearance.data.logoUrl : APPEARANCE.logoUrl, branding: branding.success ? branding.data : EMAIL_BRANDING }}
         />
       </Card>
     </div>

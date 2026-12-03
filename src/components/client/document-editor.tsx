@@ -1,4 +1,7 @@
 "use client";
+import { EMAIL_BRANDING, renderEmailDesign, type EmailDesign } from "@/features/notifications/email-design";
+import { EMAIL_DEFAULTS, renderEditableEmail } from "@/features/notifications/editable-templates";
+import type { TemplateName } from "@/features/notifications/templates";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "./toast";
@@ -19,6 +22,7 @@ export function DocumentEditor({
   variables = [],
   canRestore = false,
   defaultTestEmail = "",
+  emailDesign,
 }: {
   docKey: string;
   initial: Record<string, unknown>;
@@ -27,6 +31,7 @@ export function DocumentEditor({
   variables?: string[];
   canRestore?: boolean;
   defaultTestEmail?: string;
+  emailDesign?: EmailDesign;
 }) {
   const [data, setData] = useState(initial);
   const [testEmail, setTestEmail] = useState(defaultTestEmail);
@@ -35,6 +40,15 @@ export function DocumentEditor({
   const [error, setError] = useState("");
   const { call, pending } = useApi();
   const router = useRouter();
+  const previewValues = { name: "Test shopper", marketplace: emailDesign?.marketplace || "Abundance Exchange", store: "Example shop", url: `${emailDesign?.website || "https://carrie-marketplace.onrender.com"}/account`, number: "TEST-ORDER", total: 3899, amount: 1000, currency: "USD", status: "SAMPLE", items: 2, carrier: "Example carrier", tracking: "SAMPLE-TRACKING", reference: "SAMPLE-REFERENCE", expiresMinutes: 60 };
+  const emailPreview = emailDesign && (docKey.startsWith("mail.") || docKey === "email-branding") ? (() => {
+    const template = docKey.startsWith("mail.") ? docKey.slice(5) as TemplateName : "user.registered";
+    const message = renderEditableEmail(docKey.startsWith("mail.") ? { subject: String(data.subject || ""), body: String(data.body || "") } : EMAIL_DEFAULTS[template], previewValues);
+    return renderEmailDesign({ subject: message.subject, text: message.body, template, data: previewValues }, {
+      ...emailDesign,
+      branding: docKey === "email-branding" ? { closing: String(data.closing ?? EMAIL_BRANDING.closing), signatureName: String(data.signatureName ?? ""), signatureRole: String(data.signatureRole ?? ""), footerNote: String(data.footerNote ?? "") } : emailDesign.branding,
+    }).html;
+  })() : null;
   async function save(action: "save" | "publish" | "restore") {
     setError("");
     const res = await call<{ revision: number }>(
@@ -137,7 +151,9 @@ export function DocumentEditor({
       )}
       <details className="rounded-xl border border-line p-4">
         <summary>Preview current edits</summary>
-        {docKey === "appearance" ? (
+        {emailPreview ? (
+          <iframe title="Branded email preview" sandbox="" srcDoc={emailPreview} className="mt-4 h-[720px] w-full rounded-xl border border-line bg-white" />
+        ) : docKey === "appearance" ? (
           <div
             className="mt-3 rounded-xl p-6"
             style={{ background: String(data.background) }}

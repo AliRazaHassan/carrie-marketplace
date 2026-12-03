@@ -29,7 +29,7 @@ describe("SMTP email delivery", () => {
     const provider = getEmailProvider();
     expect(provider.name).toBe("smtp");
     expect(provider.configured).toBe(true);
-    await provider.send(message);
+    await provider.send({ ...message, html: "<p>Branded email</p>", replyTo: "care@abundancexchange.com" });
     expect(smtp.createTransport).toHaveBeenCalledWith(expect.objectContaining({
       host: "mail.abundancehub.life", port: 465, secure: true,
       auth: { user: "sender@abundancehub.life", pass: "test-only-password" },
@@ -37,6 +37,8 @@ describe("SMTP email delivery", () => {
     }));
     const mail = smtp.sendMail.mock.calls[0][0];
     expect(mail).toMatchObject({ from: { name: "Abundance Exchange", address: "sender@abundancehub.life" }, to: message.to, subject: message.subject, text: message.text });
+    expect(mail.html).toBe("<p>Branded email</p>");
+    expect(mail.replyTo).toBe("care@abundancexchange.com");
     expect(mail.messageId).toMatch(/^<[a-f0-9]{64}@abundancehub.life>$/);
     expect(smtp.close).toHaveBeenCalledOnce();
   });

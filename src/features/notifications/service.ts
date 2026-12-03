@@ -1,3 +1,4 @@
+import { presentEmail } from "./email-presentation";
 import { renderEditableEmail, emailTemplateSchema } from "./editable-templates";
 import type { Prisma } from "@prisma/client";
 import { db, type DbClient } from "@/lib/db";
@@ -126,10 +127,11 @@ export async function deliverPending(
   for (const { id } of due) {
     const n = await db.notification.findUniqueOrThrow({ where: { id } });
     try {
+      const presentation = await presentEmail({ subject: n.subject, text: n.body, template: n.template as TemplateName, data: n.payload as Record<string, string | number | null | undefined> });
       await provider.send({
+        ...presentation,
         to: n.toEmail,
         subject: n.subject,
-        text: n.body,
         idempotencyKey: n.dedupeKey,
       });
       await db.notification.update({

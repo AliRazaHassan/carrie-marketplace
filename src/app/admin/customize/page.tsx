@@ -76,6 +76,7 @@ export default async function Customize() {
         </div>
       </Card>
       <Card title="Email templates">
+        <p className="mb-4"><Link href="/admin/customize/email-branding" className="underline">Email signature and footer</Link> · Emails use your published logo and a soft blue layout.</p>
         <ul className="grid gap-3 sm:grid-cols-2">
           {Object.keys(EMAIL_DEFAULTS).map((k) => (
             <li key={k}>
