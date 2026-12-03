@@ -41,6 +41,7 @@ export default async function AdminLayout({
         { href: "/admin/recruitment", label: "Recruitment" },
         { href: "/admin/content", label: "Content" },
         { href: "/admin/homepage", label: "Homepage" },
+        { href: "/admin/customize/popup", label: "Offer popup" },
         { href: "/admin/customize", label: "Website customization" },
         { href: "/admin/chat", label: "Chat" },
         { href: "/admin/integrations", label: "Integrations" },

@@ -18,7 +18,7 @@ export default async function Customize() {
       />
       <Card title="Brand and navigation">
         <div className="flex flex-wrap gap-5">
-          {["appearance", "navigation", "footer", "redirects"].map((k) => (
+          {["appearance", "navigation", "footer", "redirects", "popup"].map((k) => (
             <Link
               key={k}
               href={`/admin/customize/${k}`}

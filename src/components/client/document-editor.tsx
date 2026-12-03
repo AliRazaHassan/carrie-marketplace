@@ -2,6 +2,8 @@
 import { EMAIL_BRANDING, renderEmailDesign, type EmailDesign } from "@/features/notifications/email-design";
 import { EMAIL_DEFAULTS, renderEditableEmail } from "@/features/notifications/editable-templates";
 import type { TemplateName } from "@/features/notifications/templates";
+import { PopupContent } from "./offer-popup";
+import { popupSchema } from "@/features/promotions/popup";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "./toast";
@@ -11,7 +13,8 @@ import { buttonClass, Notice, Field } from "@/components/ui";
 export type EditorField = {
   name: string;
   label: string;
-  kind?: "textarea" | "checkbox" | "color" | "image";
+  kind?: "textarea" | "checkbox" | "color" | "image" | "number" | "select" | "datetime-utc";
+  options?: { value: string; label: string }[];
   hint?: string;
 };
 export function DocumentEditor({
@@ -78,6 +81,7 @@ export function DocumentEditor({
   }
   const set = (name: string, value: unknown) =>
     setData({ ...data, [name]: value });
+  const popupPreview = docKey === "popup" ? popupSchema.safeParse(data) : null;
   return (
     <div className="space-y-4">
       {error && <Notice tone="danger">{error}</Notice>}
@@ -101,6 +105,8 @@ export function DocumentEditor({
               checked={!!data[f.name]}
               onChange={(e) => set(f.name, e.target.checked)}
             />
+          ) : f.kind === "select" ? (
+            <select id={`doc-${docKey}-${f.name}`} className="input" value={String(data[f.name] ?? "")} onChange={e => set(f.name,e.target.value)}>{f.options?.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
           ) : f.kind === "textarea" ? (
             <textarea
               id={`doc-${docKey}-${f.name}`}
@@ -113,9 +119,9 @@ export function DocumentEditor({
               <input
                 id={`doc-${docKey}-${f.name}`}
                 className="input"
-                type={f.kind === "color" ? "color" : "text"}
-                value={String(data[f.name] ?? "")}
-                onChange={(e) => set(f.name, e.target.value)}
+                type={f.kind === "color" ? "color" : f.kind === "number" ? "number" : f.kind === "datetime-utc" ? "datetime-local" : "text"}
+                value={f.kind === "datetime-utc" ? String(data[f.name] || "").slice(0,16) : String(data[f.name] ?? "")}
+                onChange={(e) => set(f.name, f.kind === "number" ? (e.target.value === "" ? "" : Number(e.target.value)) : f.kind === "datetime-utc" ? (e.target.value ? `${e.target.value}:00.000Z` : "") : e.target.value)}
               />
               {f.kind === "image" && (
                 <ImageUpload onUploaded={(url) => set(f.name, url)} />
@@ -151,7 +157,9 @@ export function DocumentEditor({
       )}
       <details className="rounded-xl border border-line p-4">
         <summary>Preview current edits</summary>
-        {emailPreview ? (
+        {popupPreview?.success ? (
+          <div className="mt-4 rounded-2xl border border-line bg-sand p-4"><div className="mx-auto max-w-lg overflow-hidden rounded-2xl bg-white shadow-lg"><PopupContent config={popupPreview.data} /></div><p className="mt-3 text-sm text-muted">Visual preview only. Publishing resets the display frequency for this campaign. Coupon codes must also be configured separately.</p></div>
+        ) : emailPreview ? (
           <iframe title="Branded email preview" sandbox="" srcDoc={emailPreview} className="mt-4 h-[720px] w-full rounded-xl border border-line bg-white" />
         ) : docKey === "appearance" ? (
           <div
