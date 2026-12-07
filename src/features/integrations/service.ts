@@ -454,10 +454,10 @@ async function probeStripe(
     ""
   ).trim();
   if (!secretKey) return { ok: false, error: "Stripe secret key is required" };
-  if (!secretKey.startsWith("sk_test_") && !secretKey.startsWith("sk_live_")) {
+  if (!/^(sk|rk)_(test|live)_/.test(secretKey)) {
     return {
       ok: false,
-      error: "Secret key must start with sk_test_ or sk_live_",
+      error: "Enter a Stripe secret or restricted API key (sk_ or rk_)",
     };
   }
   try {

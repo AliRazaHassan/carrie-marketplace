@@ -1051,7 +1051,7 @@ model IntegrationSetting {
   enabled          Boolean           @default(false)
   status           IntegrationStatus @default(NOT_CONFIGURED)
   publicConfig     Json              @default("{}")
-  secretCiphertext String?
+  secretCiphertext String?           @db.Text
   secretNonce      String?
   lastVerifiedAt   DateTime?
   lastError        String?
