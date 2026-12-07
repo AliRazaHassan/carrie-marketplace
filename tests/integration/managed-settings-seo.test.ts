@@ -14,10 +14,11 @@ beforeEach(resetDb);
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 it("encrypts credentials, applies verified runtime settings and invalidates verification on change", async () => {
   const admin = actorOf(await makeUser("ADMIN"));
-  const privateKey = "sk_test_managed_unit_key";
-  await upsertIntegration(admin, "stripe", { enabled: true, publicConfig: { publishableKey: "" }, secrets: { secretKey: privateKey, webhookSecret: "whsec_unit" } });
+  const privateKey = "rk_test_" + "a".repeat(99);
+  await upsertIntegration(admin, "stripe", { enabled: true, publicConfig: { publishableKey: "" }, secrets: { secretKey: privateKey, webhookSecret: "whsec_" + "b".repeat(64) } });
   const row = await db.integrationSetting.findUniqueOrThrow({ where: { provider: "stripe" } });
   expect(row.secretCiphertext).not.toContain(privateKey);
+  expect(row.secretCiphertext!.length).toBeGreaterThan(191);
   expect(JSON.stringify(await listIntegrations(admin))).not.toContain(privateKey);
   await expect(getConfiguredPaymentProvider()).rejects.toMatchObject({ code: "INTEGRATION_UNAVAILABLE" });
   // Represents a successful server-side provider probe; no external API calls in this test.
