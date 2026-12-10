@@ -16,11 +16,11 @@ export async function resetDb() {
 }
 
 export async function makeUser(role: Role = "CUSTOMER", over: { email?: string; name?: string } = {}) {
-  return db.user.create({ data: { email: over.email ?? `${role.toLowerCase()}-${uid()}@test.local`, name: over.name ?? `${role} ${uid()}`, role, passwordHash: await hashPassword("password-123") } });
+  return db.user.create({ data: { email: over.email ?? `${role.toLowerCase()}-${uid()}@test.local`, name: over.name ?? `${role} ${uid()}`, role, emailVerifiedAt: role === "VENDOR" ? new Date() : null, passwordHash: await hashPassword("password-123") } });
 }
 
-export function actorOf(user: { id: string; email: string; name: string; role: Role }, vendor?: { id: string; status: VendorStatus } | null): Actor {
-  return { userId: user.id, email: user.email, name: user.name, role: user.role, vendorId: vendor?.id ?? null, vendorStatus: vendor?.status ?? null };
+export function actorOf(user: { id: string; email: string; name: string; role: Role; emailVerifiedAt?: Date | null }, vendor?: { id: string; status: VendorStatus } | null): Actor {
+  return { userId: user.id, email: user.email, name: user.name, role: user.role, emailVerified: !!user.emailVerifiedAt, vendorId: vendor?.id ?? null, vendorStatus: vendor?.status ?? null };
 }
 
 export async function makeVendor(status: VendorStatus = "ACTIVE", name = `Shop ${uid()}`) {

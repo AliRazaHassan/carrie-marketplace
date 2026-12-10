@@ -165,7 +165,7 @@ export function CurrencySwitch() {
 
 export function CartButton({ count }: { count: number }) {
   const { openCart, cartCount } = useStorefront();
-  const n = cartCount || count;
+  const n = cartCount ?? count;
   return (
     <button type="button" onClick={openCart} className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-sand" aria-label={`Cart, ${plural(n, "item")}`} data-testid="header-cart">
       <ShoppingBag className="h-5 w-5" aria-hidden />

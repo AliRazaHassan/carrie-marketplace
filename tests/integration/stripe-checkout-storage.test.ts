@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { setPaymentProviderForTests, type PaymentProvider } from "@/lib/payments";
 import { addToCart, getCartView } from "@/features/cart/service";
-import { createCheckout } from "@/features/checkout/service";
+import { createCheckout, getEmbeddedPayment } from "@/features/checkout/service";
 import { actorOf, makeCategory, makeProduct, makeUser, makeVendor, resetDb } from "../fixtures/factory";
 
 const address = { fullName: "Stripe QA", line1: "1 Test Street", city: "Springfield", region: "IL", postalCode: "62701", country: "US" };
@@ -29,9 +29,34 @@ async function fixture() {
   return { customer, variantId: product.variants[0].id };
 }
 beforeEach(resetDb);
-afterEach(() => { vi.restoreAllMocks(); setPaymentProviderForTests(null); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); setPaymentProviderForTests(null); });
 
 describe("Stripe hosted checkout persistence", () => {
+  it("only exposes an embedded form secret to the owner of a payable order", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_fixture");
+    vi.stubEnv("STRIPE_PUBLISHABLE_KEY", "pk_test_fixture");
+    const resume = vi.fn(async () => "cs_test_secret_fixture");
+    setPaymentProviderForTests({ name: "stripe", live: false, createCheckout: async i => ({ providerRef: "cs_test_embedded", checkoutUrl: `/checkout/payment/${i.orderNumber}`, clientSecret: "cs_test_secret_fixture" }), embeddedSession: resume, cancelCheckout: async () => {}, parseWebhook: async () => { throw new Error("unused"); }, refund: async () => { throw new Error("unused"); } });
+    const s = await fixture();
+    const result = await createCheckout(s.customer, { idempotencyKey: "embedded-" + randomUUID(), address });
+    expect(result.clientSecret).toBe("cs_test_secret_fixture");
+    const payment = await db.payment.findFirstOrThrow({ where: { orderId: result.orderId } });
+    expect(JSON.stringify(payment)).not.toContain("cs_test_secret_fixture");
+    const other = actorOf(await makeUser());
+    await expect(getEmbeddedPayment(other, result.orderNumber)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(resume).not.toHaveBeenCalled();
+    expect((await getEmbeddedPayment(s.customer, result.orderNumber)).clientSecret).toBe("cs_test_secret_fixture");
+    await db.order.update({ where: { id: result.orderId }, data: { reservationExpiresAt: new Date(0) } });
+    await expect(getEmbeddedPayment(s.customer, result.orderNumber)).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+  it("allows an active customer with an unverified email to start a live checkout", async () => {
+    const fake: PaymentProvider = { name: "stripe", live: true, createCheckout: async () => ({ providerRef: "cs_live_fixture", checkoutUrl: longUrl }), cancelCheckout: async () => {}, parseWebhook: async () => { throw new Error("unused"); }, refund: async () => { throw new Error("unused"); } };
+    setPaymentProviderForTests(fake);
+    const s = await fixture();
+    expect((await db.user.findUniqueOrThrow({ where: { id: s.customer.userId } })).emailVerifiedAt).toBeNull();
+    const result = await createCheckout(s.customer, { idempotencyKey: "live-unverified-" + randomUUID(), address });
+    expect(result.checkoutUrl).toBe(longUrl);
+  });
   it("stores a full long Stripe checkout URL and reuses it on repeat checkout", async () => {
     const fake = provider();
     const s = await fixture();

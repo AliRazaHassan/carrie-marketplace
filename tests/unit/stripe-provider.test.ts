@@ -7,6 +7,7 @@ const webhookSecret = "whsec_unit_test_only";
 function setup(key = "sk_test_unit_test_only") {
   const provider = new StripePaymentProvider(key, webhookSecret);
   const sdk = (provider as unknown as { stripe: Stripe }).stripe;
+  vi.spyOn(sdk.checkout.sessions, "expire").mockResolvedValue({} as never);
   return { provider, sdk };
 }
 const input = (): CreateCheckoutInput => ({
@@ -24,6 +25,26 @@ function signed(sdk: Stripe, type: string, object: Record<string, unknown>, time
 afterEach(() => vi.restoreAllMocks());
 
 describe("Stripe Checkout adapter", () => {
+  it("embeds card entry on our checkout page without hosted redirects", async () => {
+    const provider = new StripePaymentProvider("sk_test_fixture", webhookSecret, "pk_test_fixture");
+    const sdk = (provider as unknown as { stripe: Stripe }).stripe;
+    const create = vi.spyOn(sdk.checkout.sessions, "create").mockResolvedValue({ id: "cs_test_embedded", url: null, client_secret: "cs_test_secret_fixture", amount_total: 2500 } as never);
+    expect(await provider.createCheckout(input())).toEqual({ providerRef: "cs_test_embedded", checkoutUrl: "/checkout/payment/MP-TEST1234", clientSecret: "cs_test_secret_fixture" });
+    expect(create.mock.calls[0][0]).toMatchObject({ ui_mode: "embedded", payment_method_types: ["card"], redirect_on_completion: "never" });
+    expect(create.mock.calls[0][0]).not.toHaveProperty("success_url");
+    expect(create.mock.calls[0][0]).not.toHaveProperty("cancel_url");
+  });
+  it("only resumes an open embedded session for the exact order, total and mode", async () => {
+    const provider = new StripePaymentProvider("sk_test_fixture", webhookSecret, "pk_test_fixture");
+    const sdk = (provider as unknown as { stripe: Stripe }).stripe;
+    const session = { ui_mode: "embedded", status: "open", client_secret: "cs_test_secret_fixture", client_reference_id: "order_unit", amount_total: 2500, currency: "usd", livemode: false };
+    const retrieve = vi.spyOn(sdk.checkout.sessions, "retrieve").mockResolvedValue(session as never);
+    expect(await provider.embeddedSession("cs_test_embedded", "order_unit", 2500, "USD")).toBe("cs_test_secret_fixture");
+    await expect(provider.embeddedSession("cs_test_embedded", "other_order", 2500, "USD")).rejects.toThrow("no longer available");
+    await expect(provider.embeddedSession("cs_test_embedded", "order_unit", 1, "USD")).rejects.toThrow("no longer available");
+    retrieve.mockResolvedValue({ ...session, status: "complete" } as never);
+    await expect(provider.embeddedSession("cs_test_embedded", "order_unit", 2500, "USD")).rejects.toThrow("no longer available");
+  });
   it("uses server totals, order metadata and an idempotency key", async () => {
     const { provider, sdk } = setup();
     const create = vi.spyOn(sdk.checkout.sessions, "create").mockResolvedValue({ id: "cs_test_unit", url: "https://checkout.stripe.com/test", amount_total: 2500 } as never);
@@ -38,6 +59,7 @@ describe("Stripe Checkout adapter", () => {
     const { provider, sdk } = setup();
     vi.spyOn(sdk.checkout.sessions, "create").mockResolvedValue({ id: "cs_test_unit", url: "https://checkout.stripe.com/test", amount_total: 1 } as never);
     await expect(provider.createCheckout(input())).rejects.toThrow("total does not match");
+    expect(sdk.checkout.sessions.expire).toHaveBeenCalledWith("cs_test_unit");
   });
   it("rejects a session without a hosted checkout URL", async () => {
     const { provider, sdk } = setup();

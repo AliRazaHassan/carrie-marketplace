@@ -29,7 +29,9 @@ export interface PaymentProvider {
   readonly name: "sandbox" | "stripe";
   /** True when this provider can move real money (live keys). */
   readonly live: boolean;
-  createCheckout(input: CreateCheckoutInput): Promise<{ providerRef: string; checkoutUrl: string }>;
+  createCheckout(input: CreateCheckoutInput): Promise<{ providerRef: string; checkoutUrl: string; clientSecret?: string }>;
+  /** Retrieve a still-open embedded session. Callers must enforce order ownership. */
+  embeddedSession?(providerRef: string, orderId: string, amountCents: number, currency: string): Promise<string>;
   /** Best-effort: prevent a stale checkout session from being paid. */
   cancelCheckout(providerRef: string): Promise<void>;
   /** Verifies the webhook signature and normalizes the event. Throws on invalid signatures. */

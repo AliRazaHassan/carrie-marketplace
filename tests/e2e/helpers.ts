@@ -1,3 +1,5 @@
+import nextEnv from "@next/env";
+import { encryptSecret } from "../../src/lib/secrets";
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { E2E_DATABASE_URL } from "../../playwright.config";
@@ -83,4 +85,31 @@ export async function ensureVendorPayoutBalance(vendorEmail: string, needCents: 
   } finally {
     await db.$disconnect();
   }
+}
+
+/** Read the actual queued verification email from the isolated E2E database. */
+export async function vendorVerificationLink(email: string) {
+  const db = new PrismaClient({ datasources: { db: { url: E2E_DATABASE_URL } } });
+  try {
+    const message = await db.notification.findFirstOrThrow({ where: { toEmail: email, template: "user.verify_email" }, orderBy: { createdAt: "desc" } });
+    return (message.payload as { url: string }).url;
+  } finally { await db.$disconnect(); }
+}
+
+/** Temporarily configure a dummy Stripe renderer in the isolated E2E database.
+ * The browser intercepts session creation and Stripe.js; no Stripe API is called.
+ */
+export async function embeddedPaymentFixture() {
+  nextEnv.loadEnvConfig(process.cwd());
+  const db = new PrismaClient({ datasources: { db: { url: E2E_DATABASE_URL } } });
+  const prior = await db.integrationSetting.findUnique({ where: { provider: "stripe" } });
+  const encrypted = encryptSecret(JSON.stringify({ secretKey: "sk_test_fixture", webhookSecret: "whsec_fixture" }));
+  const data = { enabled: true, status: "CONNECTED" as const, publicConfig: { managed: true, publishableKey: "pk_test_fixture" }, secretCiphertext: encrypted.ciphertext, secretNonce: encrypted.nonce };
+  await db.integrationSetting.upsert({ where: { provider: "stripe" }, create: { provider: "stripe", ...data }, update: data });
+  return async () => {
+    try {
+      if (prior) await db.integrationSetting.update({ where: { provider: "stripe" }, data: { enabled: prior.enabled, status: prior.status, publicConfig: prior.publicConfig as import("@prisma/client").Prisma.InputJsonValue, secretCiphertext: prior.secretCiphertext, secretNonce: prior.secretNonce, lastError: prior.lastError, lastVerifiedAt: prior.lastVerifiedAt, updatedById: prior.updatedById } });
+      else await db.integrationSetting.deleteMany({ where: { provider: "stripe" } });
+    } finally { await db.$disconnect(); }
+  };
 }

@@ -831,6 +831,7 @@ async function main() {
       fulfillmentMethod: "self_ship",
       agreeToTerms: true,
     });
+    await db.user.update({ where: { id: applied.user.id }, data: { emailVerifiedAt: new Date() } });
     await db.session.deleteMany({ where: { userId: applied.user.id } });
     await changeVendorStatus(adminA, applied.vendor.id, {
       status: "UNDER_REVIEW",
