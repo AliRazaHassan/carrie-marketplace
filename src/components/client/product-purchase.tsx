@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { Minus, Plus, Star } from "lucide-react";
 import clsx from "clsx";
@@ -10,6 +11,7 @@ import { useApi } from "./use-api";
 import { useToast } from "./toast";
 import { useStorefront } from "./storefront-provider";
 import { plural } from "@/lib/text";
+import type { CartView } from "@/features/cart/service";
 
 type Variant = { id: string; name: string; sku: string; options: Record<string, string>; priceCents: number; salePriceCents: number | null; stock: number };
 type Img = { id: string; url: string; alt: string; variantId: string | null };
@@ -21,9 +23,10 @@ type Props = {
 };
 
 export function ProductPurchase({ product, currency, lowStockThreshold, children }: Props) {
+  const router = useRouter();
   const { push } = useToast();
   const { call, pending } = useApi();
-  const { format, approximate, baseCurrency, currency: displayCurrency } = useStorefront();
+  const { format, approximate, baseCurrency, currency: displayCurrency, updateCart } = useStorefront();
   const fmt = format;
   const firstInStock = product.variants.find((v) => v.stock > 0) ?? product.variants[0];
   const [variantId, setVariantId] = useState(firstInStock?.id);
@@ -52,14 +55,16 @@ export function ProductPurchase({ product, currency, lowStockThreshold, children
 
   async function add(buyNow: boolean) {
     if (!variant) return;
-    const res = await call("POST", "/api/cart/items", { variantId: variant.id, quantity: qty });
+    const res = await call<{ cart: CartView }>("POST", "/api/cart/items", { variantId: variant.id, quantity: qty });
     if (!res.ok) return push("error", res.error.message);
+    updateCart(res.data.cart);
     // Hard navigate so /cart does not render a stale RSC cache (audit L05).
     if (buyNow) {
       window.location.assign("/cart");
       return;
     }
     push("success", `Added ${qty} × ${product.title} to your cart`);
+    router.refresh();
   }
 
   const price = variant ? variant.salePriceCents ?? variant.priceCents : null;

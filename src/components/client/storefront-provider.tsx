@@ -60,6 +60,7 @@ type Storefront = {
   openQuickView: (slug: string) => void;
   prefetchQuickView: (slug: string) => void;
   cartCount: number;
+  updateCart: (cart: CartView) => void;
 };
 
 const quickRequests = new Map<
@@ -267,6 +268,7 @@ export function StorefrontProvider({
       openQuickView,
       prefetchQuickView,
       cartCount: cart.itemCount,
+      updateCart: setCart,
     }),
     [
       currency,
