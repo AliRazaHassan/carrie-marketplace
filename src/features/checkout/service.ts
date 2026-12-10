@@ -6,8 +6,7 @@ import { requireActor } from "@/lib/auth/actor";
 import { audit } from "@/lib/audit";
 import { AppError, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
-import { getConfiguredPaymentProvider, configuredPaymentMode } from "@/lib/payments";
-import { requireVerifiedCustomerEmail } from "@/features/auth/email-verification";
+import { getConfiguredPaymentProvider, configuredStripePublishableKey } from "@/lib/payments";
 import { resolveCommissionRate } from "@/features/commissions/engine";
 import { appUrl } from "@/features/notifications/service";
 import { getSettings } from "@/features/settings/service";
@@ -40,7 +39,7 @@ export function generateOrderNumber(): string {
   return `MP-${s}`;
 }
 
-type CheckoutResult = { orderId: string; orderNumber: string; checkoutUrl: string; totalCents: number; reused: boolean };
+type CheckoutResult = { orderId: string; orderNumber: string; checkoutUrl: string; clientSecret?: string; totalCents: number; reused: boolean };
 
 /**
  * Creates a pending order from the customer's cart and a hosted checkout session.
@@ -51,7 +50,6 @@ type CheckoutResult = { orderId: string; orderNumber: string; checkoutUrl: strin
 export async function createCheckout(actor: Actor | null, input: z.infer<typeof checkoutSchema>): Promise<CheckoutResult> {
   const user = requireActor(actor);
   const data = checkoutSchema.parse(input);
-  if (user.role === "CUSTOMER" && (await configuredPaymentMode()).live) await requireVerifiedCustomerEmail(user.userId);
 
   const prior = await db.order.findUnique({ where: { idempotencyKey: data.idempotencyKey }, include: { payments: { orderBy: { createdAt: "desc" }, take: 1 } } });
   if (prior) {
@@ -72,7 +70,8 @@ export async function createCheckout(actor: Actor | null, input: z.infer<typeof 
     if (!pay?.checkoutUrl || pay.status !== "CREATED") {
       throw new AppError("CONFLICT", "This checkout is no longer available. Open the order to retry payment, or start again from your cart.", { orderNumber: prior.number });
     }
-    return { orderId: prior.id, orderNumber: prior.number, checkoutUrl: pay.checkoutUrl, totalCents: prior.totalCents, reused: true };
+    const embedded = pay.checkoutUrl.startsWith("/checkout/payment/") ? await getEmbeddedPayment(user, prior.number) : null;
+    return { orderId: prior.id, orderNumber: prior.number, checkoutUrl: pay.checkoutUrl, clientSecret: embedded?.clientSecret, totalCents: prior.totalCents, reused: true };
   }
 
   let shippingAddress: z.infer<typeof addressSchema>;
@@ -223,7 +222,7 @@ export async function createCheckout(actor: Actor | null, input: z.infer<typeof 
   try {
     const session = await startPaymentSession(order.id, 1);
     await db.cartItem.deleteMany({ where: { cartId: order.cartId } });
-    return { orderId: order.id, orderNumber: order.number, checkoutUrl: session.checkoutUrl, totalCents: order.totalCents, reused: false };
+    return { orderId: order.id, orderNumber: order.number, checkoutUrl: session.checkoutUrl, clientSecret: session.clientSecret, totalCents: order.totalCents, reused: false };
   } catch (err) {
     logger.error("checkout_payment_session_failed", { orderId: order.id, provider: provider.name, message: err instanceof Error ? err.message : String(err) });
     await cancelPendingOrder(order.id, "Payment provider unavailable at checkout", null);
@@ -276,7 +275,6 @@ export async function retryPayment(actor: Actor | null, orderNumber: string) {
   const user = requireActor(actor);
   const order = await db.order.findUnique({ where: { number: orderNumber }, include: { payments: true } });
   if (!order || order.customerId !== user.userId) throw notFound("Order");
-  if (user.role === "CUSTOMER" && (await configuredPaymentMode()).live) await requireVerifiedCustomerEmail(user.userId);
   if (order.status !== "PENDING_PAYMENT" || !["PENDING", "FAILED"].includes(order.paymentStatus)) throw new AppError("CONFLICT", "This order is not awaiting payment");
   if (order.reservationExpiresAt.getTime() < Date.now() + 60_000) throw new AppError("CONFLICT", "This order's reservation has expired. Please place a new order.");
   const provider = (await getConfiguredPaymentProvider());
@@ -287,3 +285,17 @@ export async function retryPayment(actor: Actor | null, orderNumber: string) {
   return startPaymentSession(order.id, order.payments.length + 1);
 }
 
+
+/** Only the signed-in order owner may retrieve its ephemeral Stripe form secret. */
+export async function getEmbeddedPayment(actor: Actor | null, number: string) {
+  const user = requireActor(actor);
+  const order = await db.order.findUnique({ where: { number }, include: { payments: { orderBy: { createdAt: "desc" } } } });
+  if (!order || order.customerId !== user.userId) throw notFound("Order");
+  if (order.status !== "PENDING_PAYMENT" || !["PENDING", "FAILED"].includes(order.paymentStatus) || order.reservationExpiresAt <= new Date()) throw new AppError("CONFLICT", "This order is no longer awaiting payment. Open your order for its current status.");
+  const payment = order.payments.find(p => p.provider === "stripe" && p.status === "CREATED" && p.checkoutUrl?.startsWith("/checkout/payment/"));
+  const provider = await getConfiguredPaymentProvider();
+  const publishableKey = await configuredStripePublishableKey();
+  if (!payment || !provider.embeddedSession || !publishableKey) throw new AppError("CONFLICT", "This payment form is unavailable. Open your order to retry payment.");
+  const clientSecret = await provider.embeddedSession(payment.providerRef, order.id, order.totalCents, order.currency);
+  return { order, clientSecret, publishableKey };
+}

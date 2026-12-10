@@ -37,6 +37,7 @@ export async function resolveSession(token: string | undefined | null): Promise<
     email: u.email,
     name: u.name,
     role: u.role,
+    emailVerified: !!u.emailVerifiedAt,
     vendorId: u.vendor?.id ?? null,
     vendorStatus: u.vendor?.status ?? null,
     sessionId: session.id,

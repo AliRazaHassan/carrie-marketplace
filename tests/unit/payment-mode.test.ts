@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getPaymentProvider, paymentMode } from "@/lib/payments";
+import { getPaymentProvider, paymentMode, matchingPublishableKey } from "@/lib/payments";
 
 afterEach(() => vi.unstubAllEnvs());
 
 describe("payment provider selection", () => {
+  it("keeps public keys in the same mode as the server key", () => {
+    expect(matchingPublishableKey("pk_live_fixture", "rk_live_fixture")).toBe("pk_live_fixture");
+    expect(matchingPublishableKey("pk_test_fixture", "rk_live_fixture")).toBeUndefined();
+    expect(matchingPublishableKey("sk_live_fixture", "rk_live_fixture")).toBeUndefined();
+  });
   it("refuses the sandbox in production unless explicitly allowed", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("PAYMENT_PROVIDER", "sandbox");

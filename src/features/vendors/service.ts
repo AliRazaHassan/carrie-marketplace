@@ -12,6 +12,8 @@ import { slugify, uniqueSlug } from "@/lib/slug";
 import { emailSchema, passwordSchema } from "@/features/auth/service";
 import { appUrl, enqueue, notifyAdmins } from "@/features/notifications/service";
 import { canTransitionVendor } from "./lifecycle";
+import { queueEmailVerification } from "@/features/auth/email-verification";
+import { getSettings } from "@/features/settings/service";
 
 const urlSchema = z
   .string()
@@ -93,6 +95,7 @@ export async function applyAsVendor(actor: Actor | null, input: VendorApplicatio
         }
       }
 
+      if (!user.emailVerifiedAt) await queueEmailVerification(tx, user, (await getSettings(tx)).marketplaceName);
       await enqueue(tx, { userId: user.id, toEmail: user.email, template: "vendor.applied", data: { name: user.name, store: vendor.name }, dedupeKey: `vendor.applied:${vendor.id}` });
       await notifyAdmins(tx, "admin.vendor_applied", { store: vendor.name, url: appUrl(`/admin/vendors/${vendor.id}`) }, `admin.vendor_applied:${vendor.id}`);
       await audit(tx, { userId: user.id, role: "VENDOR" }, "vendor.apply", "Vendor", vendor.id, { slug }, meta.ip);
