@@ -1,3 +1,5 @@
+import nextEnv from "@next/env";
+import { encryptSecret } from "../../src/lib/secrets";
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { E2E_DATABASE_URL } from "../../playwright.config";
@@ -98,9 +100,7 @@ export async function vendorVerificationLink(email: string) {
  * The browser intercepts session creation and Stripe.js; no Stripe API is called.
  */
 export async function embeddedPaymentFixture() {
-  const { loadEnvConfig } = await import("@next/env");
-  loadEnvConfig(process.cwd());
-  const { encryptSecret } = await import("../../src/lib/secrets");
+  nextEnv.loadEnvConfig(process.cwd());
   const db = new PrismaClient({ datasources: { db: { url: E2E_DATABASE_URL } } });
   const prior = await db.integrationSetting.findUnique({ where: { provider: "stripe" } });
   const encrypted = encryptSecret(JSON.stringify({ secretKey: "sk_test_fixture", webhookSecret: "whsec_fixture" }));
