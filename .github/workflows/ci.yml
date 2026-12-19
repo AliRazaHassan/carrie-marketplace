@@ -75,7 +75,9 @@ jobs:
         run: npm run test:e2e
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        # Upload reports only when something failed; a full artifact quota must not turn a passing run red.
+        if: failure()
+        continue-on-error: true
         with:
           name: playwright-report
           path: |

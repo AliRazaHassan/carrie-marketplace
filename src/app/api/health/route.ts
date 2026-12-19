@@ -14,14 +14,17 @@ export async function GET() {
   } catch {
     database = "unavailable";
   }
-  const payments = (await configuredPaymentMode());
+  // Integration lookups read the database; when it is down, report "degraded" instead of a bare 500.
+  const settled = async <T,>(f: () => Promise<T>, fallback: T) => (database === "ok" ? f().catch(() => fallback) : fallback);
+  const payments = await settled(configuredPaymentMode, { mode: "unavailable", live: false } as Awaited<ReturnType<typeof configuredPaymentMode>>);
+  const emailProvider = await settled(getConfiguredEmailProvider, null);
   const body = {
     status: database === "ok" ? "ok" : "degraded",
     database,
     payments: payments.mode,
     paymentsLive: payments.live,
-    email: (await getConfiguredEmailProvider()).configured ? (await getConfiguredEmailProvider()).name : "not_configured",
-    ai: (await aiConfigured()) ? "llm" : "catalog-search",
+    email: emailProvider?.configured ? emailProvider.name : "not_configured",
+    ai: (await settled(aiConfigured, false)) ? "llm" : "catalog-search",
     latencyMs: Date.now() - started,
   };
   return NextResponse.json(body, { status: database === "ok" ? 200 : 503 });
