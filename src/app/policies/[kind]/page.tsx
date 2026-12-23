@@ -48,6 +48,7 @@ export async function generateMetadata({
   return {
     title: saved?.title ?? doc.title,
     description: saved?.summary ?? doc.summary,
+    alternates: { canonical: `/policies/${kind}` },
   };
 }
 

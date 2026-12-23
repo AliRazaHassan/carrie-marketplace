@@ -8,9 +8,16 @@ import { CatalogView } from "@/components/client/catalog-view";
 import { ButtonLink, EmptyState, Pagination } from "@/components/ui";
 import { FilterForm } from "@/components/client/filter-form";
 
-export const metadata: Metadata = { title: "Shop all products" };
-
 type SP = Promise<Record<string, string | string[] | undefined>>;
+
+export async function generateMetadata({ searchParams }: { searchParams: SP }): Promise<Metadata> {
+  const slug = first((await searchParams).category);
+  const category = slug ? await db.category.findFirst({ where: { slug, isActive: true }, select: { slug: true, name: true } }) : null;
+  // Filters, sorting and searches all point at the category (or full catalog) they narrow down.
+  return category
+    ? { title: category.name, alternates: { canonical: `/products?category=${category.slug}` } }
+    : { title: "Shop all products", alternates: { canonical: "/products" } };
+}
 
 export default async function ProductsPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;

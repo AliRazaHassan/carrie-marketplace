@@ -13,6 +13,7 @@ import { appUrl } from "@/features/notifications/service";
 import { getSettings } from "@/features/settings/service";
 import { cancelPendingOrder } from "@/features/orders/service";
 import { adjustVariantStock } from "@/lib/mysql-sql";
+import { countryCode, phoneNumber, postalCode } from "@/lib/contact-fields";
 import { effectivePrice, priceOrder } from "./pricing";
 
 export const addressSchema = z.object({
@@ -21,9 +22,9 @@ export const addressSchema = z.object({
   line2: z.string().trim().max(200).optional().nullable(),
   city: z.string().trim().min(2, "Enter a city").max(100),
   region: z.string().trim().min(1, "Enter a state/region").max(100),
-  postalCode: z.string().trim().min(2, "Enter a postal code").max(20),
-  country: z.string().trim().length(2, "Use a 2-letter country code").toUpperCase(),
-  phone: z.string().trim().max(30).optional().nullable(),
+  postalCode,
+  country: countryCode,
+  phone: phoneNumber.optional().nullable(),
 });
 
 export const checkoutSchema = z.object({

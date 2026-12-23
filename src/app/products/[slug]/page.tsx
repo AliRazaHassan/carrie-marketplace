@@ -118,31 +118,29 @@ export default async function ProductPage({ params }: { params: Params }) {
         lowStockThreshold={settings.lowStockThreshold}
       >
         <dl className="mt-5 grid gap-3 rounded-2xl border border-line bg-white p-4 text-sm sm:grid-cols-2">
-          <div className="flex items-start gap-2">
-            <Truck
-              className="mt-0.5 h-4 w-4 shrink-0 text-brand-700"
-              aria-hidden
-            />
-            <div>
-              <dt className="font-semibold">
-                Ships directly from {product.vendor.name}
-              </dt>
-              <dd className="mt-1 whitespace-pre-line text-muted">
-                {product.shippingInfo || settings.shippingPolicy}
-              </dd>
-            </div>
+          <div className="relative pl-6">
+            <dt className="font-semibold">
+              <Truck
+                className="absolute left-0 top-0.5 h-4 w-4 text-brand-700"
+                aria-hidden
+              />
+              Ships directly from {product.vendor.name}
+            </dt>
+            <dd className="mt-1 whitespace-pre-line text-muted">
+              {product.shippingInfo || settings.shippingPolicy}
+            </dd>
           </div>
-          <div className="flex items-start gap-2">
-            <RotateCcw
-              className="mt-0.5 h-4 w-4 shrink-0 text-brand-700"
-              aria-hidden
-            />
-            <div>
-              <dt className="font-semibold">Returns</dt>
-              <dd className="mt-1 whitespace-pre-line text-muted">
-                {product.returnInfo || settings.returnPolicy}
-              </dd>
-            </div>
+          <div className="relative pl-6">
+            <dt className="font-semibold">
+              <RotateCcw
+                className="absolute left-0 top-0.5 h-4 w-4 text-brand-700"
+                aria-hidden
+              />
+              Returns
+            </dt>
+            <dd className="mt-1 whitespace-pre-line text-muted">
+              {product.returnInfo || settings.returnPolicy}
+            </dd>
           </div>
         </dl>
       </ProductPurchase>

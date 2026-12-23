@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { publishedContent } from "@/features/site-content/service";
 import { APPEARANCE } from "@/features/site-content/schemas";
@@ -18,6 +19,8 @@ import {
   loadStorefrontHomepage,
   sectionCopy,
 } from "@/features/homepage-builder/storefront";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage({
   searchParams,

@@ -5,7 +5,7 @@ import { dateFmt, getPageSettings } from "@/lib/page-data";
 import { photoFor } from "@/lib/demo-imagery";
 import { EmptyState, PageHeader } from "@/components/ui";
 
-export const metadata: Metadata = { title: "Blog" };
+export const metadata: Metadata = { title: "Blog", alternates: { canonical: "/blog" } };
 
 export default async function BlogIndex() {
   const [settings, posts] = await Promise.all([

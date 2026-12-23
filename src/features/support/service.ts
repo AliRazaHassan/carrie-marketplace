@@ -4,12 +4,13 @@ import type { Actor } from "@/lib/auth/actor";
 import { requireActor } from "@/lib/auth/actor";
 import { audit } from "@/lib/audit";
 import { AppError, notFound } from "@/lib/errors";
+import { personName } from "@/lib/contact-fields";
 import { appUrl, enqueue, notifyAdmins } from "@/features/notifications/service";
 
 export const ticketSchema = z.object({
-  name: z.string().trim().min(2).max(80),
-  email: z.string().trim().toLowerCase().email(),
-  subject: z.string().trim().min(3).max(150),
+  name: personName,
+  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+  subject: z.string().trim().min(3, "Enter a subject (3+ characters)").max(150),
   message: z.string().trim().min(10, "Please describe the issue (10+ characters)").max(5000),
   orderNumber: z.string().trim().max(20).optional().or(z.literal("").transform(() => undefined)),
   vendorSlug: z.string().trim().max(80).optional().or(z.literal("").transform(() => undefined)),

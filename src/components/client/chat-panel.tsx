@@ -307,6 +307,7 @@ export function ChatPanel({
           ref={fileInput}
           type="file"
           accept={ACCEPT}
+          aria-label="Choose a file to attach"
           className="sr-only"
           tabIndex={-1}
           onChange={(e) => {

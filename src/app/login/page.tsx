@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getActor } from "@/lib/auth/server";
+import { safeNext } from "@/lib/safe-next";
 import { first } from "@/lib/page-data";
 import { getIntegration } from "@/features/integrations/service";
 import { getFirebaseWebConfig } from "@/lib/firebase-config";
@@ -25,7 +26,7 @@ function localDemoAccounts(): { role: string; email: string; password: string; n
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const next = first((await searchParams).next);
-  if (await getActor()) redirect(next && next.startsWith("/") && !next.startsWith("//") ? next : "/account");
+  if (await getActor()) redirect(safeNext(next, "/account"));
 
   const firebaseConfig = getFirebaseWebConfig();
   const google = await getIntegration("google_oauth");

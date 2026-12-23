@@ -4,11 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { buttonClass, Field, Notice } from "@/components/ui";
+import { safeNext } from "@/lib/safe-next";
 import { fieldErrors, useApi } from "./use-api";
-
-function safeNext(next: string | undefined, fallback: string) {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
-}
 
 type DemoAccount = { role: string; email: string; password: string; note?: string };
 

@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { ButtonLink, EmptyState } from "@/components/ui";
 import { plural } from "@/lib/text";
 
-export const metadata: Metadata = { title: "Shops" };
+export const metadata: Metadata = { title: "Shops", alternates: { canonical: "/vendors" } };
 
 export default async function VendorsPage() {
   const vendors = await db.vendor.findMany({

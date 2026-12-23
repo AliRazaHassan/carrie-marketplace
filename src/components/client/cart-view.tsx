@@ -10,7 +10,7 @@ import { useApi } from "./use-api";
 import { useToast } from "./toast";
 import { useStorefront } from "./storefront-provider";
 
-export function CartView({ cart, signedIn }: { cart: Cart; signedIn: boolean }) {
+export function CartView({ cart, signedIn, checkoutAvailable }: { cart: Cart; signedIn: boolean; checkoutAvailable: boolean }) {
   const router = useRouter();
   const { call, pending } = useApi();
   const { push } = useToast();
@@ -81,7 +81,9 @@ export function CartView({ cart, signedIn }: { cart: Cart; signedIn: boolean }) 
           {cart.taxCents > 0 && <div className="flex justify-between"><dt>Estimated tax</dt><dd className="tabular-nums">{fmt(cart.taxCents)}</dd></div>}
           <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><dt>Total</dt><dd className="tabular-nums" data-testid="cart-total">{fmt(cart.totalCents)}</dd></div>
         </dl>
-        {signedIn ? (
+        {!checkoutAvailable ? (
+          <Notice tone="warn" title="Checkout is temporarily unavailable">Online payment isn&apos;t set up yet, so orders can&apos;t be placed. Your cart is saved — please check back soon.</Notice>
+        ) : signedIn ? (
           cart.hasIssues ? (
             <button type="button" disabled className={buttonClass("primary", "lg", "w-full")}>Fix cart issues to continue</button>
           ) : (

@@ -3,7 +3,7 @@ import { getActor } from "@/lib/auth/server";
 import { first, getPageSettings } from "@/lib/page-data";
 import { SupportForm } from "@/components/client/support-form";
 
-export const metadata: Metadata = { title: "Contact support" };
+export const metadata: Metadata = { title: "Contact support", alternates: { canonical: "/support" } };
 
 export default async function SupportPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
