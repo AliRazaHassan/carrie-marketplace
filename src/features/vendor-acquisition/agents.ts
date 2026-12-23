@@ -13,7 +13,7 @@ import { researchSchema, researchWebsites, generateDraft } from "@/features/vend
 
 export const enqueueSchema = z.object({
   kind: z.enum(["DISCOVERY", "RESEARCH", "QUALIFICATION", "CAMPAIGN", "CONVERSATION", "CATALOG", "ONBOARDING", "PERFORMANCE"]),
-  payload: z.record(z.unknown()).default({}),
+  payload: z.record(z.string(), z.unknown()).default({}),
   idempotencyKey: z.string().trim().max(120).optional(),
 });
 

@@ -175,7 +175,7 @@ export const publicApplicationSchema = z.object({
   fulfillmentModel: z.enum(["self_ship", "supplier_fulfilled", "mixed", "undecided"]).optional(),
   partnershipInterest: z.enum(["MARKETPLACE_SELLER", "SUPPLIER_FULFILLED", "UNDECIDED"]).default("UNDECIDED"),
   marketingConsent: z.boolean().default(false),
-  privacyAccepted: z.literal(true, { errorMap: () => ({ message: "Privacy acknowledgment is required" }) }),
+  privacyAccepted: z.literal(true, { error: "Privacy acknowledgment is required" }),
   referralCode: z.string().trim().max(40).optional(),
   campaignSlug: z.string().trim().max(80).optional(),
 });

@@ -8,7 +8,7 @@ import { AppError, notFound } from "@/lib/errors";
 
 export const supplierSchema = z.object({
   contractAccepted: z.boolean().optional(),
-  pricingAgreementJson: z.record(z.unknown()).optional(),
+  pricingAgreementJson: z.record(z.string(), z.unknown()).optional(),
   minimumMarginBps: z.number().int().min(0).max(10_000).nullable().optional(),
   orderAcceptHours: z.number().int().min(1).max(720).nullable().optional(),
   shippingCostPolicy: z.string().trim().max(2000).nullable().optional(),
