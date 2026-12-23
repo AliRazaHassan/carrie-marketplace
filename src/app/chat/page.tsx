@@ -3,7 +3,7 @@ import { getPageSettings } from "@/lib/page-data";
 import { ChatWorkspace } from "@/components/client/chat-workspace";
 import { PageHeader } from "@/components/ui";
 
-export const metadata: Metadata = { title: "Shopping chat" };
+export const metadata: Metadata = { title: "Shopping chat", alternates: { canonical: "/chat" } };
 
 export default async function ChatPage() {
   const settings = await getPageSettings();

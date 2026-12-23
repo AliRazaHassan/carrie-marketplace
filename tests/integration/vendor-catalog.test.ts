@@ -105,6 +105,11 @@ describe("UC-02/03 vendor application and approval", () => {
     expect(found.total).toBe(1);
     expect(found.items[0].minPriceCents).toBe(2800);
     expect(found.items[0].onSale).toBe(true);
+    // The 16oz variant's 3200 must not be advertised as the old price of the 2800 one.
+    expect(found.items[0].regularPriceCents).toBe(2800);
+    // LIKE wildcards in a query are literal text, including when matched against tags.
+    expect((await searchProducts({ q: "%" })).total).toBe(0);
+    expect((await searchProducts({ q: "ceramic" })).total).toBe(1);
     expect((await searchProducts({ maxPrice: 2000 })).total).toBe(0);
     expect((await searchProducts({ category: cat.slug, inStock: true })).total).toBe(1);
 

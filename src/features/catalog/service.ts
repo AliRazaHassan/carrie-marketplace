@@ -254,7 +254,8 @@ export type ProductCard = {
   imageUrl: string | null;
   imageAlt: string;
   minPriceCents: number;
-  maxRegularCents: number;
+  /** Regular price of the variant that minPriceCents comes from. */
+  regularPriceCents: number;
   onSale: boolean;
   totalStock: number;
   rating: number | null;
@@ -271,7 +272,7 @@ type CardRow = {
   image_url: string | null;
   image_alt: string | null;
   min_price: number | bigint;
-  max_regular: number | bigint;
+  regular_price: number | bigint;
   on_sale: boolean | number | bigint;
   total_stock: number | bigint;
   rating: number | null;
@@ -312,7 +313,7 @@ export async function searchProducts(params: {
       OR LOWER(p.description) LIKE ${like}
       OR LOWER(ve.name) LIKE ${like}
       OR LOWER(c.name) LIKE ${like}
-      OR JSON_SEARCH(p.tags, 'one', ${qLower}, NULL, '$[*]') IS NOT NULL
+      OR JSON_SEARCH(p.tags, 'one', ${escapeLike(qLower)}, NULL, '$[*]') IS NOT NULL
     )`);
   }
   if (params.category) {
@@ -327,6 +328,12 @@ export async function searchProducts(params: {
   const availablePrice = params.inStock
     ? Prisma.sql`MIN(CASE WHEN v.stock > 0 THEN COALESCE(v.salePriceCents, v.priceCents) END)`
     : Prisma.sql`MIN(COALESCE(v.salePriceCents, v.priceCents))`;
+  // Regular price of the variant that supplies min_price, so the struck-through price is that variant's own.
+  const regularPrice = Prisma.sql`(
+        SELECT rv.priceCents FROM ProductVariant rv
+        WHERE rv.productId = p.id AND rv.isActive = true ${params.inStock ? Prisma.sql`AND rv.stock > 0` : Prisma.empty}
+        ORDER BY COALESCE(rv.salePriceCents, rv.priceCents), rv.priceCents LIMIT 1
+      )`;
   const having: Prisma.Sql[] = [Prisma.sql`COUNT(v.id) > 0`];
   if (params.minPrice !== undefined) having.push(Prisma.sql`${availablePrice} >= ${params.minPrice}`);
   if (params.maxPrice !== undefined) having.push(Prisma.sql`${availablePrice} <= ${params.maxPrice}`);
@@ -353,7 +360,7 @@ export async function searchProducts(params: {
       (SELECT i.url FROM ProductImage i WHERE i.productId = p.id ORDER BY i.sortOrder LIMIT 1) AS image_url,
       (SELECT i.alt FROM ProductImage i WHERE i.productId = p.id ORDER BY i.sortOrder LIMIT 1) AS image_alt,
       CAST(${availablePrice} AS SIGNED) AS min_price,
-      CAST(MAX(v.priceCents) AS SIGNED) AS max_regular,
+      CAST(${regularPrice} AS SIGNED) AS regular_price,
       (MAX(v.salePriceCents IS NOT NULL) = 1) AS on_sale,
       CAST(SUM(v.stock) AS SIGNED) AS total_stock,
       (SELECT AVG(r.rating) FROM Review r WHERE r.productId = p.id AND r.status = 'PUBLISHED') AS rating,
@@ -383,7 +390,7 @@ export async function searchProducts(params: {
       imageUrl: r.image_url,
       imageAlt: r.image_alt ?? r.title,
       minPriceCents: n(r.min_price),
-      maxRegularCents: n(r.max_regular),
+      regularPriceCents: n(r.regular_price),
       onSale: Boolean(r.on_sale),
       totalStock: n(r.total_stock),
       rating: r.rating == null ? null : Number(r.rating),

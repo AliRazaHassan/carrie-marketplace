@@ -7,6 +7,7 @@ import { getAuth, GoogleAuthProvider, inMemoryPersistence, setPersistence, signI
 import type { FirebaseWebConfig } from "@/lib/firebase-config";
 import { buttonClass, Notice } from "@/components/ui";
 import { apiCall } from "./use-api";
+import { safeNext } from "@/lib/safe-next";
 
 function authError(err: unknown): string {
   const code = typeof err === "object" && err !== null && "code" in err ? String(err.code) : "";
@@ -48,10 +49,7 @@ export function FirebaseGoogleButton({ config, next }: { config: FirebaseWebConf
       const idToken = await credential.user.getIdToken(true);
       const res = await apiCall("POST", "/api/auth/firebase", { idToken });
       if (!res.ok) { setError(res.error.message); return; }
-      // Resolve against the current origin as well as rejecting // and backslashes.
-      const destination = next && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : "/account";
-      const target = new URL(destination, window.location.origin);
-      router.replace(target.origin === window.location.origin ? target.pathname + target.search + target.hash : "/account");
+      router.replace(safeNext(next, "/account"));
       router.refresh();
     } catch (err) {
       setError(authError(err));

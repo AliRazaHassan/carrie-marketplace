@@ -17,7 +17,7 @@ export async function generateMetadata({
     select: { title: true, excerpt: true },
   });
   if (!post) return { title: "Post" };
-  return { title: post.title, description: post.excerpt };
+  return { title: post.title, description: post.excerpt, alternates: { canonical: `/blog/${slug}` } };
 }
 
 export default async function BlogPostPage({

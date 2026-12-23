@@ -7,7 +7,7 @@ import { bpsToPercentLabel } from "@/lib/money";
 import { ButtonLink, Notice } from "@/components/ui";
 import { VendorApplyForm } from "@/components/client/vendor-apply-form";
 
-export const metadata: Metadata = { title: "Sell with us" };
+export const metadata: Metadata = { title: "Sell with us", alternates: { canonical: "/sell" } };
 
 export default async function SellPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;

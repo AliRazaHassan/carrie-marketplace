@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/actor";
 import { requireActor } from "@/lib/auth/actor";
 import { notFound } from "@/lib/errors";
+import { personName, phoneNumber } from "@/lib/contact-fields";
 import { addressSchema } from "@/features/checkout/service";
 
 export { addressSchema };
@@ -32,7 +33,7 @@ export async function deleteAddress(actor: Actor | null, id: string) {
 
 export async function updateProfile(actor: Actor | null, input: { name: string; phone?: string | null }) {
   const user = requireActor(actor);
-  const data = z.object({ name: z.string().trim().min(2).max(80), phone: z.string().trim().max(30).nullable().optional() }).parse(input);
+  const data = z.object({ name: personName, phone: phoneNumber.nullable().optional() }).parse(input);
   return db.user.update({ where: { id: user.userId }, data });
 }
 

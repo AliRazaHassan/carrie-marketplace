@@ -1,5 +1,6 @@
 import type { VendorStatus } from "@prisma/client";
 import { z } from "zod";
+import { countryCode, personName } from "@/lib/contact-fields";
 import { db, isUniqueViolation } from "@/lib/db";
 import type { Actor } from "@/lib/auth/actor";
 import { requireAdmin, requireVendorAccount } from "@/lib/auth/actor";
@@ -22,14 +23,14 @@ const urlSchema = z
 
 export const vendorApplicationSchema = z.object({
   // Account (omitted when an already signed-in customer applies)
-  name: z.string().trim().min(2).max(80).optional(),
+  name: personName.optional(),
   email: emailSchema.optional(),
   password: passwordSchema.optional(),
   // Store
   storeName: z.string().trim().min(2, "Enter your store name").max(60),
   businessName: z.string().trim().min(2, "Enter your legal or trading business name").max(120),
   businessType: z.enum(["individual", "sole_proprietor", "partnership", "company", "nonprofit"]),
-  country: z.string().trim().length(2, "Use a 2-letter country code").toUpperCase(),
+  country: countryCode,
   region: z.string().trim().max(80).optional(),
   supportEmail: emailSchema,
   websiteUrl: urlSchema.optional().or(z.literal("").transform(() => undefined)),

@@ -83,9 +83,9 @@ export function ProductCard({ p }: { p: Card }) {
             {format(p.minPriceCents)}
             {approximate ? "*" : ""}
           </span>
-          {p.onSale && p.maxRegularCents > p.minPriceCents && (
+          {p.onSale && p.regularPriceCents > p.minPriceCents && (
             <span className="text-sm text-muted line-through">
-              {format(p.maxRegularCents)}
+              {format(p.regularPriceCents)}
             </span>
           )}
         </div>

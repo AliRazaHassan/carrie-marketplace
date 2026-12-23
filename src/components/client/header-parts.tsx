@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { apiCall, useApi } from "./use-api";
 import { useToast } from "./toast";
 import { useStorefront, DISPLAY_CURRENCIES } from "./storefront-provider";
@@ -193,7 +194,8 @@ export function MobileMenu({ links }: { links: { href: string; label: string }[]
       <button type="button" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-sand lg:hidden" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(true)}>
         <Menu className="h-5 w-5" aria-hidden />
       </button>
-      {open && (
+      {/* Portal: the header's backdrop-filter would otherwise confine this fixed overlay to the header's height. */}
+      {open && createPortal(
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
           <div className="absolute inset-y-0 left-0 flex w-[min(85vw,20rem)] flex-col bg-paper shadow-xl">
@@ -211,7 +213,8 @@ export function MobileMenu({ links }: { links: { href: string; label: string }[]
               ))}
             </nav>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

@@ -46,7 +46,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const v = await loadVendor((await params).slug);
   return v
-    ? { title: v.name, description: v.tagline ?? undefined }
+    ? { title: v.name, description: v.tagline ?? undefined, alternates: { canonical: `/vendors/${v.slug}` } }
     : { title: "Shop not found" };
 }
 
