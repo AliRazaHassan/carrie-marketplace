@@ -10,8 +10,12 @@ import { rateLimit } from "@/lib/rate-limit";
 export const POST = api(async ({ req, ip }) => {
   const rl = await rateLimit(`login:${ip}`, 30, 900);
   if (!rl.allowed) throw new AppError("RATE_LIMITED", "Too many sign-in attempts");
-  const body = await parseJson(req, z.object({ email: z.string().email(), password: z.string().min(1) }));
-  const user = await db.user.findUnique({ where: { email: body.email.toLowerCase() } });
+  const body = await parseJson(req, z.object({ email: z.string().email().max(200), password: z.string().min(1) }));
+  const email = body.email.toLowerCase();
+  // The IP comes from a client-suppliable header, so also cap attempts per account.
+  const byAccount = await rateLimit(`login-account:${email}`, 20, 900);
+  if (!byAccount.allowed) throw new AppError("RATE_LIMITED", "Too many sign-in attempts");
+  const user = await db.user.findUnique({ where: { email } });
   if (!user || user.status !== "ACTIVE" || !(await verifyPassword(body.password, user.passwordHash))) {
     throw new AppError("UNAUTHENTICATED", "Invalid email or password");
   }

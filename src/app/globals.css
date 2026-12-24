@@ -92,7 +92,7 @@
 .acq-shell .text-ink-soft { color: #475569 !important; }
 .acq-shell .text-slate-500,
 .acq-shell .text-slate-400,
-.acq-shell .text-muted { color: #64748b !important; }
+.acq-shell .text-muted { color: #5b6a80 !important; } /* 4.5:1 on the grey workspace background */
 .acq-shell :is(.bg-white,.bg-white\\/95,.bg-white\\/80,.bg-white\\/70,.bg-slate-50,.bg-slate-100,.bg-\\[\\#eef3fb\\],.bg-sand) {
   background-color: #f8fafc !important;
 }

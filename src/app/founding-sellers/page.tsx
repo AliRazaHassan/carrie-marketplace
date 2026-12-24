@@ -53,12 +53,12 @@ export default async function FoundingSellersPage({ searchParams }: { searchPara
           </div>
         </div>
 
-        <div role="img" aria-label="Carrie Marketplace founding seller preview" className="relative isolate flex min-h-[300px] flex-col justify-between overflow-hidden rounded-[24px] bg-[#14243a] p-6 text-white shadow-[0_22px_60px_rgba(15,23,42,0.16)] sm:min-h-[360px] sm:p-8">
+        <div role="img" aria-label={`${settings.marketplaceName} founding seller preview`} className="relative isolate flex min-h-[300px] flex-col justify-between overflow-hidden rounded-[24px] bg-[#14243a] p-6 text-white shadow-[0_22px_60px_rgba(15,23,42,0.16)] sm:min-h-[360px] sm:p-8">
           <div className="pointer-events-none absolute -right-16 -top-24 -z-10 h-72 w-72 rounded-full bg-[#7187aa]/25 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-24 -left-20 -z-10 h-64 w-64 rounded-full bg-[#c89654]/25 blur-3xl" />
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">Carrie Marketplace</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">{settings.marketplaceName}</p>
               <p className="mt-2 text-xl font-semibold sm:text-2xl">Your next sales channel</p>
             </div>
             <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-white">Founding partner</span>
@@ -162,7 +162,7 @@ export default async function FoundingSellersPage({ searchParams }: { searchPara
         <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
           <div>
             <h2 className="text-3xl font-semibold">Apply</h2>
-            <p className="mt-2 text-ink-soft">Privacy: we use your details to evaluate partnership fit and contact you about onboarding if you consent.</p>
+            <p id="privacy" className="mt-2 scroll-mt-6 text-ink-soft">Privacy: we use your details to evaluate partnership fit and contact you about onboarding if you consent.</p>
           </div>
           <div className="card p-6 sm:p-8">
             <FoundingApplyForm referralCode={ref} campaignLive={live} />

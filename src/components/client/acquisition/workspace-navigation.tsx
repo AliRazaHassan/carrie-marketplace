@@ -71,7 +71,7 @@ export function AcquisitionNavigation() {
   return (
     <nav aria-label="Vendor acquisition" className="flex h-full flex-col gap-6">
       <div>
-        <div className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Find → qualify → contact → onboard</div>
+        <div className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Find → qualify → contact → onboard</div>
         <NavItems items={primary} />
       </div>
       <details className="group">
@@ -81,7 +81,7 @@ export function AcquisitionNavigation() {
         <div className="mt-3 space-y-4">
           {secondaryGroups.map((group) => (
             <section key={group.label}>
-              <h2 className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">{group.label}</h2>
+              <h2 className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">{group.label}</h2>
               <NavItems items={group.items} />
             </section>
           ))}

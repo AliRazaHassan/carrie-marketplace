@@ -4,7 +4,7 @@ import { AppError } from "@/lib/errors";
 
 export function isPrivateAddress(ip: string): boolean {
   const v = ip.toLowerCase();
-  if (v === "::1" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80")) return true;
+  if (v === "::" || v === "::1" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80")) return true;
   if (v.startsWith("::ffff:")) return isPrivateAddress(v.slice(7));
   const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(v);
   if (!m) return false;
@@ -42,19 +42,33 @@ async function assertPublicUrl(raw: string) {
   return url;
 }
 
+const MAX_REDIRECTS = 5;
+
+/** Follows redirects by hand so every hop is checked, not just the first URL. */
+async function fetchPublic(rawUrl: string, signal: AbortSignal) {
+  let url = await assertPublicUrl(rawUrl);
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const res = await fetch(url, {
+      redirect: "manual",
+      signal,
+      headers: { "User-Agent": "CarrieVendorAcquisition/0.1 (+research; respectful)" },
+    });
+    const location = res.headers.get("location");
+    if (![301, 302, 303, 307, 308].includes(res.status) || !location) return { res, url };
+    await res.body?.cancel();
+    url = await assertPublicUrl(new URL(location, url).toString());
+  }
+  throw new AppError("BAD_REQUEST", "Too many redirects");
+}
+
 export async function safeFetchText(rawUrl: string, timeoutMs = 12_000) {
-  const url = await assertPublicUrl(rawUrl);
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(url, {
-      redirect: "follow",
-      signal: ctrl.signal,
-      headers: { "User-Agent": "CarrieVendorAcquisition/0.1 (+research; respectful)" },
-    });
+    const { res, url } = await fetchPublic(rawUrl, ctrl.signal);
     const contentType = res.headers.get("content-type") ?? "";
     const text = await res.text();
-    return { status: res.status, contentType, text: text.slice(0, 500_000), finalUrl: res.url || url.toString() };
+    return { status: res.status, contentType, text: text.slice(0, 500_000), finalUrl: url.toString() };
   } finally {
     clearTimeout(t);
   }
