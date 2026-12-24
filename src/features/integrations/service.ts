@@ -545,7 +545,7 @@ async function probeConnect(secrets: SecretMap): Promise<VerifyResult> {
   if (!key)
     return {
       ok: false,
-      error: "Save the Stripe test secret key in the Stripe card first",
+      error: "Save the Stripe secret key in the Stripe card first",
     };
   if (
     /^(sk|rk)_live_/.test(key) &&

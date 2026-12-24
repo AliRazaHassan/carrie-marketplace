@@ -29,16 +29,21 @@ npm run dev                   # http://localhost:3000
 
 Demo accounts (Health + Wellness + Fitness seed — development / staging only):
 
-| Role     | Email                               | Password                                   | Dashboard |
-| -------- | ----------------------------------- | ------------------------------------------ | --------- |
-| Admin    | `admin@example.com`                 | `AdminPass-2026!` (or `SEED_ADMIN_PASSWORD`) | `/admin` |
-| Vendor   | `jordan@peak-form.example.com`      | `DemoPass-2026!`                           | `/vendor` |
-| Vendor   | `priya@vital-roots.example.com`     | `DemoPass-2026!`                           | `/vendor` |
-| Vendor   | `maya@lotus-breath.example.com`     | `DemoPass-2026!`                           | `/vendor` |
-| Vendor   | `sam@restore-lab.example.com`       | `DemoPass-2026!`                           | `/vendor` |
-| Customer | `ava@example.com`                   | `DemoPass-2026!`                           | `/account` |
-| Customer | `ben@example.com`                   | `DemoPass-2026!`                           | `/account` |
-| Customer | `chloe@example.com`                 | `DemoPass-2026!`                           | `/account` |
+| Role     | Email                               | Dashboard |
+| -------- | ----------------------------------- | --------- |
+| Admin    | `admin@example.com`                 | `/admin` |
+| Vendor   | `jordan@peak-form.example.com`      | `/vendor` |
+| Vendor   | `priya@vital-roots.example.com`     | `/vendor` |
+| Vendor   | `maya@lotus-breath.example.com`     | `/vendor` |
+| Vendor   | `sam@restore-lab.example.com`       | `/vendor` |
+| Customer | `ava@example.com`                   | `/account` |
+| Customer | `ben@example.com`                   | `/account` |
+| Customer | `chloe@example.com`                 | `/account` |
+
+Passwords are **not** published here. For a local seed they default to a development
+value printed by `npm run db:seed`; set `SEED_ADMIN_PASSWORD` / `SEED_DEMO_PASSWORD` to
+override. A deployed/staging seed generates random passwords and prints them once in the
+seed log — sign in and change them immediately.
 
 All demo businesses, people, leads and orders are fictitious and use reserved `example`/`.test` domains.
 Niche: **Health + Wellness + Fitness**.
