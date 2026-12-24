@@ -1,5 +1,6 @@
 "use client";
 
+import { safeNext } from "@/lib/safe-next";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { buttonClass } from "@/components/ui";
@@ -21,7 +22,7 @@ export function LoginForm() {
       push("error", res.error.message);
       return;
     }
-    router.push(sp.get("next") || "/admin/acquisition");
+    router.push(safeNext(sp.get("next") ?? undefined, "/admin/acquisition"));
     router.refresh();
   }
 

@@ -116,7 +116,7 @@ export function FoundingApplyForm({ referralCode, campaignLive }: { referralCode
       </div>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="privacyAccepted" required className="mt-1" />
-        <span>I acknowledge the privacy notice and that my application will be reviewed by the marketplace team.</span>
+        <span>I acknowledge the <a href="#privacy" className="underline">privacy notice</a> and that my application will be reviewed by the marketplace team.</span>
       </label>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="marketingConsent" className="mt-1" />

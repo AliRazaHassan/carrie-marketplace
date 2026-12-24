@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { countryCode, phoneNumber } from "@/lib/contact-fields";
 import { db, isUniqueViolation } from "@/lib/db";
 import type { Actor } from "@/lib/auth/actor";
 import { requireAdmin } from "@/lib/auth/actor";
@@ -163,15 +164,15 @@ export async function listCampaigns(actor: Actor | null) {
 }
 
 export const publicApplicationSchema = z.object({
-  businessName: z.string().trim().min(2).max(120),
-  contactName: z.string().trim().min(2).max(80),
-  contactEmail: z.string().trim().email().max(200),
-  contactPhone: z.string().trim().max(30).optional(),
-  websiteUrl: z.string().trim().url().max(500).optional().or(z.literal("").transform(() => undefined)),
+  businessName: z.string().trim().min(2, "Enter your business name").max(120),
+  contactName: z.string().trim().min(2, "Enter your name").max(80),
+  contactEmail: z.string().trim().email("Enter a valid email address").max(200),
+  contactPhone: phoneNumber.optional(),
+  websiteUrl: z.string().trim().url("Enter a full website address starting with https://").max(500).optional().or(z.literal("").transform(() => undefined)),
   category: z.string().trim().max(60).optional(),
-  country: z.string().trim().length(2).toUpperCase().optional(),
+  country: countryCode.optional(),
   city: z.string().trim().max(80).optional(),
-  productSummary: z.string().trim().min(30).max(2000),
+  productSummary: z.string().trim().min(30, "Tell us a little more about what you sell (30+ characters)").max(2000),
   fulfillmentModel: z.enum(["self_ship", "supplier_fulfilled", "mixed", "undecided"]).optional(),
   partnershipInterest: z.enum(["MARKETPLACE_SELLER", "SUPPLIER_FULFILLED", "UNDECIDED"]).default("UNDECIDED"),
   marketingConsent: z.boolean().default(false),
