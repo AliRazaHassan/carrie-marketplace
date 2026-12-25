@@ -74,12 +74,13 @@ jobs:
       - name: End-to-end tests (desktop and mobile)
         run: npm run test:e2e
 
+      # Only on failure: a report per green run filled the account's artifact quota and failed passing builds.
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
           name: playwright-report
           path: |
             playwright-report
             test-results
-          retention-days: 14
+          retention-days: 5
 

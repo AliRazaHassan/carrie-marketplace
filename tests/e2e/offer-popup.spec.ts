@@ -29,6 +29,8 @@ test("admin drafts and publishes a dismissible, session-capped offer on desktop 
     expect(await shopper.evaluate(()=>Object.keys(sessionStorage).some(k=>k.startsWith("ae-offer:")))).toBe(true);
     await shopper.reload();await expect(popup).toBeHidden();
     await shopper.goto("/login");await expect(popup).toBeHidden();
+    // Let the first publish's toast clear, so the next one can only come from the second publish.
+    await expect(page.getByText("Published successfully.",{exact:true})).toBeHidden();
     await page.getByLabel("Enable popup").uncheck();await page.getByRole("button",{name:"Publish these edits",exact:true}).click();
     await expect(page.getByText("Published successfully.",{exact:true})).toBeVisible();
     await shopper.reload();await expect(popup).toBeHidden();

@@ -56,7 +56,7 @@ function labelFor(field: string, provider: string) {
     (
       {
         publishableKey: "Stripe publishable key",
-        secretKey: "Stripe test secret key",
+        secretKey: "Stripe secret key",
         autoTransfers: "Automatically transfer cleared vendor earnings",
         model: "OpenAI model",
         baseUrl: "OpenAI API endpoint",

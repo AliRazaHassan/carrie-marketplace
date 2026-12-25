@@ -11,7 +11,7 @@
  *         npm run db:seed -- --reset (local databases only: wipes all data first)
  */
 import "dotenv/config";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Role, VendorStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { clearMysqlData } from "@/lib/clear-mysql-data";
@@ -58,8 +58,21 @@ import {
 import { saveAddress } from "@/features/account/service";
 import { photoFor } from "@/lib/demo-imagery";
 
-const DEMO_PASSWORD = "DemoPass-2026!";
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "AdminPass-2026!";
+// Known passwords are safe only for local/test seeds (e2e and `--reset` rely on them).
+// A deployed seed with no SEED_*_PASSWORD gets a random one instead of a public constant.
+const SEED_IS_LOCAL =
+  /@(localhost|127\.0\.0\.1)(:\d+)?\//.test(process.env.DATABASE_URL ?? "") ||
+  process.env.NODE_ENV === "test";
+let SEED_PASSWORDS_GENERATED = false;
+function seedPassword(envVar: "SEED_ADMIN_PASSWORD" | "SEED_DEMO_PASSWORD", devDefault: string): string {
+  const fromEnv = process.env[envVar];
+  if (fromEnv && fromEnv.length >= 10) return fromEnv;
+  if (SEED_IS_LOCAL) return devDefault;
+  SEED_PASSWORDS_GENERATED = true;
+  return `Ax-${randomBytes(15).toString("base64url")}`;
+}
+const DEMO_PASSWORD = seedPassword("SEED_DEMO_PASSWORD", "DemoPass-2026!");
+const ADMIN_PASSWORD = seedPassword("SEED_ADMIN_PASSWORD", "AdminPass-2026!");
 
 function actorOf(
   user: { id: string; email: string; name: string; role: Role },
@@ -1179,10 +1192,11 @@ async function main() {
 
   console.log(`
 Demo data created — Health + Wellness + Fitness niche (fictitious).
-  Admin:     admin@example.com / ${process.env.SEED_ADMIN_PASSWORD ? "(SEED_ADMIN_PASSWORD)" : ADMIN_PASSWORD}
+  Admin:     admin@example.com / ${ADMIN_PASSWORD}
   Vendors:   ${VENDORS.map((v) => `${v.email} (${v.store})`).join("\n             ")}
              password: ${DEMO_PASSWORD}
   Customers: ava@example.com, ben@example.com, chloe@example.com / ${DEMO_PASSWORD}
+  ${SEED_IS_LOCAL ? "(local/dev defaults)" : SEED_PASSWORDS_GENERATED ? "Randomly generated — sign in and change them now, or set SEED_ADMIN_PASSWORD / SEED_DEMO_PASSWORD and re-seed." : "(from SEED_ADMIN_PASSWORD / SEED_DEMO_PASSWORD)"}
 `);
 }
 
