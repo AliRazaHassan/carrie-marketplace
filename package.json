@@ -20,7 +20,7 @@
     "campaign:open-founding": "tsx scripts/open-founding-campaign.ts",
     "test": "vitest run",
     "jobs:run": "tsx scripts/run-jobs.ts",
-    "prestart": "node scripts/verify-provider-setup.mjs"
+    "prestart": "SEED_FORCE=0 SEED_ALLOW_PRODUCTION=1 npm run db:seed -- --if-empty && node scripts/verify-provider-setup.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
