@@ -56,14 +56,14 @@ export const viewport: Viewport = {
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const [settings, cart, actor] = await Promise.all([
+  const [settings, cart, actor, popupDoc, appearance] = await Promise.all([
     getPageSettings(),
     getPageCart(),
     getActor(),
+    db.siteDocument.findUnique({ where: { key: "popup" }, select: { publishedJson: true, publishedAt: true } }),
+    publishedContent("appearance", APPEARANCE),
   ]);
-  const popupDoc = await db.siteDocument.findUnique({ where: { key: "popup" }, select: { publishedJson: true, publishedAt: true } });
   const popup = popupSchema.safeParse(popupDoc?.publishedJson);
-  const appearance = await publishedContent("appearance", APPEARANCE);
   return (
     <html
       style={

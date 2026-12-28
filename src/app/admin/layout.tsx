@@ -38,7 +38,6 @@ export default async function AdminLayout({
         { href: "/admin/categories", label: "Categories" },
         { href: "/admin/reviews", label: "Reviews" },
         { href: "/admin/support", label: "Support", badge: tickets },
-        { href: "/admin/recruitment", label: "Recruitment" },
         { href: "/admin/content", label: "Content" },
         { href: "/admin/homepage", label: "Homepage" },
         { href: "/admin/customize/popup", label: "Offer popup" },

@@ -55,7 +55,7 @@ export function HeaderChrome({
     : storeLinks;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white/95 shadow-[0_1px_0_rgba(15,23,42,0.04)] backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-line bg-white shadow-[0_1px_0_rgba(15,23,42,0.04)]">
       <div className="container-page flex h-[4.25rem] min-w-0 items-center gap-2 overflow-x-clip sm:gap-3">
         <MobileMenu
           links={[
@@ -78,6 +78,7 @@ export function HeaderChrome({
             <Link
               key={l.href}
               href={l.href}
+              prefetch={false}
               className="rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:bg-sand hover:text-brand-800"
             >
               {l.label}
@@ -118,6 +119,7 @@ export function HeaderChrome({
               <Link
                 key={c.slug}
                 href={`/products?category=${c.slug}`}
+                prefetch={false}
                 className="shrink-0 rounded-full border border-transparent px-3.5 py-1.5 text-sm font-semibold text-ink-soft hover:border-line hover:bg-white hover:text-brand-800"
               >
                 {c.name}

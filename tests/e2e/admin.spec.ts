@@ -64,6 +64,19 @@ test.describe("UC-16 admin command center and reporting", () => {
     await expect(page.getByRole("link", { name: "Flow Studio Wear" })).toBeVisible();
   });
 
+  test("vendor acquisition stays out of marketplace controls", async ({ page }) => {
+    await page.goto("/admin");
+    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.locator('a[href^="/admin/recruitment"]')).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Follow-ups|Vendor recruitment/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Vendor apps/ })).toBeVisible();
+    await page.goto("/admin/settings");
+    await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+    await expect(page.locator('a[href^="/admin/recruitment"]')).toHaveCount(0);
+    await expect(page.getByText("Vendor recruitment", { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("settings-marketplace")).toBeVisible();
+  });
+
   test("CSV reports download with real rows", async ({ page }) => {
     for (const type of ["orders", "commissions", "payouts", "reconciliation"]) {
       const res = await page.request.get(`/api/admin/reports/${type}?range=30d`);

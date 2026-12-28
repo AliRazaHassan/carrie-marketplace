@@ -31,9 +31,11 @@ export default async function HomePage({
   const preview =
     requested &&
     (await (await import("@/lib/auth/server")).getActor())?.role === "ADMIN";
-  const settings = await getPageSettings();
-  const appearance = await publishedContent("appearance", APPEARANCE);
-  const data = await loadStorefrontHomepage(preview);
+  const [settings, appearance, data] = await Promise.all([
+    getPageSettings(),
+    publishedContent("appearance", APPEARANCE),
+    loadStorefrontHomepage(preview),
+  ]);
 
   const hasCatalog = [
     data.newest,

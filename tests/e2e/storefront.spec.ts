@@ -54,6 +54,24 @@ test.describe("UC-05 browse, search and filter the catalog", () => {
 });
 
 test.describe("UC-06 product detail and vendor storefront", () => {
+  test("browsing products does not fetch quick preview until requested", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "Pointer hover is a desktop interaction");
+    const previewRequests: string[] = [];
+    page.on("request", (request) => {
+      if (/\/api\/products\/[^/?#]+$/.test(new URL(request.url()).pathname)) previewRequests.push(request.url());
+    });
+    await page.goto("/products?q=yoga");
+    const card = page.getByTestId("product-card").first();
+    await expect(card).toBeVisible();
+    await card.hover();
+    // Observe the same interval a hovered card would previously use to start a fetch.
+    await page.waitForTimeout(350);
+    expect(previewRequests).toHaveLength(0);
+    await card.getByRole("button", { name: "Quick view" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect.poll(() => previewRequests.length).toBeGreaterThan(0);
+  });
+
   test("variant selection updates price, sale price, stock and SKU", async ({ page }, testInfo) => {
     await page.goto("/products/foldable-push-up-board");
     await expect(page.getByRole("heading", { level: 1, name: "Foldable Push-Up Board" })).toBeVisible();

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getPageSettings } from "@/lib/page-data";
-import { DEFAULT_WEIGHTS, FACTOR_LABELS, type FactorKey } from "@/features/vendor-recruitment/scoring";
 import { Card, Notice, PageHeader } from "@/components/ui";
 import { JsonForm } from "@/components/client/json-form";
 
@@ -12,7 +11,6 @@ const pct = (bps: number) => String(bps / 100);
 
 export default async function AdminSettings() {
   const s = await getPageSettings();
-  const weights = { ...DEFAULT_WEIGHTS, ...((s.recruitmentWeights ?? {}) as Partial<Record<FactorKey, number>>) };
   const url = "/api/admin/settings";
   return (
     <div className="space-y-6">
@@ -59,18 +57,6 @@ export default async function AdminSettings() {
           { name: "aiPerClientHourlyLimit", label: "Messages per visitor per hour", kind: "int", required: true },
           { name: "aiSystemNote", label: "Extra guidance for the assistant", kind: "textarea", nullable: true, wide: true, hint: "Tone or focus only. The assistant can never change prices, policies or orders." },
         ]} initial={{ aiAssistantEnabled: s.aiAssistantEnabled, aiDailyMessageLimit: String(s.aiDailyMessageLimit), aiPerClientHourlyLimit: String(s.aiPerClientHourlyLimit), aiSystemNote: s.aiSystemNote ?? "" }} submitLabel="Save assistant settings" success="Assistant settings saved" />
-      </Card>
-
-      <Card title="Vendor recruitment">
-        <JsonForm method="PATCH" url={url} columns={2} fields={[
-          { name: "recruitmentCategories", label: "Target categories (comma separated)", kind: "list", wide: true },
-          { name: "recruitmentTargetLocation", label: "Target location", nullable: true, wide: true },
-          ...(Object.keys(FACTOR_LABELS) as FactorKey[]).map((k) => ({ name: `recruitmentWeights.${k}`, group: "recruitmentWeights", label: `Weight: ${FACTOR_LABELS[k]}`, kind: "int" as const, required: true })),
-        ]} initial={{
-          recruitmentCategories: s.recruitmentCategories.join(", "), recruitmentTargetLocation: s.recruitmentTargetLocation ?? "",
-          ...Object.fromEntries(Object.entries(weights).map(([k, v]) => [`recruitmentWeights.${k}`, String(v)])),
-        }} submitLabel="Save recruitment settings" success="Recruitment settings saved" />
-        <p className="mt-2 text-xs text-muted">Weights are relative (0–100). New research uses the updated weights; existing lead scores are not recalculated.</p>
       </Card>
     </div>
   );
