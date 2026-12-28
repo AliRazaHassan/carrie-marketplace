@@ -11,18 +11,16 @@ import { db } from "@/lib/db";
 import { HeaderChrome } from "./client/header-chrome";
 
 export async function SiteHeader() {
-  const [actor, settings, cart] = await Promise.all([
+  const [actor, settings, cart, categories, appearance, nav] = await Promise.all([
     getActor(),
     getPageSettings(),
     getPageCart(),
-  ]);
-  const categories = await db.category.findMany({
-    where: { isActive: true, parentId: null },
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    select: { name: true, slug: true },
-    take: 8,
-  });
-  const [appearance, nav] = await Promise.all([
+    db.category.findMany({
+      where: { isActive: true, parentId: null },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { name: true, slug: true },
+      take: 8,
+    }),
     publishedContent("appearance", APPEARANCE),
     publishedContent("navigation", linkFields(HEADER_LINKS)),
   ]);

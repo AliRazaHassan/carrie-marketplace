@@ -87,7 +87,7 @@ export function GlassShell({
   }
 
   return (
-    <div className="dash-glass relative flex min-h-[calc(100dvh-4rem)] flex-col overflow-x-hidden">
+    <div className="dash-glass relative flex min-h-[calc(100dvh-4rem)] flex-col overflow-x-clip">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(900px_500px_at_10%_-10%,rgba(99,102,241,0.22),transparent_55%),radial-gradient(700px_420px_at_90%_0%,rgba(16,185,129,0.16),transparent_50%),linear-gradient(160deg,#0b1220_0%,#111827_45%,#0f172a_100%)]" />
       <div className="pointer-events-none absolute inset-0 opacity-40 [background-image:linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] [background-size:48px_48px]" />
 
@@ -107,6 +107,7 @@ export function GlassShell({
                 <Link
                   key={it.href}
                   href={it.href}
+                  prefetch={false}
                   aria-current={active ? "page" : undefined}
                   className={clsx(
                     "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm transition",
@@ -150,6 +151,7 @@ export function GlassShell({
                   <Link
                     key={it.href}
                     href={it.href}
+                    prefetch={false}
                     className={clsx(
                       "shrink-0 rounded-full px-3 py-1.5 text-xs font-medium",
                       active ? "bg-white/20 text-white" : "bg-white/5 text-white/70",
@@ -175,7 +177,7 @@ export function GlassShell({
           {pathname === root ? (
             children
           ) : (
-            <div className="rounded-2xl border border-white/20 bg-[#f4f6fa]/95 p-4 text-ink shadow-[0_12px_50px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-6">
+            <div className="rounded-2xl border border-white/20 bg-[#f4f6fa] p-4 text-ink shadow-[0_6px_22px_rgba(0,0,0,0.25)] sm:p-6">
               {children}
             </div>
           )}
@@ -243,5 +245,5 @@ export function GlassStat({
       {hint && <div className="mt-1 text-xs text-white/45">{hint}</div>}
     </div>
   );
-  return href ? <Link href={href}>{inner}</Link> : inner;
+  return href ? <Link href={href} prefetch={false}>{inner}</Link> : inner;
 }

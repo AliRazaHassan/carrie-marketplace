@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { Heart, Star } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
 import type { ProductCard as Card } from "@/features/catalog/service";
 import { useStorefront } from "./client/storefront-provider";
 
@@ -13,18 +12,12 @@ export function ProductCard({ p }: { p: Card }) {
     wished,
     toggleWish,
     openQuickView,
-    prefetchQuickView,
   } = useStorefront();
-  const reduce = useReducedMotion();
   const saved = wished(p.slug);
   return (
-    <motion.article
+    <article
       className="group relative flex flex-col"
       data-testid="product-card"
-      onMouseEnter={() => prefetchQuickView(p.slug)}
-      onFocus={() => prefetchQuickView(p.slug)}
-      whileHover={reduce ? undefined : { y: -3 }}
-      transition={{ type: "spring", stiffness: 340, damping: 26 }}
     >
       <div className="relative aspect-square overflow-hidden rounded-2xl bg-white ring-1 ring-black/[0.06]">
         {p.imageUrl ? (
@@ -32,7 +25,8 @@ export function ProductCard({ p }: { p: Card }) {
             src={p.imageUrl}
             alt={p.imageAlt}
             loading="lazy"
-            className="h-full w-full object-contain p-3 transition duration-500 group-hover:scale-[1.04]"
+            decoding="async"
+            className="h-full w-full object-contain p-3 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:scale-[1.02]"
           />
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-muted">
@@ -73,6 +67,7 @@ export function ProductCard({ p }: { p: Card }) {
         <h3 className="mt-1 line-clamp-2 text-[0.95rem] font-semibold leading-snug text-ink">
           <Link
             href={`/products/${p.slug}`}
+            prefetch={false}
             className="after:absolute after:inset-0"
           >
             {p.title}
@@ -108,7 +103,7 @@ export function ProductCard({ p }: { p: Card }) {
           )}
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }
 

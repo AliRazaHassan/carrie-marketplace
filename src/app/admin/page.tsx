@@ -20,9 +20,13 @@ const RANGES = [
 
 export default async function AdminOverview({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const range = parseRange({ range: first((await searchParams).range) });
-  const [o, fmt] = await Promise.all([getAdminOverview(range), money()]);
-  const payment = (await configuredPaymentMode());
-  const email = (await getConfiguredEmailProvider());
+  const [o, fmt, payment, email, aiReady] = await Promise.all([
+    getAdminOverview(range),
+    money(),
+    configuredPaymentMode(),
+    getConfiguredEmailProvider(),
+    aiConfigured(),
+  ]);
   const delta = o.salesDeltaPct == null ? undefined : `${o.salesDeltaPct > 0 ? "+" : ""}${o.salesDeltaPct}%`;
 
   const queues = [
@@ -58,12 +62,12 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
         </nav>
       </div>
 
-      {(payment.mode !== "stripe" || !email.configured || !(await aiConfigured())) && (
+      {(payment.mode !== "stripe" || !email.configured || !aiReady) && (
         <GlassCard>
           <p className="text-sm text-amber-200/90">
             {payment.mode === "sandbox" && "Payments are in sandbox. "}
             {!email.configured && `${o.queuedNotifications} notifications queued (email not configured). `}
-            {!(await aiConfigured()) && "AI assistant is in catalog-search mode."}
+            {!aiReady && "AI assistant is in catalog-search mode."}
           </p>
         </GlassCard>
       )}

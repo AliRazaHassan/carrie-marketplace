@@ -86,10 +86,10 @@
     @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
   }
   .card {
-    @apply rounded-2xl border border-white/70 bg-white/75 shadow-[0_10px_40px_rgba(15,23,42,0.05)] backdrop-blur-xl;
+    @apply rounded-2xl border border-white/70 bg-white shadow-[0_6px_18px_rgba(15,23,42,0.05)];
   }
   .glass {
-    @apply border border-white/70 bg-white/70 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur-xl;
+    @apply border border-white/70 bg-white shadow-[0_6px_18px_rgba(15,23,42,0.06)];
   }
   .input {
     @apply block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/70 shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-sand;
@@ -121,7 +121,7 @@
 
   /* ForiDash-inspired glass panels for admin / vendor control centers */
   .glass-panel {
-    @apply rounded-2xl border border-white/10 bg-white/8 shadow-[0_8px_40px_rgba(0,0,0,0.25)] backdrop-blur-xl ring-1 ring-inset ring-white/10;
+    @apply rounded-2xl border border-white/10 bg-[#192638] shadow-[0_4px_16px_rgba(0,0,0,0.22)] ring-1 ring-inset ring-white/10;
   }
   .dash-glass {
     color: #e8eef7;
