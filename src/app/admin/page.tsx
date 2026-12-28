@@ -32,7 +32,6 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
     { label: "Payouts", value: o.pendingPayoutCount, href: "/admin/payouts", hint: o.pendingPayoutCount ? fmt(o.pendingPayoutCents) : undefined },
     { label: "Flagged orders", value: o.flaggedOrders, href: "/admin/orders?flagged=1" },
     { label: "Support", value: o.openTickets, href: "/admin/support" },
-    { label: "Follow-ups", value: o.followUpsDue, href: "/admin/recruitment?due=1" },
     { label: "Low stock", value: o.lowStock, href: "/admin/products?lowStock=1" },
   ];
 
@@ -179,12 +178,11 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[
           { href: "/admin/settings", label: "Marketplace settings", desc: "Name, shipping, hero, AI" },
           { href: "/admin/content", label: "Homepage content", desc: "Promos & featured blocks" },
           { href: "/admin/commissions", label: "Commission rates", desc: "Default & category overrides" },
-          { href: "/admin/recruitment", label: "Vendor recruitment", desc: "Leads & outreach drafts" },
         ].map((q) => (
           <Link key={q.href} href={q.href} className="glass-panel block p-4 transition hover:bg-white/12">
             <div className="font-semibold text-white">{q.label}</div>
