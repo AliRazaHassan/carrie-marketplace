@@ -18,7 +18,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </Link>
         <div className="flex-1 overflow-y-auto px-3 py-6"><AcquisitionNavigation /></div>
         <div className="border-t border-slate-200/60 p-4">
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200/70 bg-white/70 p-3 text-xs text-slate-600"><MapPin size={15} className="text-slate-500" /> California, USA</div>
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200/70 bg-white/70 p-3 text-xs text-slate-600"><MapPin size={15} className="text-slate-500" /> United States</div>
           <div className="mt-3 flex justify-between gap-2 px-2 text-xs">
             <Link className="flex items-center gap-1 font-medium text-slate-500 hover:text-slate-900" href="/founding-sellers">Seller page <ArrowUpRight size={13}/></Link>
             <LogoutButton />
@@ -32,7 +32,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <span className="hidden text-xs font-medium text-slate-500 lg:inline">Vendor recruitment workspace</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">California, USA</span>
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">United States</span>
             <Link href="/admin/acquisition/settings" className="text-xs font-semibold text-slate-600 hover:text-slate-900">Settings</Link>
           </div>
         </header>

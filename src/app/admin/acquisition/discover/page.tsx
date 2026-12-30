@@ -59,8 +59,8 @@ export default async function DiscoverPage() {
             />
           ) : (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
-              <div className="flex items-center gap-2 font-semibold text-amber-900"><AlertTriangle size={18}/> Google Places connection needed</div>
-              <p className="mt-2 text-[13px] leading-6 text-amber-900/80">Add a valid Google Places API (New) key in Render to search businesses. You can still research a known website below.</p>
+              <div className="flex items-center gap-2 font-semibold text-amber-900"><AlertTriangle size={18}/> Places import unavailable</div>
+              <p className="mt-2 text-[13px] leading-6 text-amber-900/80">{sources.find(s => s.id === "GOOGLE_PLACES")?.reason} You can research first-party websites below.</p>
               <Link className="mt-3 inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[13px] font-semibold text-amber-900 shadow-sm" href="/admin/acquisition/settings">Open integration settings <ArrowRight size={14}/></Link>
             </div>
           )}
@@ -72,7 +72,7 @@ export default async function DiscoverPage() {
               {[
                 ["1", "Find", "Choose a category and search all US states, or narrow by state and city."],
                 ["2", "Qualify", "Review evidence and contact details before a lead becomes ready."],
-                ["3", "Reach out", "Use a human-reviewed message or an enabled automated campaign."],
+                ["3", "Reach out", "Use a human-reviewed message after verifying recipient permission."],
               ].map(([n, title, desc]) => (
                 <div key={n} className="flex gap-3">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700">{n}</span>
@@ -82,7 +82,7 @@ export default async function DiscoverPage() {
             </div>
           </section>
           <section className="glass-panel p-6">
-            <div className="flex items-start gap-3"><CheckCircle2 size={19} className="mt-0.5 shrink-0 text-emerald-600"/><div><h3 className="text-[13px] font-semibold text-slate-800">Search does not contact vendors</h3><p className="mt-1 text-xs leading-5 text-slate-500">New results are saved for review. Outreach uses separate manual or automated workflows.</p></div></div>
+            <div className="flex items-start gap-3"><CheckCircle2 size={19} className="mt-0.5 shrink-0 text-emerald-600"/><div><h3 className="text-[13px] font-semibold text-slate-800">Search does not contact vendors</h3><p className="mt-1 text-xs leading-5 text-slate-500">New results are saved for review. All outgoing vendor messages require human review.</p></div></div>
           </section>
         </div>
       </div>

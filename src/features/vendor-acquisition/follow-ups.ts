@@ -14,7 +14,7 @@ export async function prepareDueFollowUps(now = new Date(), limit = 25) {
   let skipped = 0;
   for (const lead of due) {
     const recipient = recipientFor(lead, "EMAIL");
-    if (!recipient || await isSuppressed("EMAIL", recipient)) { skipped++; continue; }
+    if (!recipient || await isSuppressed("EMAIL", recipient)) { await db.vendorLead.updateMany({ where: { id: lead.id, updatedAt: lead.updatedAt }, data: { followUpAt: null } }); skipped++; continue; }
     const created = await db.$transaction(async tx => {
       const claimed = await tx.vendorLead.updateMany({
         where: { id: lead.id, status: "CONTACTED", followUpAt: lead.followUpAt, updatedAt: lead.updatedAt },
@@ -29,6 +29,11 @@ export async function prepareDueFollowUps(now = new Date(), limit = 25) {
         tx.outreachDraft.findFirst({ where: { leadId: lead.id, channel: "EMAIL", OR: [{ status: { in: ["APPROVED", "DRAFT"] } }, { generatedBy: "FOLLOW_UP" }] } }),
       ]);
       if (messages.length !== 1 || reply || pending || !messages[0].sentAt || messages[0].approvedRecipient !== recipient) return false;
+      if (!["DELIVERED", "MANUAL_RECORDED"].includes(messages[0].deliveryStatus)) {
+        // Never assume acceptance is delivery. Revisit delayed/unverified messages later without creating drafts.
+        if (!["BOUNCED", "COMPLAINED", "FAILED"].includes(messages[0].deliveryStatus)) await tx.vendorLead.update({ where: { id: lead.id }, data: { followUpAt: new Date(now.getTime() + 86400000) } });
+        return false;
+      }
       if (now.getTime() - messages[0].sentAt.getTime() < delayMs) {
         await tx.vendorLead.update({ where: { id: lead.id }, data: { followUpAt: new Date(messages[0].sentAt.getTime() + delayMs) } });
         return false;

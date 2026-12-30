@@ -9,6 +9,8 @@ import type { FactorScore } from "@/features/vendor-recruitment/scoring";
 import { Card, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { ActionButton } from "@/components/client/action-button";
 import { JsonForm } from "@/components/client/json-form";
+import { ONBOARDING_STEPS } from "@/features/vendor-acquisition/onboarding";
+import { getRequiredOnboardingProgress } from "@/features/vendor-acquisition/onboarding-progress";
 import { DraftEditor, InviteLinkButton } from "@/components/client/outreach";
 
 export const metadata: Metadata = { title: "Lead" };
@@ -18,6 +20,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const lead = await db.vendorLead.findUnique({
     where: { id },
     include: {
+      onboarding: true,
+      permissions: true,
       drafts: { orderBy: { createdAt: "desc" } },
       activities: { orderBy: { createdAt: "desc" }, take: 40 },
     },
@@ -27,6 +31,11 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const factors = (lead.scoreBreakdown ?? []) as FactorScore[];
   const emailReady = emailOutreachReady();
   const url = `/api/admin/leads/${lead.id}`;
+  const checklist = (lead.onboarding?.checklistJson ?? []) as { key: string; done: boolean; note?: string }[];
+  const progress = getRequiredOnboardingProgress(ONBOARDING_STEPS, checklist);
+  const emailPerm = lead.permissions.find(p => p.channel === "EMAIL");
+  const suppressed = lead.contactEmail ? await db.suppressionRecord.findUnique({ where: { channel_value: { channel: "EMAIL", value: lead.contactEmail.toLowerCase().trim() } } }) : null;
+  const consentRecorded = !suppressed && !!emailPerm?.granted && !!emailPerm.evidenceNote && emailPerm.recipient === lead.contactEmail?.toLowerCase().trim();
 
   return (
     <div className="space-y-6">
@@ -88,6 +97,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             )}
           </div>
           {lead.contactEmail && <div className="mt-4 border-t border-line pt-4">
+            <div className="mb-3 flex flex-wrap items-center gap-2"><StatusBadge status={suppressed ? "REJECTED" : consentRecorded ? "APPROVED" : "PENDING"} label={suppressed ? "Suppressed" : consentRecorded ? "Permission recorded" : "Permission missing"} />{emailPerm?.grantedAt && <span className="text-xs text-muted">Recorded {dateFmt(emailPerm.grantedAt)}</span>}</div>
             <p className="mb-3 text-sm text-muted">Only record permission after verifying the recipient and real permission evidence. Public addresses do not count.</p>
             <JsonForm url={`/api/admin/acquisition/leads/${lead.id}`} extra={{ action: "permission", channel: "EMAIL" }} fields={[
               { name: "recipient", label: "Confirmed recipient email", kind: "email", required: true },
@@ -105,13 +115,35 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <InviteLinkButton leadId={lead.id} />
           </div>
           <div className="mt-4 space-y-4">
-            {lead.drafts.map((d) => <DraftEditor key={d.id} draft={{ id: d.id, subject: d.subject, body: d.body, status: d.status, generatedBy: d.generatedBy, deliveryPending: d.status === "APPROVED" && !!d.sentAt }} hasEmail={!!lead.contactEmail} emailReady={emailReady} />)}
+            {lead.drafts.map((d) => <DraftEditor key={d.id} draft={{ id: d.id, subject: d.subject, body: d.body, status: d.status, generatedBy: d.generatedBy, deliveryPending: d.status === "APPROVED" && !!d.sentAt, deliveryStatus: d.deliveryStatus, providerMessageId: d.providerMessageId }} hasEmail={!!lead.contactEmail} emailReady={emailReady} permitted={consentRecorded && !["DO_NOT_CONTACT", "REJECTED"].includes(lead.status)} />)}
           </div>
           <div className="mt-4 border-t border-line pt-4">
             <JsonForm url={url} extra={{ action: "log_reply" }} fields={[{ name: "body", label: "Log a reply you received", kind: "textarea", required: true }]} submitLabel="Log reply" success="Reply logged" resetOnSuccess />
           </div>
         </Card>
       </div>
+
+      {lead.onboarding && <Card title="Marketplace seller onboarding">
+        <div className="mb-4 flex flex-wrap items-center gap-3"><StatusBadge status={lead.onboarding.marketplaceVerifiedAt ? "APPROVED" : "PENDING"} label={lead.onboarding.marketplaceVerifiedAt ? "Account reconciled by admin" : "Marketplace account not reconciled"} /><span className="text-sm font-semibold">{progress.done}/{progress.total} required checks</span></div>
+        <div className="mb-6 h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-[#27456b]" style={{width: `${progress.percent}%`}} /></div>
+        {!lead.onboarding.marketplaceVerifiedAt && lead.status === "ONBOARDING" && <div className="mb-6 rounded-xl border border-line p-4">
+          <p className="mb-3 text-sm text-muted">Open the real marketplace admin, check that the vendor account matches this business, and enter its exact ID. This does not activate an account or verify it via API.</p>
+          <JsonForm url={`/api/admin/acquisition/leads/${lead.id}/marketplace-link`} fields={[
+            {name:"reference",label:"Marketplace vendor ID",required:true},
+            {name:"evidence",label:"Verification evidence",kind:"textarea",required:true},
+            {name:"confirmed",label:"I checked the account in the actual marketplace",kind:"checkbox"}
+          ]} submitLabel="Reconcile account" success="Marketplace account linked by admin" />
+        </div>}
+        {lead.onboarding.marketplaceVerifiedAt && <p className="mb-4 text-sm text-muted">Reference: {lead.onboarding.vendorRef} · {dateFmt(lead.onboarding.marketplaceVerifiedAt)} · manually verified</p>}
+        <div className="grid gap-3 md:grid-cols-2">{ONBOARDING_STEPS.map(step => {
+          const item = checklist.find(c=>c.key===step.key);
+          return <div key={step.key} className="rounded-xl border border-line p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">{step.label}</b><StatusBadge status={item?.done ? "APPROVED" : "PENDING"} label={item?.done ? "Complete" : step.requiredForActivation ? "Required" : "Optional"} /></div>
+            {item?.note && <p className="mt-2 text-xs text-muted break-words">{item.note}</p>}
+            <div className="mt-3"><ActionButton url={`/api/admin/acquisition/leads/${lead.id}/onboarding`} body={{key:step.key,done:!item?.done}} disabled={!["ONBOARDING","ACTIVE"].includes(lead.status) || (!item?.done && step.key==="ACCOUNT_CREATED" && !lead.onboarding?.marketplaceVerifiedAt)} variant={item?.done ? "ghost" : "secondary"} success="Checklist updated" confirm={{title:item?.done ? "Reopen this check?" : "Confirm completed check",message:"Record the actual evidence from the marketplace. This does not change the external vendor account.",requireReason:true,reasonKey:"note",reasonLabel:"Verification note"}}>{item?.done ? "Reopen" : "Confirm check"}</ActionButton></div>
+          </div>;
+        })}</div>
+      </Card>}
 
       <Card title="Activity">
         <ul className="space-y-1 text-sm">

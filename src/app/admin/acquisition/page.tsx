@@ -5,6 +5,7 @@ import { commandCenterMetrics } from "@/features/vendor-acquisition/metrics";
 import { discoverySourceStatuses } from "@/features/vendor-acquisition/discovery";
 import { ensureFoundingCampaign } from "@/features/vendor-acquisition/campaigns";
 import { AcquisitionConcierge } from "@/components/client/acquisition/concierge-panel";
+import { workQueueSnapshot } from "@/features/vendor-acquisition/work-queue";
 import { emailOutreachReady } from "@/lib/email";
 import { Search, UsersRound, UserRoundCheck, ArrowRight, ArrowUpRight, AlertCircle, CheckCircle2, PlugZap, Sparkles, MapPin } from "lucide-react";
 
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Overview | Carrie Vendor Acquisition
 export default async function AcquisitionCommandCenter() {
   const actor = await requirePageActor("/admin/acquisition", "ADMIN");
   await ensureFoundingCampaign(actor);
-  const metrics = await commandCenterMetrics(actor);
+  const [metrics, queue] = await Promise.all([commandCenterMetrics(actor), workQueueSnapshot()]);
   const sources = discoverySourceStatuses();
   const o = metrics.overview;
   const placesReady = !!sources.find((s) => s.id === "GOOGLE_PLACES")?.available;
@@ -67,25 +68,28 @@ export default async function AcquisitionCommandCenter() {
       </section>
 
       <section>
-        <div className="mb-3">
-          <h2 className="text-lg font-bold text-slate-950">Three-step workflow</h2>
-          <p className="mt-1 text-sm text-slate-600">One internal workspace to find, contact, and onboard marketplace sellers.</p>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-slate-950">Today&apos;s work queue</h2>
+          <Link href="/admin/acquisition/outreach" className="text-sm font-semibold text-[#27456b] hover:underline">Open outreach <ArrowRight size={15} className="inline"/></Link>
         </div>
-        <div className="grid gap-3 md:grid-cols-3">
-          {steps.map(({ number, title, description, icon: Icon, href, action }) => (
-            <Link key={number} href={href} className="glass-panel group flex min-h-48 flex-col p-4 transition hover:border-slate-300">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold tracking-wide text-slate-500">STEP {number}</span>
-                <Icon size={19} className="text-slate-600" aria-hidden="true" />
-              </div>
-              <h3 className="mt-3 text-base font-bold text-slate-900">{title}</h3>
-              <p className="mt-1 flex-1 text-sm leading-5 text-slate-600">{description}</p>
-              <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#27456b]">
-                {action} <ArrowRight size={15} className="transition group-hover:translate-x-1" />
-              </span>
-            </Link>
-          ))}
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[{label:"New leads to research",count:queue.discoveryReview,href:"/admin/acquisition/pipeline",note:"Verify first-party evidence"},
+              {label:"Drafts awaiting review",count:queue.awaitingApproval,href:"/admin/acquisition/outreach?view=review",note:"Review wording and recipient"},
+              {label:"Approved messages",count:queue.approved,href:"/admin/acquisition/outreach?view=approved",note:"Check permission before sending"},
+              {label:"New replies",count:queue.inbox,href:"/admin/acquisition/outreach?view=inbox",note:"Review vendor intent"},
+              {label:"Follow-ups due",count:queue.due,href:"/admin/acquisition/outreach",note:"Prepare eligible drafts"},
+              {label:"Delivery issues",count:queue.deliveryIssues,href:"/admin/acquisition/outreach?view=issues",note:"Resolve or suppress"},
+              {label:"Sellers onboarding",count:queue.onboarding,href:"/admin/acquisition/onboarding",note:"Verify real account and checks"},
+              {label:"Due lead tasks",count:queue.pendingTasks,href:"/admin/leads?tasks=1",note:"Review outstanding work"}].map(item=><Link key={item.label} href={item.href} className="glass-panel group flex flex-col gap-1 p-4 hover:border-slate-300">
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-600">{item.label}<ArrowRight size={15} className="text-slate-400"/></div>
+            <span className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{item.count}</span><span className="text-xs text-slate-500">{item.note}</span>
+          </Link>)}
         </div>
+      </section>
+      <section className="grid gap-3 md:grid-cols-3">
+        {steps.map(({ title, description, icon: Icon, href, action }) => <Link key={title} href={href} className="glass-panel flex flex-col gap-2 p-4 hover:border-slate-300">
+          <Icon size={19} className="text-slate-600" /><h3 className="text-base font-bold text-slate-900">{title}</h3><p className="text-sm text-slate-600">{description}</p><span className="text-sm font-semibold text-[#27456b]">{action} <ArrowRight size={15} className="inline"/></span>
+        </Link>)}
       </section>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(290px,0.8fr)]">
@@ -94,7 +98,7 @@ export default async function AcquisitionCommandCenter() {
             <span className="rounded-xl bg-slate-100 p-2.5 text-slate-700"><Sparkles size={19} /></span>
             <div>
               <h2 className="text-base font-bold text-slate-900">AI sales & recruitment assistant</h2>
-              <p className="mt-1 text-sm text-slate-600">Get help researching vendors and choosing a next action. Messages still follow your selected review or automation mode.</p>
+              <p className="mt-1 text-sm text-slate-600">Get help researching vendors and choosing a next action. Outreach is reviewed by a human before any vendor email is sent.</p>
             </div>
           </div>
           <AcquisitionConcierge />

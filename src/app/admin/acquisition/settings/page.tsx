@@ -89,6 +89,15 @@ export default async function AcquisitionSettingsPage() {
         <p className="mb-3 text-sm text-muted">One test message goes only to the owner-controlled OUTREACH_TEST_EMAIL configured on the server. Provider acceptance is not delivery confirmation.</p>
         <ActionButton url="/api/admin/acquisition/integrations/test" body={{ provider: "email" }} success="Test accepted by transport; check the test mailbox" disabled={!testReady} disabledReason="Configure transport and OUTREACH_TEST_EMAIL" confirm={{ title: "Send one test email?", message: "Only the configured test mailbox receives this email." }}>Send controlled test</ActionButton>
       </Card>
+      <Card title="Inbox and delivery tracking">
+        <div className="space-y-3 text-sm">
+          <div className="flex justify-between"><span>Signed Resend webhook</span><span className={e.RESEND_WEBHOOK_SECRET?"text-emerald-700":"text-muted"}>{e.RESEND_WEBHOOK_SECRET?"Secret configured; test required":"Needs configuration"}</span></div>
+          <div className="flex justify-between gap-2"><span>Dedicated reply address</span><span className="break-all text-muted">{e.EMAIL_REPLY_TO || "Not configured"}</span></div>
+          <div className="flex justify-between"><span>Daily provider attempts</span><b>{e.EMAIL_DAILY_CAP}</b></div>
+          <p className="text-xs text-muted">Configure a Resend webhook at <code className="break-all">/api/webhooks/resend</code> for sent, delivered, delayed, bounced, complained, failed and received events. Use a dedicated receiving address; keep the marketplace&apos;s business mailbox unchanged. The SMTP adapter supports Reply-To, but SMTP delivery/receipt sync needs a separate provider integration.</p>
+          <Link className="text-sm font-semibold underline" href="/admin/acquisition/outreach?view=inbox">Open reply inbox</Link>
+        </div>
+      </Card>
       <Card title="Clear old acquisition data">
         <ResetAcquisitionDataButton />
       </Card>
@@ -137,7 +146,7 @@ export default async function AcquisitionSettingsPage() {
             <div className="flex justify-between">
               <span className="font-medium">WhatsApp Business</span>
               <span className={process.env.WHATSAPP_ACCESS_TOKEN ? "text-ok-700" : "text-muted"}>
-                {process.env.WHATSAPP_ACCESS_TOKEN ? "Configured" : "Needs setup"}
+                {"Not enabled — adapter pending"}
               </span>
             </div>
             {!process.env.WHATSAPP_ACCESS_TOKEN && (

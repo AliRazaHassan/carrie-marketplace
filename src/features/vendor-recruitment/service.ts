@@ -9,6 +9,7 @@ import type { Actor } from "@/lib/auth/actor";
 import { requireAdmin } from "@/lib/auth/actor";
 import { aiConfigured, chatCompletion } from "@/lib/ai/openai";
 import { audit } from "@/lib/audit";
+import { env } from "@/lib/env";
 import { getEmailProvider } from "@/lib/email";
 import { AppError, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
@@ -403,39 +404,53 @@ export async function actOnDraft(actor: Actor | null, draftId: string, input: z.
       );
     }
     const claim = await db.$transaction(async tx => {
+      // Serialize quota claims globally and per lead; count claims, not only confirmed sends.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('acquisition-email-quota'))::text`;
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${draft.leadId}))::text`;
+      const start = new Date(); start.setUTCHours(0, 0, 0, 0);
+      const attempts = await tx.outreachDraft.count({ where: { channel: "EMAIL", sentAt: { gte: start }, transport: { in: ["SMTP", "RESEND"] } } });
+      if (attempts >= env().EMAIL_DAILY_CAP) throw new AppError("RATE_LIMITED", "Daily reviewed email limit reached; try tomorrow.");
       const other = await tx.outreachDraft.findFirst({ where: { leadId: draft.leadId, channel: "EMAIL", status: "APPROVED", sentAt: { not: null } } });
       if (other) throw new AppError("CONFLICT", "An earlier send is in progress or needs delivery reconciliation");
       const sent = await tx.outreachDraft.count({ where: { leadId: draft.leadId, channel: "EMAIL", status: "SENT" } });
       if (sent >= 2 || (sent === 1 && draft.generatedBy !== "FOLLOW_UP"))
         throw new AppError("CONFLICT", "Only one initial message and one reviewed follow-up are allowed");
-      return tx.outreachDraft.updateMany({ where: { id: draftId, status: "APPROVED", sentAt: null }, data: { sentAt: new Date() } });
+      return tx.outreachDraft.updateMany({ where: { id: draftId, status: "APPROVED", sentAt: null }, data: { sentAt: new Date(), transport: provider.transport, deliveryStatus: "PENDING" } });
     });
     if (claim.count !== 1) throw new AppError("CONFLICT", "This draft is already being sent");
     try {
       const latest = await db.vendorLead.findUniqueOrThrow({ where: { id: draft.leadId } });
       if (recipientFor(latest, draft.channel) !== recipient) throw new Error("Recipient changed after approval");
       await assertOutreachAllowed(latest, draft.channel);
+      if (draft.generatedBy === "FOLLOW_UP" && await db.outreachActivity.findFirst({ where: { leadId: draft.leadId, type: "REPLY_RECEIVED" } })) throw new Error("Vendor already replied; follow-up stopped");
       const accepted = await provider.send({
         to: recipient,
         subject: draft.subject,
         text: draft.body,
         idempotencyKey: `outreach:${draftId}`,
+        draftId,
       });
-      await db.outreachDraft.update({ where: { id: draftId }, data: { providerMessageId: accepted?.id ?? null } });
+      await db.$transaction(async tx => {
+        await tx.outreachDraft.update({ where: { id: draftId }, data: { status: "SENT", providerMessageId: accepted.id, ...(accepted.messageId ? { messageId: accepted.messageId } : {}) } });
+        await tx.outreachDraft.updateMany({ where: { id: draftId, deliveryStatus: "PENDING" }, data: { deliveryStatus: "ACCEPTED", deliveryUpdatedAt: new Date() } });
+      });
     } catch (err) {
       // Keep claim on ambiguous delivery failures: retries require reconciliation rather than duplicate sends.
       throw new AppError("INTEGRATION_UNAVAILABLE", `Email could not be sent: ${err instanceof Error ? err.message : "unknown"}`);
     }
-    await db.outreachDraft.update({ where: { id: draftId }, data: { status: "SENT" } });
     await log("SENT", `Provider accepted email to ${recipient}: “${draft.subject}” (delivery not confirmed)`);
   } else {
-    const claim = await db.outreachDraft.updateMany({ where: { id: draftId, status: "APPROVED", sentAt: null }, data: { status: "SENT", sentAt: new Date() } });
+    const claim = await db.outreachDraft.updateMany({ where: { id: draftId, status: "APPROVED", sentAt: null }, data: { status: "SENT", sentAt: new Date(), transport: "MANUAL", deliveryStatus: "MANUAL_RECORDED", deliveryUpdatedAt: new Date() } });
     if (!claim.count) throw new AppError("CONFLICT", "Draft already sent or its delivery needs reconciliation");
     await log("SENT_MANUALLY", `Admin recorded sending “${draft.subject}” outside the platform`);
   }
   if (["DISCOVERED", "RESEARCHING", "QUALIFIED", "OUTREACH_ELIGIBLE"].includes(draft.lead.status)) {
-    await db.vendorLead.updateMany({ where: { id: draft.leadId, status: { in: ["DISCOVERED", "RESEARCHING", "QUALIFIED", "OUTREACH_ELIGIBLE"] } }, data: { status: "CONTACTED", followUpAt: new Date(Date.now() + 7 * 86400000) } });
+    await db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${draft.leadId}))::text`;
+      const delivered = await tx.outreachDraft.findUniqueOrThrow({ where: { id: draftId } });
+      if (["BOUNCED", "COMPLAINED", "FAILED"].includes(delivered.deliveryStatus)) return;
+      await tx.vendorLead.updateMany({ where: { id: draft.leadId, contactEmail: {equals: recipient, mode: "insensitive"}, status: { in: ["DISCOVERED", "RESEARCHING", "QUALIFIED", "OUTREACH_ELIGIBLE"] } }, data: { status: "CONTACTED", followUpAt: new Date(Date.now() + 7 * 86400000) } });
+    });
   }
   await audit(db, admin, `outreach.${action}`, "OutreachDraft", draftId);
 }

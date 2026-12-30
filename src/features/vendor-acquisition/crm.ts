@@ -41,7 +41,7 @@ export async function moveLead(actor: Actor | null, leadId: string, input: z.inf
       "RETURN_POLICY_ACCEPTED", "PRODUCTS_REVIEWED", "VENDOR_ACTIVATED",
     ];
     const allRequired = required.every((key) => checklist.some((c) => c.key === key && c.done));
-    if (!onboarding || !allRequired || !activated || !(onboarding.vendorRef || lead.convertedVendorRef)) {
+    if (!onboarding || !allRequired || !activated || !onboarding.marketplaceVerifiedAt || !onboarding.vendorRef || onboarding.vendorRef !== lead.convertedVendorRef) {
       throw new AppError("CONFLICT", "Cannot mark Active before the required onboarding checks and a linked Carrie vendor reference are recorded");
     }
   }
