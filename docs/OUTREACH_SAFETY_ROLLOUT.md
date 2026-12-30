@@ -14,7 +14,7 @@
 - Seller registration links go to the marketplace. Admins manually reconcile the actual marketplace account reference with evidence and complete the required checklist before activation; automatic marketplace status synchronization/attribution is not connected.
 
 ## Deployment prerequisites
-1. Back up the production database and verify the restoration plan before release. The migration is additive but intentionally revokes legacy contact grants (recipient is unknown), clears the outreach-eligible flag, and resets unsent previously approved drafts to Draft. It preserves historic activity and suppression records. In-flight/uncertain sends remain locked for review.
+1. An independent encrypted database backup remains recommended. The existing free Render PostgreSQL plan has no point-in-time recovery and external access is disabled. The release therefore captures the exact pre-reset columns for affected permissions, lead eligibility and unsent approvals in the private schema `acq_recovery_20261230` before any reset, in one transaction with write locks and count assertions. This is a limited same-database recovery snapshot, not a disaster-recovery backup. The delivery/inbox migration is also transactional. No public networking or database plan changes are required. The migration is additive but intentionally revokes legacy contact grants (recipient is unknown), clears the outreach-eligible flag, and resets unsent previously approved drafts to Draft. It preserves historic activity and suppression records. In-flight/uncertain sends remain locked for review.
 2. Set the authorized transport in Render (do not commit credentials):
    - Resend: EMAIL_PROVIDER=resend, RESEND_API_KEY, EMAIL_FROM.
    - SMTP: EMAIL_PROVIDER=smtp, SMTP_HOST, SMTP_PORT (465 implicit TLS or authenticated STARTTLS), SMTP_USER, SMTP_PASSWORD, EMAIL_FROM. Verify the hosting plan permits outbound SMTP before using it.
@@ -32,3 +32,8 @@
 - `npm test` (unit tests; isolated PostgreSQL test skipped by default)
 - `npm run lint`
 - Isolated DB journey: set RUN_ISOLATED_DB_TESTS=true with a clean local PostgreSQL DB at 127.0.0.1:55439/acq_test, apply all migrations, then run `npx vitest run tests/unit/outreach-db.test.ts`. Uses synthetic lead data and stubbed Resend transport: no external communications.
+
+## Migration recovery
+- A failed transaction rolls back its own changes, including its snapshot. Do not mark an unsuccessful migration applied; inspect the error before retry.
+- After successful deployment, inspect only counts with `SELECT * FROM acq_recovery_20261230."SnapshotSummary";` using an authorized private database connection. Compare preserved IDs and values if a reconciliation is required. Do not automatically regrant legacy consent or restore approval; those records lack verified recipient identity. Use the snapshot as historical evidence, and re-review affected records individually. Restrict access to the schema; remove it only with explicit authorization after the retention period.
+- Roll back application code only after checking compatibility with the new schema and keeping outbound delivery paused. The database snapshot and reset remain intact even if application deployment is rolled back.

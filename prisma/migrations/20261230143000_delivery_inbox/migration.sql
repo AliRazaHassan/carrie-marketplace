@@ -1,3 +1,5 @@
+BEGIN;
+SET LOCAL lock_timeout = '15s';
 ALTER TABLE "OutreachDraft" ADD COLUMN "transport" TEXT, ADD COLUMN "messageId" TEXT, ADD COLUMN "deliveryStatus" TEXT NOT NULL DEFAULT 'UNKNOWN', ADD COLUMN "deliveryUpdatedAt" TIMESTAMP(3);
 CREATE INDEX "OutreachDraft_providerMessageId_idx" ON "OutreachDraft"("providerMessageId");
 CREATE INDEX "OutreachDraft_messageId_idx" ON "OutreachDraft"("messageId");
@@ -12,3 +14,4 @@ CREATE INDEX "InboundMessage_leadId_receivedAt_idx" ON "InboundMessage"("leadId"
 ALTER TABLE "InboundMessage" ADD CONSTRAINT "InboundMessage_leadId_fkey" FOREIGN KEY ("leadId") REFERENCES "VendorLead"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "VendorOnboarding" ADD COLUMN "marketplaceVerifiedAt" TIMESTAMP(3), ADD COLUMN "marketplaceVerifiedById" TEXT, ADD COLUMN "marketplaceVerificationNote" TEXT;
+COMMIT;
