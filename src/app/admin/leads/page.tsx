@@ -15,6 +15,8 @@ export default async function AdminRecruitment({ searchParams }: { searchParams:
   const sp = await searchParams;
   const status = STATUSES.find((s) => s === first(sp.status));
   const due = first(sp.due) === "1";
+  const tasks = first(sp.tasks) === "1";
+  const dueTasks = tasks ? await db.leadTask.findMany({where:{ completedAt:null,dueAt:{lte:new Date()},lead:{status:{notIn:["DO_NOT_CONTACT","REJECTED"]}}},orderBy:{dueAt:"asc"},take:100,include:{lead:{select:{businessName:true}}}}) : [];
   const where: Prisma.VendorLeadWhereInput = { ...(status ? { status } : {}), ...(due ? { followUpAt: { lte: new Date() }, status: { in: ["CONTACTED", "REPLIED", "QUALIFIED"] } } : {}) };
   const leads = await db.vendorLead.findMany({ where, orderBy: [{ score: "desc" }, { createdAt: "desc" }], take: 100 });
   const discovery = searchDiscoveryStatus();
@@ -28,6 +30,7 @@ export default async function AdminRecruitment({ searchParams }: { searchParams:
           <ManualLeadForm />
         </Card>
       </div>
+      {tasks && <Card title="Due lead tasks">{dueTasks.length ? <ul className="space-y-2">{dueTasks.map(t=><li key={t.id} className="rounded-lg border p-3"><Link href={`/admin/leads/${t.leadId}`} className="font-semibold hover:underline">{t.lead.businessName} · {t.title}</Link><div className="text-xs text-muted">{t.dueAt && dateFmt(t.dueAt)}</div>{t.body && <p className="mt-1 text-sm">{t.body}</p>}</li>)}</ul> : <EmptyState title="No pending due tasks"/>}</Card>}
       <Card title={`Leads${status ? ` · ${status.toLowerCase()}` : ""}${due ? " · follow-ups due" : ""}`}>
         <nav className="mb-4 flex gap-1 overflow-x-auto">
           <Link href="/admin/leads" className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${!status && !due ? "bg-brand-700 text-white" : "bg-white hover:bg-sand"}`}>All</Link>

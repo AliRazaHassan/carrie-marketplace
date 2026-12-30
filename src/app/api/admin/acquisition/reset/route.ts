@@ -16,6 +16,7 @@ export const POST = api(async ({ actor, req, ip }) => {
 
   const deleted = await db.$transaction(async (tx) => {
     const counts = {
+      inboundMessages: (await tx.inboundMessage.deleteMany()).count,
       applications: (await tx.sellerApplication.deleteMany()).count,
       referrals: (await tx.vendorReferral.deleteMany()).count,
       invites: (await tx.vendorInvite.deleteMany()).count,

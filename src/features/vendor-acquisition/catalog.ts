@@ -59,9 +59,11 @@ export function contributionMargin(input: ContributionMarginInput) {
 
 function parseMoneyToCents(raw: string | undefined): number | undefined {
   if (!raw) return undefined;
-  const n = Number(String(raw).replace(/[^0-9.-]/g, ""));
-  if (!Number.isFinite(n)) return undefined;
-  return Math.round(n * (String(raw).includes(".") || n < 1000 ? 100 : 1));
+  const normalized = raw.trim().replace(/^\$/, "").replace(/,/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return undefined;
+  const [whole, fraction = ""] = normalized.split(".");
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  return Number.isSafeInteger(cents) && cents <= 2147483647 ? cents : undefined;
 }
 
 /** Minimal CSV parser (quoted fields supported). XLSX/PDF require additional parsers — marked Partial. */
@@ -104,8 +106,12 @@ export function parseCsvCatalog(text: string): ParsedCatalogRow[] {
     const title = cols[titleI];
     const imageUrl = get(["image", "image_url", "imageurl"]);
     if (imageUrl && !/^https?:\/\//i.test(imageUrl)) issues.push("Invalid image URL");
-    const costCents = parseMoneyToCents(get(["cost", "wholesale", "supplier_price", "cost_price"]));
-    const suggestedPriceCents = parseMoneyToCents(get(["price", "retail", "selling_price", "msrp"]));
+    const costRaw = get(["cost", "wholesale", "supplier_price", "cost_price"]);
+    const priceRaw = get(["price", "retail", "selling_price", "msrp"]);
+    const costCents = parseMoneyToCents(costRaw);
+    const suggestedPriceCents = parseMoneyToCents(priceRaw);
+    if (costRaw && costCents === undefined) issues.push("Invalid cost in USD");
+    if (priceRaw && suggestedPriceCents === undefined) issues.push("Invalid selling price in USD");
     if (suggestedPriceCents != null && costCents != null && suggestedPriceCents < costCents) {
       issues.push("Selling price below cost");
     }
@@ -195,6 +201,7 @@ export async function createCatalogImport(actor: Actor | null, input: z.infer<ty
     for (const r of restricted) r.issues.push("Possible restricted product — human review required");
   }
 
+  issues = parsed.map((r, i) => ({ row: i + 2, issues: r.issues })).filter(x => x.issues.length);
   const row = await db.catalogImport.create({
     data: {
       leadId: data.leadId,
@@ -211,8 +218,8 @@ export async function createCatalogImport(actor: Actor | null, input: z.infer<ty
   });
 
   if (data.leadId) {
-    await db.vendorLead.update({
-      where: { id: data.leadId },
+    await db.vendorLead.updateMany({
+      where: { id: data.leadId, status: "CATALOG_REQUESTED" },
       data: { status: "CATALOG_RECEIVED" },
     });
     await db.outreachActivity.create({
@@ -247,6 +254,8 @@ export async function reviewCatalogImport(
     await audit(db, admin, "acquisition.catalog_reject", "CatalogImport", id);
     return updated;
   }
+  if (!row.permissionGranted || !row.rawRowCount || (Array.isArray(row.issuesJson) && row.issuesJson.length))
+    throw new AppError("CONFLICT", "Resolve row issues and re-import a corrected, permitted catalog before approval");
   const updated = await db.catalogImport.update({
     where: { id },
     data: { status: "APPROVED", reviewedById: admin.userId, reviewedAt: new Date() },

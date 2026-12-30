@@ -58,8 +58,8 @@ export async function commandCenterMetrics(actor: Actor | null) {
   const bySource = await db.vendorLead.groupBy({ by: ["sourceType"], _count: true });
   const byCategory = await db.vendorLead.groupBy({ by: ["category"], _count: true });
 
-  const draftsSent = await db.outreachDraft.count({ where: { status: "SENT" } });
-  const replies = await db.outreachActivity.count({ where: { type: "REPLY_RECEIVED" } });
+  const contactedUnique = await countWhere({ drafts: { some: { status: "SENT" } } });
+  const repliedUnique = await countWhere({ drafts: { some: { status: "SENT" } }, activities: { some: { type: "REPLY_RECEIVED" } } });
   const catalogsOk = await db.catalogImport.count({ where: { status: { in: ["APPROVED", "IMPORTED"] } } });
   const catalogsTotal = await db.catalogImport.count();
 
@@ -93,10 +93,10 @@ export async function commandCenterMetrics(actor: Actor | null) {
     },
     funnel,
     analytics: {
-      conversionRatePerStage: funnel.map((f, i) => ({
+      conversionRatePerStage: funnel.map((f) => ({
         stage: f.label,
         count: f.count,
-        conversionFromPreviousPct: i === 0 ? null : conversion(funnel[i - 1].count, f.count),
+        conversionFromPreviousPct: null as number | null,
       })),
       bySource: bySource.map((r) => ({ source: r.sourceType, count: r._count })),
       byCategory: byCategory
@@ -104,7 +104,7 @@ export async function commandCenterMetrics(actor: Actor | null) {
         .map((r) => ({ category: r.category as string, count: r._count })),
       averageOnboardingDurationMs: avgOnboardingMs,
       vendorAcquisitionCost: null as number | null, // unknown without spend tracking
-      outreachResponseRatePct: draftsSent ? conversion(draftsSent, replies) : null,
+      outreachResponseRatePct: conversion(contactedUnique, repliedUnique),
       catalogAcceptanceRatePct: catalogsTotal ? conversion(catalogsTotal, catalogsOk) : null,
       firstOrderActivationRatePct: firstOrders === null ? null : activated ? conversion(activated, firstOrders) : null,
       vendorPerformanceAfterOnboarding: {

@@ -216,6 +216,7 @@ model VendorLead {
   lastVerifiedAt     DateTime?
 
   drafts           OutreachDraft[]
+  inboundMessages  InboundMessage[]
   activities       OutreachActivity[]
   contacts         VendorLeadContact[]
   permissions      ContactPermission[]
@@ -268,6 +269,7 @@ model ContactPermission {
   granted      Boolean        @default(false)
   source       String
   evidenceNote String?
+  recipient    String?
   grantedAt    DateTime?
   revokedAt    DateTime?
   createdAt    DateTime       @default(now())
@@ -435,6 +437,9 @@ model VendorOnboarding {
   leadId           String            @unique
   lead             VendorLead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
   vendorRef        String?
+  marketplaceVerifiedAt DateTime?
+  marketplaceVerifiedById String?
+  marketplaceVerificationNote String?
   partnershipModel PartnershipModel  @default(UNDECIDED)
   checklistJson    Json              @default("[]")
   currentStep      OnboardingStepKey @default(ACCOUNT_CREATED)
@@ -527,12 +532,55 @@ model OutreachDraft {
   templateId   String?
   approvedById String?
   approvedAt   DateTime?
+  approvedRecipient String?
+  providerMessageId String?
+  transport        String?
+  messageId        String?
+  deliveryStatus   String @default("UNKNOWN")
+  deliveryUpdatedAt DateTime?
   sentAt       DateTime?
   replyClass   String?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
+  mailEvents MailEvent[]
+
   @@index([leadId])
+  @@index([providerMessageId])
+  @@index([messageId])
+  @@index([deliveryStatus, sentAt])
+}
+
+model MailEvent {
+  id String @id
+  draftId String
+  draft OutreachDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  type String
+  occurredAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([draftId, occurredAt])
+}
+
+model InboundMessage {
+  id String @id @default(cuid())
+  providerEmailId String @unique
+  leadId String?
+  lead VendorLead? @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  fromEmail String
+  subject String
+  body String
+  authenticated Boolean @default(false)
+  matchedBy String?
+  classification String @default("UNCLEAR")
+  reviewStatus String @default("PENDING")
+  reviewedAt DateTime?
+  reviewedById String?
+  receivedAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([reviewStatus, receivedAt])
+  @@index([leadId, receivedAt])
 }
 
 model OutreachActivity {

@@ -130,6 +130,7 @@ async function runPerformance(jobId: string) {
 
 export async function processAgentJobs(limit = 10) {
   const now = new Date();
+  await db.agentJob.updateMany({ where: { status: "RUNNING", lockedAt: { lt: new Date(now.getTime() - 30 * 60_000) } }, data: { status: "FAILED", lockedAt: null, error: "Worker interrupted; verify side effects before re-enqueueing" } });
   const jobs = await db.agentJob.findMany({
     where: { status: "QUEUED", nextAttemptAt: { lte: now } },
     orderBy: { createdAt: "asc" },
@@ -175,8 +176,8 @@ export async function processAgentJobs(limit = 10) {
         throw new AppError("FORBIDDEN", "This job kind requires human approval gates and dedicated workflows");
       }
 
-      await db.agentJob.update({
-        where: { id: job.id },
+      await db.agentJob.updateMany({
+        where: { id: job.id, status: "RUNNING", lockedAt: now },
         data: { status: "SUCCEEDED", result: result as Prisma.InputJsonValue, lockedAt: null },
       });
       results.push({ id: job.id, status: "SUCCEEDED" });
@@ -185,8 +186,8 @@ export async function processAgentJobs(limit = 10) {
       const attempts = job.attempts + 1;
       const retry = attempts < job.maxAttempts && !(err instanceof AppError && (err.message.includes("requires an approved marketplace bridge") || err.message.includes("requires human approval")));
       const backoffMs = Math.min(3_600_000, 1000 * 2 ** Math.min(attempts, 8));
-      await db.agentJob.update({
-        where: { id: job.id },
+      await db.agentJob.updateMany({
+        where: { id: job.id, status: "RUNNING", lockedAt: now },
         data: {
           status: retry ? "QUEUED" : "FAILED",
           error: message,

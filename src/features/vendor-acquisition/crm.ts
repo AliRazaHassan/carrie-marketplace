@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/auth/actor";
 import { audit } from "@/lib/audit";
 import { AppError, notFound } from "@/lib/errors";
 import { assertLeadTransition, normalizeLeadStatus, PIPELINE_STAGES } from "./pipeline";
-import { classifyReplyHeuristic, setContactPermission, suppressContact } from "./compliance";
+import { classifyReplyHeuristic, setContactPermission, suppressContact, permissionMatches, recipientFor, isSuppressed } from "./compliance";
 import { segmentForScore } from "./scoring";
 
 export const moveLeadSchema = z.object({
@@ -21,9 +21,13 @@ export async function moveLead(actor: Actor | null, leadId: string, input: z.inf
   if (!lead) throw notFound("Lead");
   assertLeadTransition(lead.status, data.status);
 
-  if (data.status === "OUTREACH_ELIGIBLE" && !lead.outreachEligible) {
-    const perm = await db.contactPermission.findFirst({ where: { leadId, granted: true } });
-    if (!perm) {
+  if (data.status === "OUTREACH_ELIGIBLE") {
+    const perms = await db.contactPermission.findMany({ where: { leadId, granted: true } });
+    const permitted = await Promise.all(perms.map(async p => {
+      const recipient = recipientFor(lead, p.channel);
+      return permissionMatches(p, recipient) && !(await isSuppressed(p.channel, recipient));
+    }));
+    if (!permitted.some(Boolean)) {
       throw new AppError("FORBIDDEN", "Record contact permission before marking outreach eligible");
     }
   }
@@ -37,18 +41,22 @@ export async function moveLead(actor: Actor | null, leadId: string, input: z.inf
       "RETURN_POLICY_ACCEPTED", "PRODUCTS_REVIEWED", "VENDOR_ACTIVATED",
     ];
     const allRequired = required.every((key) => checklist.some((c) => c.key === key && c.done));
-    if (!onboarding || !allRequired || !activated || !(onboarding.vendorRef || lead.convertedVendorRef)) {
+    if (!onboarding || !allRequired || !activated || !onboarding.marketplaceVerifiedAt || !onboarding.vendorRef || onboarding.vendorRef !== lead.convertedVendorRef) {
       throw new AppError("CONFLICT", "Cannot mark Active before the required onboarding checks and a linked Carrie vendor reference are recorded");
     }
   }
 
-  const updated = await db.vendorLead.update({
-    where: { id: leadId },
+  const terminal = ["DO_NOT_CONTACT", "REJECTED"].includes(data.status);
+  const changed = await db.vendorLead.updateMany({
+    where: { id: leadId, updatedAt: lead.updatedAt },
     data: {
       status: data.status,
-      outreachEligible: data.status === "OUTREACH_ELIGIBLE" ? true : lead.outreachEligible,
+      outreachEligible: terminal ? false : data.status === "OUTREACH_ELIGIBLE" ? true : lead.outreachEligible,
+      ...(terminal ? { followUpAt: null } : {}),
     },
   });
+  if (!changed.count) throw new AppError("CONFLICT", "Lead changed; refresh and retry");
+  const updated = await db.vendorLead.findUniqueOrThrow({ where: { id: leadId } });
   await db.outreachActivity.create({
     data: {
       leadId,
@@ -80,6 +88,7 @@ export async function patchLead(actor: Actor | null, leadId: string, input: z.in
   const lead = await db.vendorLead.findUnique({ where: { id: leadId } });
   if (!lead) throw notFound("Lead");
 
+  if (!Object.values(data).some(value => value !== undefined)) return lead;
   const patch: Prisma.VendorLeadUpdateInput = {
     notes: data.notes === undefined ? undefined : data.notes,
     contactEmail: data.contactEmail === undefined ? undefined : data.contactEmail,
@@ -91,6 +100,12 @@ export async function patchLead(actor: Actor | null, leadId: string, input: z.in
     campaign: data.campaignId === undefined ? undefined : data.campaignId === null ? { disconnect: true } : { connect: { id: data.campaignId } },
   };
 
+  const emailChanged = data.contactEmail !== undefined && (data.contactEmail?.trim().toLowerCase() ?? null) !== (lead.contactEmail?.trim().toLowerCase() ?? null);
+  if (emailChanged) {
+    patch.contactEmail = data.contactEmail?.trim().toLowerCase() ?? null;
+    patch.outreachEligible = false;
+    patch.followUpAt = null;
+  }
   if (data.scoreOverride !== undefined) {
     patch.scoreOverride = data.scoreOverride;
     patch.scoreOverrideNote = data.scoreOverrideNote ?? undefined;
@@ -110,7 +125,18 @@ export async function patchLead(actor: Actor | null, leadId: string, input: z.in
     }
   }
 
-  const updated = await db.vendorLead.update({ where: { id: leadId }, data: patch });
+  const updated = await db.$transaction(async tx => {
+    const changed = await tx.vendorLead.updateMany({ where: { id: leadId, updatedAt: lead.updatedAt }, data: {
+      ...patch, campaign: undefined,
+      ...(data.campaignId !== undefined ? { campaignId: data.campaignId } : {}),
+    } as Prisma.VendorLeadUncheckedUpdateManyInput });
+    if (!changed.count) throw new AppError("CONFLICT", "Lead changed; refresh and retry");
+    if (emailChanged) {
+      await tx.contactPermission.updateMany({ where: { leadId, channel: "EMAIL" }, data: { granted: false, revokedAt: new Date() } });
+      await tx.outreachDraft.updateMany({ where: { leadId, status: "APPROVED", sentAt: null }, data: { status: "DRAFT", approvedAt: null, approvedRecipient: null, approvedById: null } });
+    }
+    return tx.vendorLead.findUniqueOrThrow({ where: { id: leadId } });
+  });
   await db.outreachActivity.create({
     data: { leadId, type: "UPDATED", body: "Lead details updated", createdById: admin.userId },
   });
@@ -190,19 +216,23 @@ export async function logClassifiedReply(actor: Actor | null, leadId: string, bo
   const classification = classifyReplyHeuristic(text);
 
   let nextStatus: LeadStatus | undefined;
+  const closed = ["DO_NOT_CONTACT", "REJECTED"].includes(lead.status);
   if (classification === "UNSUBSCRIBE" || classification === "NOT_INTERESTED") {
     if (classification === "UNSUBSCRIBE" && lead.contactEmail) {
       await suppressContact(admin, { channel: "EMAIL", value: lead.contactEmail, reason: "unsubscribe_reply", leadId });
     }
     nextStatus = classification === "UNSUBSCRIBE" ? "DO_NOT_CONTACT" : "REJECTED";
+  } else if (closed) {
+    nextStatus = undefined;
   } else if (classification === "INTERESTED" || classification === "REQUESTS_MEETING" || classification === "REQUESTS_COMMISSION") {
     nextStatus = "INTERESTED";
   } else if (classification === "SENDS_CATALOG") {
-    nextStatus = "CATALOG_RECEIVED";
+    nextStatus = lead.status === "CONTACTED" ? "REPLIED" : undefined;
   } else if (classification === "WANTS_MORE_INFO" || classification === "CONTACT_LATER" || classification === "UNCLEAR") {
     nextStatus = lead.status === "CONTACTED" || lead.status === "DISCOVERED" ? "REPLIED" : undefined;
   }
 
+  if (lead.status === "DO_NOT_CONTACT") nextStatus = undefined;
   await db.$transaction([
     db.outreachActivity.create({
       data: {
@@ -213,9 +243,11 @@ export async function logClassifiedReply(actor: Actor | null, leadId: string, bo
         createdById: admin.userId,
       },
     }),
-    ...(nextStatus
-      ? [db.vendorLead.update({ where: { id: leadId }, data: { status: nextStatus } })]
-      : []),
+    db.vendorLead.updateMany({ where: { id: leadId, status: lead.status }, data: {
+      followUpAt: null,
+      ...(nextStatus ? { status: nextStatus } : {}),
+      ...(["UNSUBSCRIBE", "NOT_INTERESTED"].includes(classification) ? { outreachEligible: false } : {}),
+    } }),
   ]);
 
   return { classification, nextStatus: nextStatus ?? lead.status };

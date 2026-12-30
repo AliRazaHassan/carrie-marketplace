@@ -10,8 +10,8 @@ type NavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean 
 const primary: NavItem[] = [
   { href: "/admin/acquisition", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/admin/acquisition/discover", label: "Find vendors", icon: Search },
-  { href: "/admin/acquisition/pipeline", label: "Qualified leads", icon: UsersRound },
-  { href: "/admin/acquisition/outreach", label: "Manual & auto outreach", icon: Mail },
+  { href: "/admin/acquisition/pipeline", label: "Vendor pipeline", icon: UsersRound },
+  { href: "/admin/acquisition/outreach", label: "Outreach & replies", icon: Mail },
   { href: "/admin/acquisition/onboarding", label: "Seller onboarding", icon: UserRoundCheck },
 ];
 

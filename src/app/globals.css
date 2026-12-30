@@ -116,7 +116,7 @@
 .acq-shell .table td { border-color: #edf0f4 !important; }
 .acq-shell .table tbody tr:hover { background: #f8fafc; }
 .acq-shell a:focus-visible, .acq-shell button:focus-visible { outline: 2px solid #315f9b; outline-offset: 3px; }
-.acq-shell .text-\\[\\#27456b\\] { color: #315f9b !important; }
+.acq-shell .text-\[\#27456b\] { color: #315f9b !important; }
 .acq-shell .text-amber-900 { color: #8a4b12 !important; }
 .acq-shell .text-emerald-700 { color: #116149 !important; }
 .acq-shell .bg-amber-50 { background: #fff8e8 !important; }

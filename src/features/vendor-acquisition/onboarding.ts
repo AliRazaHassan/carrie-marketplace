@@ -37,21 +37,14 @@ export async function startOnboarding(
   const admin = requireAdmin(actor);
   const lead = await db.vendorLead.findUnique({ where: { id: leadId } });
   if (!lead) throw notFound("Lead");
-  if (!["APPROVED", "AGREEMENT_PENDING", "ONBOARDING", "VERIFICATION"].includes(lead.status)) {
-    throw new AppError("CONFLICT", "Lead must be approved (or in verification/agreement) before onboarding starts");
+  if (!["APPROVED", "ONBOARDING"].includes(lead.status)) {
+    throw new AppError("CONFLICT", "Lead must be approved before onboarding starts");
   }
 
   const existing = await db.vendorOnboarding.findUnique({ where: { leadId } });
   if (existing) return { onboarding: existing, inviteUrl: null as string | null };
 
   const checklist = defaultChecklist();
-  if (lead.convertedVendorRef) {
-    const i = checklist.find((c) => c.key === "ACCOUNT_CREATED");
-    if (i) {
-      i.done = true;
-      i.at = new Date().toISOString();
-    }
-  }
 
   const onboarding = await db.$transaction(async (tx) => {
     const row = await tx.vendorOnboarding.create({
@@ -60,10 +53,11 @@ export async function startOnboarding(
         vendorRef: lead.convertedVendorRef,
         partnershipModel: opts.partnershipModel ?? lead.partnershipModel,
         checklistJson: checklist as unknown as Prisma.InputJsonValue,
-        currentStep: lead.convertedVendorRef ? "BUSINESS_IDENTITY_REVIEWED" : "ACCOUNT_CREATED",
+        currentStep: "ACCOUNT_CREATED",
       },
     });
-    await tx.vendorLead.update({ where: { id: leadId }, data: { status: "ONBOARDING" } });
+    const moved = await tx.vendorLead.updateMany({ where: { id: leadId, status: { in: ["APPROVED", "ONBOARDING"] } }, data: { status: "ONBOARDING" } });
+    if (!moved.count) throw new AppError("CONFLICT", "Lead is no longer approved");
     await tx.outreachActivity.create({
       data: { leadId, type: "ONBOARDING_STARTED", body: "Onboarding checklist started", createdById: admin.userId },
     });
@@ -99,58 +93,77 @@ export const checklistUpdateSchema = z.object({
   note: z.string().trim().max(500).optional(),
 });
 
+export const marketplaceLinkSchema = z.object({
+  reference: z.string().trim().min(3).max(150).regex(/^[a-zA-Z0-9_:-]+$/, "Enter the exact marketplace vendor/account ID"),
+  evidence: z.string().trim().min(20).max(500),
+  confirmed: z.literal(true),
+});
+
+/** Human reconciliation only; no claim that a marketplace API has verified this reference. */
+export async function linkMarketplaceVendor(actor: Actor | null, leadId: string, input: z.infer<typeof marketplaceLinkSchema>) {
+  const admin = requireAdmin(actor);
+  const data = marketplaceLinkSchema.parse(input);
+  return db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('marketplace-ref:' || ${data.reference}))::text`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${leadId}))::text`;
+    const lead = await tx.vendorLead.findUnique({ where: { id: leadId } });
+    const row = await tx.vendorOnboarding.findUnique({ where: { leadId } });
+    if (!lead || !row || lead.status !== "ONBOARDING") throw new AppError("CONFLICT", "Start approved onboarding first");
+    if (row.marketplaceVerifiedAt && row.vendorRef !== data.reference) throw new AppError("CONFLICT", "Existing verified reference requires an explicit reconciliation review");
+    const duplicate = await tx.vendorLead.findFirst({ where: { id: { not: leadId }, convertedVendorRef: data.reference } });
+    if (duplicate) throw new AppError("CONFLICT", "This marketplace account is already linked to another lead");
+    const checklist = (row.checklistJson as ChecklistItem[]) ?? defaultChecklist();
+    const step = checklist.find(c => c.key === "ACCOUNT_CREATED");
+    if (step) { step.done = true; step.at = new Date().toISOString(); step.note = "Marketplace account manually reconciled by admin"; }
+    const updated = await tx.vendorOnboarding.update({ where: { leadId }, data: {
+      vendorRef: data.reference, marketplaceVerifiedAt: new Date(), marketplaceVerifiedById: admin.userId,
+      marketplaceVerificationNote: data.evidence, checklistJson: checklist as unknown as Prisma.InputJsonValue,
+      currentStep: getNextRequiredOnboardingStep(ONBOARDING_STEPS, checklist, "VENDOR_ACTIVATED"),
+    } });
+    await tx.vendorLead.update({ where: { id: leadId }, data: { convertedVendorRef: data.reference } });
+    await tx.outreachActivity.create({ data: { leadId, type: "MARKETPLACE_LINKED", body: "Admin reconciled marketplace account: " + data.reference, createdById: admin.userId } });
+    await audit(tx, admin, "acquisition.marketplace_link", "VendorOnboarding", row.id, { reference: data.reference, evidence: data.evidence });
+    return updated;
+  });
+}
+
 export async function updateOnboardingStep(actor: Actor | null, leadId: string, input: z.infer<typeof checklistUpdateSchema>) {
   const admin = requireAdmin(actor);
   const data = checklistUpdateSchema.parse(input);
-  const row = await db.vendorOnboarding.findUnique({ where: { leadId } });
-  if (!row) throw notFound("Onboarding");
-
-  const checklist = (row.checklistJson as ChecklistItem[]) ?? defaultChecklist();
-  const item = checklist.find((c) => c.key === data.key);
-  if (!item) throw new AppError("VALIDATION_FAILED", "Unknown checklist step");
-  item.done = data.done;
-  item.at = data.done ? new Date().toISOString() : undefined;
-  item.note = data.note;
-
-  const nextRequired = getNextRequiredOnboardingStep(ONBOARDING_STEPS, checklist, "VENDOR_ACTIVATED");
-  // Activation is the final action, not a prerequisite to itself.
-  const allRequired = ONBOARDING_STEPS.filter((s) => s.requiredForActivation && s.key !== "VENDOR_ACTIVATED").every(
-    (s) => checklist.find((c) => c.key === s.key)?.done,
-  );
-
-  const lead = await db.vendorLead.findUnique({ where: { id: leadId }, select: { convertedVendorRef: true } });
-  const verifiedReference = row.vendorRef ?? lead?.convertedVendorRef;
-  if (data.key === "VENDOR_ACTIVATED" && data.done && (!allRequired || !verifiedReference)) {
-    throw new AppError("CONFLICT", "Cannot activate vendor until all required checks are complete and a Carrie vendor reference is linked");
-  }
-
-  const updated = await db.vendorOnboarding.update({
-    where: { leadId },
-    data: {
+  return db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${leadId}))::text`;
+    const row = await tx.vendorOnboarding.findUnique({ where: { leadId } });
+    if (!row) throw notFound("Onboarding");
+    const lead = await tx.vendorLead.findUnique({ where: { id: leadId } });
+    if (!lead || !["ONBOARDING", "ACTIVE"].includes(lead.status)) throw new AppError("CONFLICT", "Lead must be in onboarding");
+    const checklist = (row.checklistJson as ChecklistItem[]) ?? defaultChecklist();
+    const item = checklist.find(c => c.key === data.key);
+    if (!item) throw new AppError("VALIDATION_FAILED", "Unknown checklist step");
+    if (data.done && ONBOARDING_STEPS.find(s => s.key === data.key)?.requiredForActivation && (!data.note || data.note.length < 10))
+      throw new AppError("VALIDATION_FAILED", "Document the evidence for this required onboarding check");
+    if (data.done && data.key === "ACCOUNT_CREATED" && !row.marketplaceVerifiedAt)
+      throw new AppError("CONFLICT", "Reconcile the marketplace account before confirming this step");
+    item.done = data.done; item.at = data.done ? new Date().toISOString() : undefined; item.note = data.note;
+    const allRequired = ONBOARDING_STEPS.filter(s => s.requiredForActivation && s.key !== "VENDOR_ACTIVATED").every(s => checklist.find(c => c.key === s.key)?.done);
+    if (data.key === "VENDOR_ACTIVATED" && data.done && (!allRequired || !row.vendorRef || !row.marketplaceVerifiedAt || row.vendorRef !== lead.convertedVendorRef))
+      throw new AppError("CONFLICT", "Complete required checks and reconcile marketplace activation before marking active");
+    // Revoking any requirement revokes the activation checkbox, so it is reviewed again explicitly.
+    if (!allRequired) { const active = checklist.find(c => c.key === "VENDOR_ACTIVATED"); if (active) { active.done = false; active.at = undefined; } }
+    const activated = allRequired && !!row.marketplaceVerifiedAt && !!checklist.find(c => c.key === "VENDOR_ACTIVATED")?.done;
+    const updated = await tx.vendorOnboarding.update({ where: { leadId }, data: {
       checklistJson: checklist as unknown as Prisma.InputJsonValue,
-      vendorRef: row.vendorRef ?? lead?.convertedVendorRef ?? undefined,
-      currentStep: nextRequired,
-      completedAt: allRequired && checklist.find((c) => c.key === "VENDOR_ACTIVATED")?.done ? new Date() : null,
-    },
+      currentStep: getNextRequiredOnboardingStep(ONBOARDING_STEPS, checklist, "VENDOR_ACTIVATED"),
+      completedAt: activated ? row.completedAt ?? new Date() : null,
+    } });
+    if (activated && data.key === "VENDOR_ACTIVATED" && data.done) {
+      await tx.vendorLead.updateMany({ where: { id: leadId, status: { in: ["ONBOARDING", "ACTIVE"] } }, data: { status: "ACTIVE", operationalReady: true } });
+    } else if (!activated) {
+      await tx.vendorLead.updateMany({ where: { id: leadId, status: "ACTIVE" }, data: { status: "ONBOARDING", operationalReady: false } });
+    }
+    await tx.outreachActivity.create({ data: { leadId, type: "ONBOARDING_STEP", body: data.key + " marked " + (data.done ? "done" : "incomplete"), createdById: admin.userId } });
+    await audit(tx, admin, "acquisition.onboarding_step", "VendorOnboarding", updated.id, data);
+    return updated;
   });
-
-  if (data.key === "VENDOR_ACTIVATED" && data.done) {
-    await db.vendorLead.update({ where: { id: leadId }, data: { status: "ACTIVE", operationalReady: true } });
-  } else if (!allRequired || !checklist.find((c) => c.key === "VENDOR_ACTIVATED")?.done) {
-    // Revoking a required step must revoke local activation as well.
-    await db.vendorLead.updateMany({ where: { id: leadId, status: "ACTIVE" }, data: { status: "ONBOARDING", operationalReady: false } });
-  }
-
-  await db.outreachActivity.create({
-    data: {
-      leadId,
-      type: "ONBOARDING_STEP",
-      body: `${data.key} marked ${data.done ? "done" : "incomplete"}`,
-      createdById: admin.userId,
-    },
-  });
-  await audit(db, admin, "acquisition.onboarding_step", "VendorOnboarding", updated.id, data);
-  return updated;
 }
 
 export async function getOnboarding(actor: Actor | null, leadId: string) {
