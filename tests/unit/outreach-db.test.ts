@@ -12,7 +12,7 @@ const actor = { userId: "fixture-admin", role: "ADMIN" as const, name: "Fixture"
 afterAll(async () => { if (enabled) await db.$disconnect(); });
 it.skipIf(!enabled)("isolated database: approval, consent, provider acceptance, follow-up, replies and critical gates", async () => {
   const lead = await addManualLead(actor, { businessName: "Synthetic Vendor", sourceUrl: "https://example.com", contactEmail: "a@example.com" });
-  await moveLead(actor, lead.id, { status: "QUALIFIED" });
+  expect(await updateLead(actor, lead.id, { status: "QUALIFIED" })).toMatchObject({ status: "QUALIFIED" });
   await expect(moveLead(actor, lead.id, { status: "OUTREACH_ELIGIBLE" })).rejects.toMatchObject({ code: "FORBIDDEN" });
   await setContactPermission(actor, lead.id, { channel: "EMAIL", granted: true, source: "fixture", recipient: "a@example.com", evidenceNote: "Synthetic test consent for mailbox only" });
   await moveLead(actor, lead.id, { status: "OUTREACH_ELIGIBLE" });

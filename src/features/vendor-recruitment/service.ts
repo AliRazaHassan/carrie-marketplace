@@ -264,7 +264,8 @@ export async function updateLead(actor: Actor | null, leadId: string, input: z.i
   if (status && status !== lead.status && fields.contactEmail !== undefined &&
       (fields.contactEmail?.toLowerCase() ?? null) !== (lead.contactEmail?.toLowerCase() ?? null))
     throw new AppError("CONFLICT", "Save the new contact address before changing stage");
-  if (status && status !== lead.status) await moveLead(admin, leadId, { status });
+  const moved = status && status !== lead.status ? await moveLead(admin, leadId, { status }) : lead;
+  if (!Object.values(fields).some(value => value !== undefined)) return moved;
   return patchLead(admin, leadId, fields);
 }
 

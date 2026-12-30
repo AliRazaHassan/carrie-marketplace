@@ -88,6 +88,7 @@ export async function patchLead(actor: Actor | null, leadId: string, input: z.in
   const lead = await db.vendorLead.findUnique({ where: { id: leadId } });
   if (!lead) throw notFound("Lead");
 
+  if (!Object.values(data).some(value => value !== undefined)) return lead;
   const patch: Prisma.VendorLeadUpdateInput = {
     notes: data.notes === undefined ? undefined : data.notes,
     contactEmail: data.contactEmail === undefined ? undefined : data.contactEmail,
