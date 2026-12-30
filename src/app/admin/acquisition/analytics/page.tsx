@@ -11,8 +11,8 @@ export default async function AnalyticsPage() {
   const metrics = await commandCenterMetrics(actor);
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={<Link href="/admin/acquisition" className="hover:underline">← Command Center</Link>} title="Analytics" description="All figures from persisted records. Zeros when empty." />
-      <Card title="Conversion by funnel stage">
+      <PageHeader eyebrow={<Link href="/admin/acquisition" className="hover:underline">← Command Center</Link>} title="Analytics" description="Current-stage counts are not historical conversions. Figures come from recorded activity." />
+      <Card title="Current pipeline stages">
         {metrics.analytics.conversionRatePerStage.every((s) => s.count === 0) ? (
           <EmptyState title="No data" description="Metrics appear as leads move through the pipeline." />
         ) : (
@@ -20,7 +20,7 @@ export default async function AnalyticsPage() {
             {metrics.analytics.conversionRatePerStage.map((s) => (
               <li key={s.stage} className="flex justify-between border-b border-line py-2">
                 <span>{s.stage}</span>
-                <span className="tabular-nums">{s.count}{s.conversionFromPreviousPct != null ? ` · ${s.conversionFromPreviousPct}% from prior` : ""}</span>
+                <span className="tabular-nums">{s.count}</span>
               </li>
             ))}
           </ul>

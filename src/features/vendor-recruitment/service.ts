@@ -7,19 +7,17 @@ import { z } from "zod";
 import { db, isUniqueViolation } from "@/lib/db";
 import type { Actor } from "@/lib/auth/actor";
 import { requireAdmin } from "@/lib/auth/actor";
-import { hashToken, randomToken } from "@/lib/auth/tokens";
 import { aiConfigured, chatCompletion } from "@/lib/ai/openai";
 import { audit } from "@/lib/audit";
 import { getEmailProvider } from "@/lib/email";
 import { AppError, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { safeFetchText } from "@/lib/net/safe-fetch";
-import { appUrl } from "@/lib/env";
 import { getSettings } from "@/features/settings/service";
 import { domainOf, extractSignals, type Evidence, type PageSignals } from "./extract";
 import { DEFAULT_WEIGHTS, scoreLead, segmentForScore, type FactorKey } from "@/features/vendor-acquisition/scoring";
-import { assertLeadTransition, normalizeLeadStatus } from "@/features/vendor-acquisition/pipeline";
-import { assertOutreachAllowed } from "@/features/vendor-acquisition/compliance";
+import { moveLead, patchLead } from "@/features/vendor-acquisition/crm";
+import { assertOutreachAllowed, recipientFor } from "@/features/vendor-acquisition/compliance";
 
 const httpUrl = z.string().trim().url().max(500).refine((u) => /^https?:\/\//i.test(u), "Use an http(s) URL");
 
@@ -90,7 +88,7 @@ function score(
   );
 }
 
-export type ResearchResult = { url: string; status: "created" | "duplicate" | "failed"; leadId?: string; error?: string };
+export type ResearchResult = { url: string; status: "created" | "enriched" | "duplicate" | "failed"; leadId?: string; error?: string };
 
 export async function researchWebsites(actor: Actor | null, input: z.infer<typeof researchSchema>): Promise<ResearchResult[]> {
   const admin = requireAdmin(actor);
@@ -106,7 +104,7 @@ export async function researchWebsites(actor: Actor | null, input: z.infer<typeo
       continue;
     }
     const existing = await db.vendorLead.findUnique({ where: { domain } });
-    if (existing) {
+    if (existing && ["DO_NOT_CONTACT", "REJECTED"].includes(existing.status)) {
       results.push({ url, status: "duplicate", leadId: existing.id });
       continue;
     }
@@ -114,7 +112,36 @@ export async function researchWebsites(actor: Actor | null, input: z.infer<typeo
       const page = await safeFetchText(url);
       if (page.status >= 400) throw new AppError("BAD_REQUEST", `Website responded with HTTP ${page.status}`);
       if (!/html/i.test(page.contentType)) throw new AppError("BAD_REQUEST", "URL did not return a web page");
+      if (domainOf(page.finalUrl) !== domain) throw new AppError("BAD_REQUEST", "Website redirected to another domain; research the final site independently");
       const s = extractSignals(page.text, page.finalUrl);
+      if (s.contactPageUrl && s.contactPageUrl !== page.finalUrl) {
+        try {
+          const contact = await safeFetchText(s.contactPageUrl);
+          if (contact.status < 400 && /html/i.test(contact.contentType) && domainOf(contact.finalUrl) === domain) {
+            const details = extractSignals(contact.text, contact.finalUrl);
+            s.emails = [...new Set([...s.emails, ...details.emails])];
+            s.phones = [...new Set([...s.phones, ...details.phones])];
+            s.evidence.push(...details.evidence.filter(e => ["email", "phone"].includes(e.field)));
+          }
+        } catch { /* Homepage evidence is still useful; contact fetch may fail. */ }
+      }
+      const observedAt = new Date().toISOString();
+      const firstPartyEvidence = s.evidence.map(e => ({ ...e, observedAt, ...(e.field === "email" ? { contactType: /^(info|sales|hello|support|contact|team|orders|office|wholesale)@/i.test(e.value) ? "business_role" : "unverified_individual_or_role" } : {}) }));
+      if (existing) {
+        const old = Array.isArray(existing.evidence) ? existing.evidence : [];
+        const updated = await db.vendorLead.updateMany({ where: { id: existing.id, updatedAt: existing.updatedAt }, data: {
+          contactEmail: existing.contactEmail ?? s.emails[0] ?? null,
+          contactPageUrl: s.contactPageUrl ?? existing.contactPageUrl,
+          phone: existing.phone ?? s.phones[0] ?? null,
+          description: s.description?.slice(0, 1000) ?? existing.description,
+          evidence: [...old.slice(-80), ...firstPartyEvidence] as Prisma.InputJsonValue,
+          lastVerifiedAt: new Date(),
+        } });
+        if (!updated.count) throw new AppError("CONFLICT", "Lead changed during research, retry");
+        await db.outreachActivity.create({ data: { leadId: existing.id, type: "RESEARCHED", body: "First-party website evidence refreshed; contact permission still requires review.", createdById: admin.userId } });
+        results.push({ url, status: "enriched", leadId: existing.id });
+        continue;
+      }
       const name = (s.siteName ?? s.title?.split(/[|\-–—:]/)[0] ?? domain).trim().slice(0, 120) || domain;
       const sc = score(ctx, s, { name, category: data.category, location: data.location, description: s.description });
       const lead = await db.vendorLead.create({
@@ -130,7 +157,8 @@ export async function researchWebsites(actor: Actor | null, input: z.infer<typeo
           contactPageUrl: s.contactPageUrl,
           phone: s.phones[0] ?? null,
           description: s.description?.slice(0, 1000) ?? null,
-          evidence: s.evidence as unknown as Prisma.InputJsonValue,
+          evidence: firstPartyEvidence as unknown as Prisma.InputJsonValue,
+          lastVerifiedAt: new Date(),
           score: sc.total,
           scoreBreakdown: sc.factors as unknown as Prisma.InputJsonValue,
           segment: segmentForScore(sc.total),
@@ -232,33 +260,12 @@ export async function updateLead(actor: Actor | null, leadId: string, input: z.i
   const data = leadUpdateSchema.parse(input);
   const lead = await db.vendorLead.findUnique({ where: { id: leadId } });
   if (!lead) throw notFound("Lead");
-  if (data.status && data.status !== lead.status) assertLeadTransition(lead.status, data.status);
-  const updated = await db.vendorLead.update({
-    where: { id: leadId },
-    data: {
-      ...data,
-      followUpAt: data.followUpAt === undefined ? undefined : data.followUpAt ? new Date(data.followUpAt) : null,
-    },
-  });
-  const changes = [
-    data.status && data.status !== lead.status
-      ? `Status ${normalizeLeadStatus(lead.status)} → ${normalizeLeadStatus(data.status)}`
-      : null,
-    data.followUpAt ? `Follow-up scheduled for ${data.followUpAt.slice(0, 10)}` : null,
-    data.contactEmail !== undefined ? "Contact email updated" : null,
-  ].filter(Boolean);
-  if (changes.length) {
-    await db.outreachActivity.create({
-      data: {
-        leadId,
-        type: data.followUpAt ? "FOLLOW_UP_SCHEDULED" : "UPDATED",
-        body: changes.join("; "),
-        createdById: admin.userId,
-      },
-    });
-  }
-  await audit(db, admin, "recruitment.lead_update", "VendorLead", leadId, data as Prisma.InputJsonValue);
-  return updated;
+  const { status, ...fields } = data;
+  if (status && status !== lead.status && fields.contactEmail !== undefined &&
+      (fields.contactEmail?.toLowerCase() ?? null) !== (lead.contactEmail?.toLowerCase() ?? null))
+    throw new AppError("CONFLICT", "Save the new contact address before changing stage");
+  if (status && status !== lead.status) await moveLead(admin, leadId, { status });
+  return patchLead(admin, leadId, fields);
 }
 
 export async function logReply(actor: Actor | null, leadId: string, body: string) {
@@ -274,15 +281,13 @@ function templateDraft(lead: { businessName: string; category: string | null; de
 
 We're launching ${marketplace} and inviting selected businesses to become Founding Sellers.
 
-We're offering eligible early partners free product onboarding and special introductory seller benefits.
-
 You can continue selling through your existing channels while reaching potential customers through our new marketplace.
 
 Would you like to receive details about the Founding Seller Program?
 
 Best regards,
-[Your name]
-${marketplace}
+${marketplace} vendor relations team
+https://abundancexchange.com/sell
 
 If you'd prefer not to hear from us again, just reply and let me know.`,
   };
@@ -292,6 +297,7 @@ export async function generateDraft(actor: Actor | null, leadId: string) {
   const admin = requireAdmin(actor);
   const lead = await db.vendorLead.findUnique({ where: { id: leadId } });
   if (!lead) throw notFound("Lead");
+  if (["DO_NOT_CONTACT", "REJECTED"].includes(lead.status)) throw new AppError("FORBIDDEN", "Lead is closed");
   const settings = await getSettings();
   let draft = templateDraft(lead, settings.marketplaceName);
   let generatedBy = "TEMPLATE";
@@ -302,7 +308,7 @@ export async function generateDraft(actor: Actor | null, leadId: string) {
           {
             role: "system",
             content:
-              'You write short, warm, honest B2B outreach emails. Use ONLY provided facts. Never invent metrics or guarantees. Sign as "[Your name]". Include opt-out. Respond as JSON: {"subject": string, "body": string}.',
+              'You write short, warm, honest B2B outreach emails. Use ONLY provided facts. Never invent metrics or guarantees. Never promise fees, incentives, benefits, or results. Sign as the marketplace vendor relations team. Include opt-out. Respond as JSON: {"subject": string, "body": string}.',
           },
           {
             role: "user",
@@ -362,9 +368,14 @@ export async function actOnDraft(actor: Actor | null, draftId: string, input: z.
     db.outreachActivity.create({ data: { leadId: draft.leadId, type, body, createdById: admin.userId } });
 
   if (action === "approve" || action === "reject") {
+    const recipient = recipientFor(draft.lead, draft.channel);
+    if (action === "approve") {
+      if (!recipient || ["DO_NOT_CONTACT", "REJECTED"].includes(draft.lead.status)) throw new AppError("FORBIDDEN", "A current recipient and open lead are required");
+      if (/\[your name\]|\[company\]|\[insert/i.test(draft.body)) throw new AppError("VALIDATION_FAILED", "Remove placeholders before approval");
+    }
     const r = await db.outreachDraft.updateMany({
       where: { id: draftId, status: "DRAFT" },
-      data: action === "approve" ? { status: "APPROVED", approvedById: admin.userId, approvedAt: new Date() } : { status: "REJECTED" },
+      data: action === "approve" ? { status: "APPROVED", approvedById: admin.userId, approvedAt: new Date(), approvedRecipient: recipient } : { status: "REJECTED" },
     });
     if (r.count !== 1) throw new AppError("CONFLICT", "Draft was already reviewed");
     await log(action === "approve" ? "APPROVED" : "DRAFT_REJECTED", `Draft “${draft.subject}” ${action === "approve" ? "approved" : "rejected"}`);
@@ -375,9 +386,14 @@ export async function actOnDraft(actor: Actor | null, draftId: string, input: z.
   if (draft.lead.status === "DO_NOT_CONTACT" || draft.lead.status === "REJECTED") {
     throw new AppError("FORBIDDEN", "This lead is marked do-not-contact or rejected");
   }
+  if (draft.channel !== "EMAIL") throw new AppError("INTEGRATION_UNAVAILABLE", "Only email delivery is implemented");
+  const recipient = recipientFor(draft.lead, draft.channel);
+  if (!recipient || draft.approvedRecipient !== recipient) throw new AppError("CONFLICT", "Recipient changed; create and approve a new draft");
+  await assertOutreachAllowed(draft.lead, draft.channel);
+  if (draft.generatedBy === "FOLLOW_UP" && await db.outreachActivity.findFirst({ where: { leadId: draft.leadId, type: "REPLY_RECEIVED" } })) throw new AppError("CONFLICT", "Vendor already replied; follow-up stopped");
   if (action === "send") {
-    await assertOutreachAllowed(draft.lead, draft.channel ?? "EMAIL");
     if (!draft.lead.contactEmail) throw new AppError("VALIDATION_FAILED", "This lead has no contact email");
+    if (process.env.EMAIL_OUTREACH_ENABLED !== "true") throw new AppError("INTEGRATION_UNAVAILABLE", "Live outreach is disabled until the controlled mailbox test has been verified.");
     const provider = getEmailProvider();
     if (!provider.configured) {
       throw new AppError(
@@ -385,30 +401,40 @@ export async function actOnDraft(actor: Actor | null, draftId: string, input: z.
         "No email provider configured. Send manually, then use Mark as sent manually.",
       );
     }
-    const claim = await db.outreachDraft.updateMany({
-      where: { id: draftId, status: "APPROVED", sentAt: null },
-      data: { sentAt: new Date() },
+    const claim = await db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${draft.leadId}))::text`;
+      const other = await tx.outreachDraft.findFirst({ where: { leadId: draft.leadId, channel: "EMAIL", status: "APPROVED", sentAt: { not: null } } });
+      if (other) throw new AppError("CONFLICT", "An earlier send is in progress or needs delivery reconciliation");
+      const sent = await tx.outreachDraft.count({ where: { leadId: draft.leadId, channel: "EMAIL", status: "SENT" } });
+      if (sent >= 2 || (sent === 1 && draft.generatedBy !== "FOLLOW_UP"))
+        throw new AppError("CONFLICT", "Only one initial message and one reviewed follow-up are allowed");
+      return tx.outreachDraft.updateMany({ where: { id: draftId, status: "APPROVED", sentAt: null }, data: { sentAt: new Date() } });
     });
     if (claim.count !== 1) throw new AppError("CONFLICT", "This draft is already being sent");
     try {
-      await provider.send({
-        to: draft.lead.contactEmail,
+      const latest = await db.vendorLead.findUniqueOrThrow({ where: { id: draft.leadId } });
+      if (recipientFor(latest, draft.channel) !== recipient) throw new Error("Recipient changed after approval");
+      await assertOutreachAllowed(latest, draft.channel);
+      const accepted = await provider.send({
+        to: recipient,
         subject: draft.subject,
         text: draft.body,
         idempotencyKey: `outreach:${draftId}`,
       });
+      await db.outreachDraft.update({ where: { id: draftId }, data: { providerMessageId: accepted?.id ?? null } });
     } catch (err) {
-      await db.outreachDraft.update({ where: { id: draftId }, data: { sentAt: null } });
+      // Keep claim on ambiguous delivery failures: retries require reconciliation rather than duplicate sends.
       throw new AppError("INTEGRATION_UNAVAILABLE", `Email could not be sent: ${err instanceof Error ? err.message : "unknown"}`);
     }
     await db.outreachDraft.update({ where: { id: draftId }, data: { status: "SENT" } });
-    await log("SENT", `Emailed ${draft.lead.contactEmail}: “${draft.subject}”`);
+    await log("SENT", `Provider accepted email to ${recipient}: “${draft.subject}” (delivery not confirmed)`);
   } else {
-    await db.outreachDraft.update({ where: { id: draftId }, data: { status: "SENT", sentAt: new Date() } });
+    const claim = await db.outreachDraft.updateMany({ where: { id: draftId, status: "APPROVED", sentAt: null }, data: { status: "SENT", sentAt: new Date() } });
+    if (!claim.count) throw new AppError("CONFLICT", "Draft already sent or its delivery needs reconciliation");
     await log("SENT_MANUALLY", `Admin recorded sending “${draft.subject}” outside the platform`);
   }
   if (["DISCOVERED", "RESEARCHING", "QUALIFIED", "OUTREACH_ELIGIBLE"].includes(draft.lead.status)) {
-    await db.vendorLead.update({ where: { id: draft.leadId }, data: { status: "CONTACTED" } });
+    await db.vendorLead.updateMany({ where: { id: draft.leadId, status: { in: ["DISCOVERED", "RESEARCHING", "QUALIFIED", "OUTREACH_ELIGIBLE"] } }, data: { status: "CONTACTED", followUpAt: new Date(Date.now() + 7 * 86400000) } });
   }
   await audit(db, admin, `outreach.${action}`, "OutreachDraft", draftId);
 }
@@ -417,36 +443,27 @@ export async function createInviteLink(actor: Actor | null, leadId: string) {
   const admin = requireAdmin(actor);
   const lead = await db.vendorLead.findUnique({ where: { id: leadId } });
   if (!lead) throw notFound("Lead");
-  const token = randomToken(24);
-  await db.vendorInvite.create({
-    data: {
-      tokenHash: hashToken(token),
-      email: lead.contactEmail ?? "",
-      leadId,
-      createdById: admin.userId,
-      expiresAt: new Date(Date.now() + 14 * 86_400_000),
-    },
-  });
-  // Carrie marketplace sell URL when bridge configured; otherwise local founding page with invite token.
+  if (["DO_NOT_CONTACT", "REJECTED"].includes(lead.status)) throw new AppError("FORBIDDEN", "Lead is closed");
+  // Do not mint an unused invite token. Marketplace attribution needs a verified bridge.
   const carrie = process.env.CARRIE_API_URL?.replace(/\/$/, "");
-  const url = carrie ? `${carrie}/sell?invite=${token}` : `${appUrl()}/founding-sellers?invite=${token}`;
+  const url = `${carrie || "https://abundancexchange.com"}/sell`;
   await db.outreachActivity.create({
     data: {
       leadId,
       type: "INVITE_LINK",
-      body: "Personal application / invite link generated (valid 14 days)",
+      body: "Marketplace seller registration link prepared (attribution is not yet connected)",
       createdById: admin.userId,
     },
   });
-  return { url, token };
+  return { url };
 }
 
 export function searchDiscoveryStatus() {
-  const places = !!process.env.GOOGLE_PLACES_API_KEY?.trim();
+  const places = !!process.env.GOOGLE_PLACES_API_KEY?.trim() && process.env.PLACES_PERSISTENCE_APPROVED === "true";
   return {
     available: places,
     reason: places
       ? "Google Places discovery is configured."
-      : "Set GOOGLE_PLACES_API_KEY, or use URL research / inbound / referrals.",
+      : "Places import requires credentials and source/retention approval. Use URL research, inbound, or referrals.",
   };
 }

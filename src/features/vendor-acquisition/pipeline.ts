@@ -67,7 +67,7 @@ const ALLOWED: Record<LeadStatus, LeadStatus[]> = {
   ONBOARDING: ["ACTIVE", "APPROVED", "REJECTED", "DO_NOT_CONTACT"],
   ACTIVE: ["DO_NOT_CONTACT", "REJECTED"],
   REJECTED: ["DISCOVERED", "DO_NOT_CONTACT"],
-  DO_NOT_CONTACT: ["DISCOVERED"],
+  DO_NOT_CONTACT: [],
 };
 
 export function assertLeadTransition(from: LeadStatus, to: LeadStatus) {

@@ -7,7 +7,7 @@ import { ActionButton } from "./action-button";
 import { useApi } from "./use-api";
 import { useToast } from "./toast";
 
-type Draft = { id: string; subject: string; body: string; status: string; generatedBy: string };
+type Draft = { id: string; subject: string; body: string; status: string; generatedBy: string; deliveryPending?: boolean };
 
 export function DraftEditor({ draft, hasEmail, emailReady }: { draft: Draft; hasEmail: boolean; emailReady: boolean }) {
   const router = useRouter();
@@ -48,9 +48,10 @@ export function DraftEditor({ draft, hasEmail, emailReady }: { draft: Draft; has
             <ActionButton url={url} body={{ action: "reject" }} variant="ghost" success="Draft rejected">Discard</ActionButton>
           </>
         )}
-        {draft.status === "APPROVED" && (
+        {draft.status === "APPROVED" && draft.deliveryPending && <Notice tone="neutral">Delivery unconfirmed. Do not retry or record as sent until the provider confirms the outcome.</Notice>}
+        {draft.status === "APPROVED" && !draft.deliveryPending && (
           <>
-            {emailReady && hasEmail && <ActionButton url={url} body={{ action: "send" }} variant="primary" success="Email sent" confirm={{ title: "Send this email now?", message: "One email will be sent to the lead's published contact address.", confirmLabel: "Send" }}>Send email</ActionButton>}
+            {emailReady && hasEmail && <ActionButton url={url} body={{ action: "send" }} variant="primary" success="Provider accepted email; delivery not yet verified" confirm={{ title: "Send this email now?", message: "One email will be sent to the approved recipient with recorded permission.", confirmLabel: "Send" }}>Send email</ActionButton>}
             <button type="button" className={buttonClass("secondary", "sm")} onClick={copy}>Copy text</button>
             <ActionButton url={url} body={{ action: "mark_sent_manually" }} success="Recorded as sent" confirm={{ title: "Mark as sent manually?", message: "Use this only after you've sent the message yourself." }}>Mark as sent manually</ActionButton>
           </>
@@ -77,7 +78,7 @@ export function InviteLinkButton({ leadId }: { leadId: string }) {
       <button type="button" className={buttonClass("secondary", "sm")} disabled={pending} onClick={create}>{pending ? "Creating…" : "Create invite link"}</button>
       {link && (
         <div className="mt-2 rounded-lg bg-sand p-2 text-xs">
-          <div className="mb-1 font-medium">Personal application link (valid 14 days, shown once):</div>
+          <div className="mb-1 font-medium">Marketplace seller registration link (attribution not connected):</div>
           <input readOnly className="input font-mono text-xs" value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
         </div>
       )}

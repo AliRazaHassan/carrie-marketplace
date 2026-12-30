@@ -28,9 +28,22 @@ export function isQuietHours(now = new Date(), cfg = quietHoursDefault): boolean
   return h >= cfg.startHourUtc && h < cfg.endHourUtc;
 }
 
+export function normalizeRecipient(value: string, channel: ConsentChannel): string {
+  return channel === "EMAIL" ? value.trim().toLowerCase() : value.trim().replace(/[\s().-]/g, "");
+}
+
+export function recipientFor(lead: Pick<VendorLead, "contactEmail" | "phone">, channel: ConsentChannel): string | null {
+  const value = channel === "EMAIL" ? lead.contactEmail : ["PHONE", "WHATSAPP", "SMS"].includes(channel) ? lead.phone : null;
+  return value ? normalizeRecipient(value, channel) : null;
+}
+
+export function permissionMatches(perm: { granted: boolean; recipient: string | null; evidenceNote?: string | null } | null, recipient: string | null) {
+  return !!(recipient && perm?.granted && perm.recipient === recipient && perm.evidenceNote?.trim());
+}
+
 export async function isSuppressed(channel: ConsentChannel, value: string | null | undefined): Promise<boolean> {
   if (!value) return false;
-  const normalized = value.trim().toLowerCase();
+  const normalized = normalizeRecipient(value, channel);
   const row = await db.suppressionRecord.findUnique({ where: { channel_value: { channel, value: normalized } } });
   return !!row;
 }
@@ -50,7 +63,7 @@ export async function assertOutreachAllowed(lead: VendorLead, channel: ConsentCh
     if (!lead.contactEmail) throw new AppError("VALIDATION_FAILED", "Lead has no contact email");
     if (await isSuppressed("EMAIL", lead.contactEmail)) throw new AppError("FORBIDDEN", "Email address is on the suppression list");
     const perm = await getChannelPermission(lead.id, "EMAIL");
-    if (!perm?.granted) {
+    if (!permissionMatches(perm, recipientFor(lead, channel))) {
       throw new AppError(
         "FORBIDDEN",
         "Email outreach requires recorded consent (inbound apply, explicit opt-in, or documented prior business relationship). Record permission before sending.",
@@ -60,7 +73,7 @@ export async function assertOutreachAllowed(lead: VendorLead, channel: ConsentCh
     if (!lead.phone) throw new AppError("VALIDATION_FAILED", "Lead has no phone number");
     if (await isSuppressed(channel, lead.phone)) throw new AppError("FORBIDDEN", "Phone is on the suppression list");
     const perm = await getChannelPermission(lead.id, channel);
-    if (!perm?.granted) {
+    if (!permissionMatches(perm, recipientFor(lead, channel))) {
       throw new AppError("FORBIDDEN", `${channel} messaging requires explicit opt-in. A public phone listing is not consent.`);
     }
     if (!process.env.WHATSAPP_ACCESS_TOKEN && channel === "WHATSAPP") {
@@ -90,6 +103,7 @@ export const permissionSchema = z.object({
   granted: z.boolean(),
   source: z.string().trim().min(2).max(200),
   evidenceNote: z.string().trim().max(1000).optional(),
+  recipient: z.string().trim().min(3).max(200).optional(),
 });
 
 export async function setContactPermission(actor: Actor | null, leadId: string, input: z.infer<typeof permissionSchema>) {
@@ -97,6 +111,15 @@ export async function setContactPermission(actor: Actor | null, leadId: string, 
   const data = permissionSchema.parse(input);
   const lead = await db.vendorLead.findUnique({ where: { id: leadId } });
   if (!lead) throw notFound("Lead");
+  const recipient = recipientFor(lead, data.channel);
+  if (data.granted) {
+    if (!recipient || !data.recipient || normalizeRecipient(data.recipient, data.channel) !== recipient)
+      throw new AppError("VALIDATION_FAILED", "Confirm the exact current recipient");
+    if (!data.evidenceNote || data.evidenceNote.length < 15)
+      throw new AppError("VALIDATION_FAILED", "Describe the actual permission evidence (at least 15 characters)");
+    if (["DO_NOT_CONTACT", "REJECTED"].includes(lead.status) || await isSuppressed(data.channel, recipient))
+      throw new AppError("FORBIDDEN", "This contact is suppressed or closed");
+  }
   const row = await db.contactPermission.upsert({
     where: { leadId_channel: { leadId, channel: data.channel } },
     create: {
@@ -105,6 +128,7 @@ export async function setContactPermission(actor: Actor | null, leadId: string, 
       granted: data.granted,
       source: data.source,
       evidenceNote: data.evidenceNote,
+      recipient,
       grantedAt: data.granted ? new Date() : null,
       revokedAt: data.granted ? null : new Date(),
     },
@@ -112,13 +136,14 @@ export async function setContactPermission(actor: Actor | null, leadId: string, 
       granted: data.granted,
       source: data.source,
       evidenceNote: data.evidenceNote,
+      recipient,
       grantedAt: data.granted ? new Date() : undefined,
       revokedAt: data.granted ? null : new Date(),
     },
   });
   // Recompute from active channel permissions; a revoked sole permission
   // must not leave the lead incorrectly labeled outreach-eligible.
-  const activePermissions = await db.contactPermission.count({ where: { leadId, granted: true } });
+  const activePermissions = (await db.contactPermission.findMany({ where: { leadId, granted: true } })).filter(p => permissionMatches(p, recipientFor(lead, p.channel))).length;
   await db.vendorLead.update({
     where: { id: leadId },
     data: { outreachEligible: activePermissions > 0 && lead.status !== "DO_NOT_CONTACT" && lead.status !== "REJECTED" },
@@ -140,14 +165,14 @@ export async function suppressContact(
   input: { channel: ConsentChannel; value: string; reason: string; leadId?: string },
 ) {
   const admin = requireAdmin(actor);
-  const value = input.value.trim().toLowerCase();
+  const value = normalizeRecipient(input.value, input.channel);
   const row = await db.suppressionRecord.upsert({
     where: { channel_value: { channel: input.channel, value } },
     create: { channel: input.channel, value, reason: input.reason, source: "admin", leadId: input.leadId },
     update: { reason: input.reason, leadId: input.leadId },
   });
   if (input.leadId) {
-    await db.vendorLead.update({ where: { id: input.leadId }, data: { status: "DO_NOT_CONTACT", outreachEligible: false } });
+    await db.vendorLead.update({ where: { id: input.leadId }, data: { status: "DO_NOT_CONTACT", outreachEligible: false, followUpAt: null } });
     await db.outreachActivity.create({
       data: { leadId: input.leadId, type: "SUPPRESSED", body: `${input.channel} suppressed: ${input.reason}`, createdById: admin.userId },
     });
@@ -158,9 +183,10 @@ export async function suppressContact(
 
 export function classifyReplyHeuristic(text: string): ReplyClass {
   const t = text.toLowerCase();
-  if (/(unsubscribe|opt[ -]?out|remove me|stop messaging|do not contact)/.test(t)) return "UNSUBSCRIBE";
+  if (/(unsubscribe|opt[ -]?out|remove me|stop (messaging|emailing|contacting)|do not (contact|email)|don.t (contact|email))/.test(t)) return "UNSUBSCRIBE";
   if (/(not interested|no thanks|pass for now)/.test(t)) return "NOT_INTERESTED";
-  if (/(catalog|price list|wholesale list|product sheet)/.test(t)) return "SENDS_CATALOG";
+  if (/\b(do not|don.t|not|never|can.t|cannot|won.t|no)\b/.test(t)) return "UNCLEAR";
+  if (/(attached|sending|here is|here.s|enclosed)\b[\s\S]*(catalog|price list|wholesale list|product sheet)/.test(t)) return "SENDS_CATALOG";
   if (/(commission|fee|take rate|margin)/.test(t)) return "REQUESTS_COMMISSION";
   if (/(meet|call|schedule|calendar|zoom)/.test(t)) return "REQUESTS_MEETING";
   if (/(more (info|details|information)|tell me more|how does it work)/.test(t)) return "WANTS_MORE_INFO";

@@ -1,0 +1,56 @@
+import { afterAll, expect, it, vi } from "vitest";
+import { db } from "@/lib/db";
+import { addManualLead, updateLead, generateDraft, actOnDraft } from "@/features/vendor-recruitment/service";
+import { setContactPermission, assertOutreachAllowed } from "@/features/vendor-acquisition/compliance";
+import { updateCampaign, createCampaign } from "@/features/vendor-acquisition/campaigns";
+import { moveLead, logClassifiedReply } from "@/features/vendor-acquisition/crm";
+import { prepareDueFollowUps } from "@/features/vendor-acquisition/follow-ups";
+import { resetEnvCache } from "@/lib/env";
+
+const enabled = process.env.RUN_ISOLATED_DB_TESTS === "true" && /127\.0\.0\.1:55439\/acq_test$/.test(process.env.DATABASE_URL ?? "");
+const actor = { userId: "fixture-admin", role: "ADMIN" as const, name: "Fixture", email: "fixture@example.com" };
+afterAll(async () => { if (enabled) await db.$disconnect(); });
+it.skipIf(!enabled)("isolated database: approval, consent, provider acceptance, follow-up, replies and critical gates", async () => {
+  const lead = await addManualLead(actor, { businessName: "Synthetic Vendor", sourceUrl: "https://example.com", contactEmail: "a@example.com" });
+  await moveLead(actor, lead.id, { status: "QUALIFIED" });
+  await expect(moveLead(actor, lead.id, { status: "OUTREACH_ELIGIBLE" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await setContactPermission(actor, lead.id, { channel: "EMAIL", granted: true, source: "fixture", recipient: "a@example.com", evidenceNote: "Synthetic test consent for mailbox only" });
+  await moveLead(actor, lead.id, { status: "OUTREACH_ELIGIBLE" });
+  const d = await generateDraft(actor, lead.id);
+  await expect(actOnDraft(actor, d.id, { action: "send" })).rejects.toMatchObject({ code: "CONFLICT" });
+  await actOnDraft(actor, d.id, { action: "approve" });
+  await updateLead(actor, lead.id, { contactEmail: "b@example.com" });
+  const updated = await db.vendorLead.findUniqueOrThrow({ where: { id: lead.id } });
+  await expect(assertOutreachAllowed(updated)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(actOnDraft(actor, d.id, { action: "send" })).rejects.toMatchObject({ code: "CONFLICT" });
+  await setContactPermission(actor, lead.id, { channel: "EMAIL", granted: true, source: "fixture", recipient: "b@example.com", evidenceNote: "Synthetic test consent for mailbox only" });
+  await actOnDraft(actor, d.id, { action: "approve" });
+  vi.stubEnv("EMAIL_PROVIDER", "resend"); vi.stubEnv("RESEND_API_KEY", "fixture-not-real"); vi.stubEnv("EMAIL_OUTREACH_ENABLED", "true"); resetEnvCache();
+  const send = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: "fake-resend-id" }), { status: 200 }));
+  vi.stubGlobal("fetch", send);
+  try {
+    await actOnDraft(actor, d.id, { action: "send" });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await db.outreachDraft.findUniqueOrThrow({ where: { id: d.id } })).toMatchObject({ status: "SENT", providerMessageId: "fake-resend-id", approvedRecipient: "b@example.com" });
+    await expect(actOnDraft(actor, d.id, { action: "send" })).rejects.toMatchObject({ code: "CONFLICT" });
+    const later = new Date(Date.now() + 8 * 86400000);
+    expect(await prepareDueFollowUps(later)).toMatchObject({ drafted: 1 });
+    expect(await prepareDueFollowUps(later)).toMatchObject({ drafted: 0 });
+    const follow = await db.outreachDraft.findFirstOrThrow({ where: { leadId: lead.id, generatedBy: "FOLLOW_UP" } });
+    expect(follow.status).toBe("DRAFT");
+    await actOnDraft(actor, follow.id, { action: "approve" });
+    await logClassifiedReply(actor, lead.id, "Please unsubscribe");
+    await expect(actOnDraft(actor, follow.id, { action: "send" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await logClassifiedReply(actor, lead.id, "Yes I'm interested");
+    expect((await db.vendorLead.findUniqueOrThrow({ where: { id: lead.id } })).status).toBe("DO_NOT_CONTACT");
+    expect(send).toHaveBeenCalledTimes(1);
+  } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); resetEnvCache(); }
+  const onboarding = await addManualLead(actor, { businessName: "Synthetic Onboarding", sourceUrl: "https://example.com/other" });
+  await db.vendorLead.update({ where: { id: onboarding.id }, data: { status: "ONBOARDING" } });
+  await expect(updateLead(actor, onboarding.id, { status: "ACTIVE" })).rejects.toMatchObject({ code: "CONFLICT" });
+  const campaign = await createCampaign(actor, "Synthetic campaign");
+  await updateCampaign(actor, campaign.id, { action: "approve_commercial" });
+  await expect(updateCampaign(actor, campaign.id, { commissionRateBps: 500, action: "go_live" })).rejects.toMatchObject({ code: "CONFLICT" });
+  await updateCampaign(actor, campaign.id, { commissionRateBps: 500, action: "save" });
+  await expect(updateCampaign(actor, campaign.id, { action: "go_live" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+});

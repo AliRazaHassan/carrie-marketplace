@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { dateFmt } from "@/lib/page-data";
-import { getEmailProvider } from "@/lib/email";
+import { emailOutreachReady } from "@/lib/email";
 import type { Evidence } from "@/features/vendor-recruitment/extract";
 import type { FactorScore } from "@/features/vendor-recruitment/scoring";
 import { Card, Notice, PageHeader, StatusBadge } from "@/components/ui";
@@ -25,7 +25,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   if (!lead) notFound();
   const evidence = (lead.evidence ?? []) as Evidence[];
   const factors = (lead.scoreBreakdown ?? []) as FactorScore[];
-  const emailReady = getEmailProvider().configured;
+  const emailReady = emailOutreachReady();
   const url = `/api/admin/leads/${lead.id}`;
 
   return (
@@ -82,21 +82,30 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
             <ActionButton url={`/api/admin/acquisition/leads/${lead.id}/intelligence`} success="Intelligence refreshed">Run AI intelligence</ActionButton>
             <ActionButton url={`/api/admin/acquisition/leads/${lead.id}`} body={{ action: "start_onboarding" }} success="Onboarding started">Start onboarding</ActionButton>
-            <ActionButton url={`/api/admin/acquisition/leads/${lead.id}`} body={{ action: "permission", channel: "EMAIL", granted: true, source: "admin_documented_consent", evidenceNote: "Admin recorded email consent" }} success="Email consent recorded">Record email consent</ActionButton>
+            {lead.websiteUrl && <ActionButton url="/api/admin/ai/vendor-research" body={{ urls: [lead.websiteUrl] }} success="Research completed; check evidence">Research website</ActionButton>}
             {lead.contactEmail && (
               <ActionButton url={`/api/admin/acquisition/leads/${lead.id}`} body={{ action: "suppress", channel: "EMAIL", value: lead.contactEmail, reason: "admin_opt_out" }} variant="danger" success="Suppressed">Suppress email</ActionButton>
             )}
           </div>
+          {lead.contactEmail && <div className="mt-4 border-t border-line pt-4">
+            <p className="mb-3 text-sm text-muted">Only record permission after verifying the recipient and real permission evidence. Public addresses do not count.</p>
+            <JsonForm url={`/api/admin/acquisition/leads/${lead.id}`} extra={{ action: "permission", channel: "EMAIL" }} fields={[
+              { name: "recipient", label: "Confirmed recipient email", kind: "email", required: true },
+              { name: "source", label: "Permission source", required: true },
+              { name: "evidenceNote", label: "Who opted in, when, and how?", kind: "textarea", required: true },
+              { name: "granted", label: "I verified the recipient and permission evidence", kind: "checkbox" },
+            ]} initial={{ recipient: lead.contactEmail }} submitLabel="Record permission" success="Permission updated" />
+          </div>}
         </Card>
         <Card title="Outreach">
-          {!emailReady && <div className="mb-3"><Notice tone="neutral">No email provider configured: approved drafts must be sent from your own mailbox, then recorded with “Mark as sent manually”.</Notice></div>}
+          {!emailReady && <div className="mb-3"><Notice tone="neutral">Live sending is not enabled. Confirm mailbox delivery and activate the transport before using this system to send.</Notice></div>}
           <div className="mb-3"><Notice tone="neutral">Automated email send requires recorded consent. Public contact details alone are not permission.</Notice></div>
           <div className="flex flex-wrap gap-2">
             <ActionButton url="/api/admin/ai/outreach-draft" body={{ leadId: lead.id }} variant="primary" success="Draft created — review it below">Generate draft</ActionButton>
             <InviteLinkButton leadId={lead.id} />
           </div>
           <div className="mt-4 space-y-4">
-            {lead.drafts.map((d) => <DraftEditor key={d.id} draft={{ id: d.id, subject: d.subject, body: d.body, status: d.status, generatedBy: d.generatedBy }} hasEmail={!!lead.contactEmail} emailReady={emailReady} />)}
+            {lead.drafts.map((d) => <DraftEditor key={d.id} draft={{ id: d.id, subject: d.subject, body: d.body, status: d.status, generatedBy: d.generatedBy, deliveryPending: d.status === "APPROVED" && !!d.sentAt }} hasEmail={!!lead.contactEmail} emailReady={emailReady} />)}
           </div>
           <div className="mt-4 border-t border-line pt-4">
             <JsonForm url={url} extra={{ action: "log_reply" }} fields={[{ name: "body", label: "Log a reply you received", kind: "textarea", required: true }]} submitLabel="Log reply" success="Reply logged" resetOnSuccess />

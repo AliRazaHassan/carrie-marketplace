@@ -78,6 +78,10 @@ export async function updateCampaign(actor: Actor | null, id: string, input: z.i
   // Commercial approval covers specific terms. Any material change to a live
   // offer must revoke approval and close applications until Carrie re-approves.
   const changedTerms =
+    (data.maxAcceptedVendors !== undefined && data.maxAcceptedVendors !== campaign.maxAcceptedVendors) ||
+    (data.allowedCategories !== undefined && JSON.stringify(data.allowedCategories) !== JSON.stringify(campaign.allowedCategories)) ||
+    (data.startAt !== undefined && (data.startAt ? new Date(data.startAt).getTime() : null) !== (campaign.startAt?.getTime() ?? null)) ||
+    (data.endAt !== undefined && (data.endAt ? new Date(data.endAt).getTime() : null) !== (campaign.endAt?.getTime() ?? null)) ||
     (data.commissionRateBps !== undefined && data.commissionRateBps !== campaign.commissionRateBps) ||
     (data.promoDurationDays !== undefined && data.promoDurationDays !== campaign.promoDurationDays) ||
     (data.featuredPlacement !== undefined && data.featuredPlacement !== campaign.featuredPlacement) ||
@@ -85,6 +89,8 @@ export async function updateCampaign(actor: Actor | null, id: string, input: z.i
     (data.vendorFacingTerms !== undefined && data.vendorFacingTerms !== campaign.vendorFacingTerms) ||
     (data.incentivesJson !== undefined && JSON.stringify(data.incentivesJson) !== JSON.stringify(campaign.incentivesJson));
 
+  if (changedTerms && ["approve_commercial", "go_live", "open_applications"].includes(data.action ?? ""))
+    throw new AppError("CONFLICT", "Save changed terms first, then separately approve and publish the saved version.");
   const patch: Prisma.RecruitmentCampaignUpdateInput = {
     name: data.name,
     description: data.description === undefined ? undefined : data.description,
@@ -145,15 +151,16 @@ export async function updateCampaign(actor: Actor | null, id: string, input: z.i
   if (data.action === "save" && data.landingEnabled === true && !campaign.commercialApproved) {
     throw new AppError("FORBIDDEN", "Commercial approval is required before enabling the public landing page");
   }
-  if ((data.action === "save" || data.action === undefined) && changedTerms && campaign.commercialApproved) {
+  if (changedTerms) {
     patch.commercialApproved = false;
     patch.commercialApprovedById = null;
     patch.commercialApprovedAt = null;
     patch.landingEnabled = false;
     patch.status = "PENDING_APPROVAL";
   }
-
-  const updated = await db.recruitmentCampaign.update({ where: { id }, data: patch });
+  const changed = await db.recruitmentCampaign.updateMany({ where: { id, updatedAt: campaign.updatedAt }, data: patch as Prisma.RecruitmentCampaignUpdateManyMutationInput });
+  if (!changed.count) throw new AppError("CONFLICT", "Campaign changed; refresh and retry");
+  const updated = await db.recruitmentCampaign.findUniqueOrThrow({ where: { id } });
   await audit(db, admin, "acquisition.campaign_update", "RecruitmentCampaign", id, { action: data.action ?? "save" });
   return updated;
 }
@@ -194,6 +201,11 @@ export async function submitPublicApplication(input: z.input<typeof publicApplic
   if (!campaign || campaign.status !== "LIVE" || !campaign.landingEnabled || !campaign.commercialApproved) {
     throw new AppError("FORBIDDEN", "This campaign is not open for applications yet");
   }
+  const now = new Date();
+  if ((campaign.startAt && campaign.startAt > now) || (campaign.endAt && campaign.endAt <= now))
+    throw new AppError("FORBIDDEN", "Campaign is outside its application window");
+  if (campaign.allowedCategories.length && !campaign.allowedCategories.some(c => c.toLowerCase() === data.category?.toLowerCase()))
+    throw new AppError("VALIDATION_FAILED", "Choose a category eligible for this campaign");
   if (campaign?.maxAcceptedVendors) {
     const accepted = await db.vendorLead.count({
       where: { campaignId: campaign.id, status: { in: ["APPROVED", "ONBOARDING", "ACTIVE"] } },
@@ -267,7 +279,7 @@ export async function submitPublicApplication(input: z.input<typeof publicApplic
       scoreBreakdown: sc.factors as unknown as Prisma.InputJsonValue,
       segment: segmentForScore(sc.total),
       status: "INTERESTED" as const,
-      outreachEligible: data.marketingConsent,
+      outreachEligible: false,
       partnershipModel: data.partnershipInterest,
       campaignId: campaign?.id,
       evidence: [
@@ -331,28 +343,8 @@ export async function submitPublicApplication(input: z.input<typeof publicApplic
     return { lead: saved, application, isNewLead: !existing };
   });
 
-  if (data.marketingConsent && lead.isNewLead) {
-    // Only grant new marketing permission on a new lead; anonymous repeat
-    // applications cannot reverse prior unsubscribe decisions.
-    // Record email consent from inbound form (actor-less system write via admin-shaped audit skip).
-    await db.contactPermission.upsert({
-      where: { leadId_channel: { leadId: lead.lead.id, channel: "EMAIL" } },
-      create: {
-        leadId: lead.lead.id,
-        channel: "EMAIL",
-        granted: true,
-        source: "inbound_application_marketing_consent",
-        evidenceNote: `Applicant ${data.contactEmail} opted in at submission`,
-        grantedAt: new Date(),
-      },
-      update: {
-        granted: true,
-        source: "inbound_application_marketing_consent",
-        grantedAt: new Date(),
-        revokedAt: null,
-      },
-    });
-  }
+  // An unauthenticated applicant's checkbox is a preference, not verified mailbox ownership.
+  // Preserve application.marketingConsent for human verification; do not grant a send permission.
 
   return lead;
 }

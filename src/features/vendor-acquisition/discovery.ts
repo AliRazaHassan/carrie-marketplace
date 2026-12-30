@@ -18,12 +18,13 @@ export type DiscoverySourceStatus = {
 
 export function discoverySourceStatuses(): DiscoverySourceStatus[] {
   const placesKey = process.env.GOOGLE_PLACES_API_KEY?.trim();
+  const approved = process.env.PLACES_PERSISTENCE_APPROVED === "true";
   return [
     {
       id: "GOOGLE_PLACES",
       label: "Google Places",
-      available: !!placesKey,
-      reason: placesKey
+      available: !!placesKey && approved,
+      reason: placesKey && !approved ? "Places database import paused pending source and retention approval; use first-party website research." : placesKey
         ? "API key detected; availability and billing must still be verified by running a test search."
         : "GOOGLE_PLACES_API_KEY is not configured. Add it in environment settings to enable Places discovery.",
     },
@@ -107,6 +108,7 @@ async function fetchPlacesCandidates(query: z.infer<typeof placesSearchSchema>):
   for (let page = 0; page < Math.ceil(query.maxResults / 20); page++) {
     const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
       method: "POST",
+      signal: AbortSignal.timeout(15_000),
       headers: {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": key,
@@ -200,7 +202,7 @@ export async function startPlacesDiscovery(actor: Actor | null, input: z.infer<t
             leadId: existing.id,
             externalKey: c.externalKey,
             businessName: c.businessName,
-            payload: c as unknown as Prisma.InputJsonValue,
+            payload: { placeId: c.externalKey },
             duplicate: true,
           },
         });
@@ -270,7 +272,7 @@ export async function startPlacesDiscovery(actor: Actor | null, input: z.infer<t
           leadId: lead.id,
           externalKey: c.externalKey,
           businessName: c.businessName,
-          payload: c as unknown as Prisma.InputJsonValue,
+          payload: { placeId: c.externalKey },
           duplicate: false,
         },
       });

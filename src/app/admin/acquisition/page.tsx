@@ -5,6 +5,7 @@ import { commandCenterMetrics } from "@/features/vendor-acquisition/metrics";
 import { discoverySourceStatuses } from "@/features/vendor-acquisition/discovery";
 import { ensureFoundingCampaign } from "@/features/vendor-acquisition/campaigns";
 import { AcquisitionConcierge } from "@/components/client/acquisition/concierge-panel";
+import { emailOutreachReady } from "@/lib/email";
 import { Search, UsersRound, UserRoundCheck, ArrowRight, ArrowUpRight, AlertCircle, CheckCircle2, PlugZap, Sparkles, MapPin } from "lucide-react";
 
 export const metadata: Metadata = { title: "Overview | Carrie Vendor Acquisition" };
@@ -18,7 +19,7 @@ export default async function AcquisitionCommandCenter() {
   const placesReady = !!sources.find((s) => s.id === "GOOGLE_PLACES")?.available;
   const aiReady = (process.env.AI_PROVIDER === "gemini" && !!process.env.GEMINI_API_KEY) ||
     (process.env.AI_PROVIDER === "openai" && !!process.env.OPENAI_API_KEY);
-  const emailReady = process.env.EMAIL_PROVIDER === "resend" && !!process.env.RESEND_API_KEY;
+  const emailReady = emailOutreachReady();
 
   const stats = [
     { label: "Vendors found", value: o.totalDiscovered, note: "business prospects", icon: Search, href: "/admin/acquisition/pipeline" },
@@ -31,7 +32,7 @@ export default async function AcquisitionCommandCenter() {
     { number: "03", title: "Invite & onboard", description: "Guide interested vendors to register on Abundance Exchange.", icon: UserRoundCheck, href: "/admin/acquisition/onboarding", action: "Open onboarding" },
   ];
   const configItems = [
-    { name: "Business discovery", ready: placesReady, details: placesReady ? "Google Places is connected" : "Google Places key needed" },
+    { name: "Business discovery", ready: placesReady, details: placesReady ? "Google Places is connected" : "Places import unavailable; website research remains available" },
     { name: "AI assistance", ready: aiReady, details: aiReady ? "AI is connected" : "OpenAI or Gemini key needed" },
     { name: "Email delivery", ready: emailReady, details: emailReady ? "Sender configured; test delivery before campaigns" : "Email sending is not configured" },
   ];

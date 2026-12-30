@@ -268,6 +268,7 @@ model ContactPermission {
   granted      Boolean        @default(false)
   source       String
   evidenceNote String?
+  recipient    String?
   grantedAt    DateTime?
   revokedAt    DateTime?
   createdAt    DateTime       @default(now())
@@ -527,6 +528,8 @@ model OutreachDraft {
   templateId   String?
   approvedById String?
   approvedAt   DateTime?
+  approvedRecipient String?
+  providerMessageId String?
   sentAt       DateTime?
   replyClass   String?
   createdAt    DateTime       @default(now())

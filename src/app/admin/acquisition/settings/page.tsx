@@ -5,6 +5,7 @@ import { discoverySourceStatuses } from "@/features/vendor-acquisition/discovery
 import { DEFAULT_WEIGHTS, FACTOR_LABELS } from "@/features/vendor-acquisition/scoring";
 import { Card, Notice, PageHeader } from "@/components/ui";
 import { getSettings } from "@/features/settings/service";
+import { emailOutreachReady, getEmailProvider } from "@/lib/email";
 import { env } from "@/lib/env";
 import { ActionButton } from "@/components/client/action-button";
 import { ResetAcquisitionDataButton } from "@/components/client/acquisition/reset-acquisition-data-button";
@@ -17,9 +18,10 @@ export default async function AcquisitionSettingsPage() {
   const sources = discoverySourceStatuses();
   const e = env();
   const weights = { ...DEFAULT_WEIGHTS, ...((settings.recruitmentWeights ?? {}) as Record<string, number>) };
-  const emailReady = e.EMAIL_PROVIDER === "resend" && !!e.RESEND_API_KEY;
+  const emailReady = emailOutreachReady();
   const aiReady = (e.AI_PROVIDER === "openai" && !!e.OPENAI_API_KEY) || (e.AI_PROVIDER === "gemini" && !!e.GEMINI_API_KEY);
   const placesReady = !!process.env.GOOGLE_PLACES_API_KEY?.trim();
+  const testReady = getEmailProvider().configured && !!e.OUTREACH_TEST_EMAIL;
   const readyCount = sources.filter((s) => s.available).length;
 
   return (
@@ -47,7 +49,7 @@ export default async function AcquisitionSettingsPage() {
           <li className="flex justify-between border-b border-line py-2">
             <span>Email delivery</span>
             <span className={emailReady ? "text-ok-700" : "text-muted"}>
-              {emailReady ? "Resend key present" : "Log mode (EMAIL_PROVIDER=log)"}
+              {emailReady ? "Transport enabled; delivery not confirmed" : "Live sending disabled"}
             </span>
           </li>
           <li className="flex justify-between border-b border-line py-2">
@@ -70,9 +72,8 @@ export default async function AcquisitionSettingsPage() {
         </Notice>
       )}
       {!emailReady && (
-        <Notice tone="neutral" title="Email is in log mode">
-          Outreach drafts still work and require human approval. Sends are logged server-side until you set{" "}
-          <code className="text-xs">EMAIL_PROVIDER=resend</code> and <code className="text-xs">RESEND_API_KEY</code>.
+        <Notice tone="neutral" title="Live email is disabled">
+          Outreach drafts still work. Configure Resend or SMTP, set a controlled OUTREACH_TEST_EMAIL, verify the test delivery, then explicitly set EMAIL_OUTREACH_ENABLED=true.
         </Notice>
       )}
 
@@ -84,6 +85,10 @@ export default async function AcquisitionSettingsPage() {
         </div>
       </Card>
 
+      <Card title="Controlled email test">
+        <p className="mb-3 text-sm text-muted">One test message goes only to the owner-controlled OUTREACH_TEST_EMAIL configured on the server. Provider acceptance is not delivery confirmation.</p>
+        <ActionButton url="/api/admin/acquisition/integrations/test" body={{ provider: "email" }} success="Test accepted by transport; check the test mailbox" disabled={!testReady} disabledReason="Configure transport and OUTREACH_TEST_EMAIL" confirm={{ title: "Send one test email?", message: "Only the configured test mailbox receives this email." }}>Send controlled test</ActionButton>
+      </Card>
       <Card title="Clear old acquisition data">
         <ResetAcquisitionDataButton />
       </Card>
@@ -117,7 +122,7 @@ export default async function AcquisitionSettingsPage() {
           <li className="rounded-xl border border-line px-3 py-2">
             <div className="flex justify-between">
               <span className="font-medium">Email</span>
-              <span className={emailReady ? "text-ok-700" : "text-muted"}>{emailReady ? "Resend" : "Log mode"}</span>
+              <span className={emailReady ? "text-ok-700" : "text-muted"}>{emailReady ? e.EMAIL_PROVIDER : "Disabled"}</span>
             </div>
             {!emailReady && <p className="mt-1 text-xs text-muted">Env: EMAIL_PROVIDER=resend, RESEND_API_KEY, EMAIL_FROM</p>}
           </li>

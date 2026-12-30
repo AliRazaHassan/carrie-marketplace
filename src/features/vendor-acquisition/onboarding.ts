@@ -37,8 +37,8 @@ export async function startOnboarding(
   const admin = requireAdmin(actor);
   const lead = await db.vendorLead.findUnique({ where: { id: leadId } });
   if (!lead) throw notFound("Lead");
-  if (!["APPROVED", "AGREEMENT_PENDING", "ONBOARDING", "VERIFICATION"].includes(lead.status)) {
-    throw new AppError("CONFLICT", "Lead must be approved (or in verification/agreement) before onboarding starts");
+  if (!["APPROVED", "ONBOARDING"].includes(lead.status)) {
+    throw new AppError("CONFLICT", "Lead must be approved before onboarding starts");
   }
 
   const existing = await db.vendorOnboarding.findUnique({ where: { leadId } });
@@ -63,7 +63,8 @@ export async function startOnboarding(
         currentStep: lead.convertedVendorRef ? "BUSINESS_IDENTITY_REVIEWED" : "ACCOUNT_CREATED",
       },
     });
-    await tx.vendorLead.update({ where: { id: leadId }, data: { status: "ONBOARDING" } });
+    const moved = await tx.vendorLead.updateMany({ where: { id: leadId, status: { in: ["APPROVED", "ONBOARDING"] } }, data: { status: "ONBOARDING" } });
+    if (!moved.count) throw new AppError("CONFLICT", "Lead is no longer approved");
     await tx.outreachActivity.create({
       data: { leadId, type: "ONBOARDING_STARTED", body: "Onboarding checklist started", createdById: admin.userId },
     });
@@ -118,7 +119,8 @@ export async function updateOnboardingStep(actor: Actor | null, leadId: string, 
     (s) => checklist.find((c) => c.key === s.key)?.done,
   );
 
-  const lead = await db.vendorLead.findUnique({ where: { id: leadId }, select: { convertedVendorRef: true } });
+  const lead = await db.vendorLead.findUnique({ where: { id: leadId }, select: { convertedVendorRef: true, status: true } });
+  if (!lead || !["ONBOARDING", "ACTIVE"].includes(lead.status)) throw new AppError("CONFLICT", "Lead must be in onboarding");
   const verifiedReference = row.vendorRef ?? lead?.convertedVendorRef;
   if (data.key === "VENDOR_ACTIVATED" && data.done && (!allRequired || !verifiedReference)) {
     throw new AppError("CONFLICT", "Cannot activate vendor until all required checks are complete and a Carrie vendor reference is linked");
@@ -135,7 +137,7 @@ export async function updateOnboardingStep(actor: Actor | null, leadId: string, 
   });
 
   if (data.key === "VENDOR_ACTIVATED" && data.done) {
-    await db.vendorLead.update({ where: { id: leadId }, data: { status: "ACTIVE", operationalReady: true } });
+    await db.vendorLead.updateMany({ where: { id: leadId, status: { in: ["ONBOARDING", "ACTIVE"] } }, data: { status: "ACTIVE", operationalReady: true } });
   } else if (!allRequired || !checklist.find((c) => c.key === "VENDOR_ACTIVATED")?.done) {
     // Revoking a required step must revoke local activation as well.
     await db.vendorLead.updateMany({ where: { id: leadId, status: "ACTIVE" }, data: { status: "ONBOARDING", operationalReady: false } });

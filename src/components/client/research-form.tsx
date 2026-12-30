@@ -6,7 +6,7 @@ import { useState } from "react";
 import { buttonClass, Field, Notice, StatusBadge } from "@/components/ui";
 import { useApi } from "./use-api";
 
-type Result = { url: string; status: "created" | "duplicate" | "failed"; leadId?: string; error?: string };
+type Result = { url: string; status: "created" | "enriched" | "duplicate" | "failed"; leadId?: string; error?: string };
 
 export function ResearchForm() {
   const router = useRouter();
@@ -31,7 +31,7 @@ export function ResearchForm() {
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="Shop websites (one per line, up to 10)" htmlFor="rs-urls" hint="Each public page is fetched once. Private and internal addresses are blocked."><textarea id="rs-urls" className="input min-h-28 font-mono text-xs" value={urls} onChange={(e) => setUrls(e.target.value)} placeholder={"https://example-pottery.com\nhttps://another-maker.shop"} /></Field>
+      <Field label="Shop websites (one per line, up to 10)" htmlFor="rs-urls" hint="Researches a public site and its same-domain contact page when available. Private and internal addresses are blocked."><textarea id="rs-urls" className="input min-h-28 font-mono text-xs" value={urls} onChange={(e) => setUrls(e.target.value)} placeholder={"https://example-pottery.com\nhttps://another-maker.shop"} /></Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Category (optional)" htmlFor="rs-cat"><input id="rs-cat" className="input" value={category} onChange={(e) => setCategory(e.target.value)} /></Field>
         <Field label="Location (optional)" htmlFor="rs-loc"><input id="rs-loc" className="input" value={location} onChange={(e) => setLocation(e.target.value)} /></Field>
@@ -42,7 +42,7 @@ export function ResearchForm() {
         <ul className="space-y-1 text-sm" aria-live="polite">
           {results.map((r) => (
             <li key={r.url} className="flex flex-wrap items-center gap-2">
-              <StatusBadge status={r.status === "created" ? "APPROVED" : r.status === "duplicate" ? "PENDING" : "FAILED"} label={r.status} />
+              <StatusBadge status={["created", "enriched"].includes(r.status) ? "APPROVED" : r.status === "duplicate" ? "PENDING" : "FAILED"} label={r.status} />
               <span className="break-all">{r.url}</span>
               {r.leadId && <Link href={`/admin/leads/${r.leadId}`} className="text-brand-700 underline">open lead</Link>}
               {r.error && <span className="text-danger-600">{r.error}</span>}
