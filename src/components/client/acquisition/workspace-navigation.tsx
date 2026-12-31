@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { LayoutDashboard, Search, UsersRound, Mail, UserRoundCheck, BarChart3, Settings2, ChevronDown, Bot, Layers3, Gift, PackageSearch, Handshake, Link2, UserPlus } from "lucide-react";
+import { LayoutDashboard, Search, UsersRound, Mail, UserRoundCheck, BarChart3, Settings2, ChevronDown, Bot, Layers3, Gift, PackageSearch, Handshake, Link2, UserPlus, MessageCircle } from "lucide-react";
 
 type NavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean };
 
@@ -12,6 +12,7 @@ const primary: NavItem[] = [
   { href: "/admin/acquisition/discover", label: "Find vendors", icon: Search },
   { href: "/admin/acquisition/pipeline", label: "Vendor pipeline", icon: UsersRound },
   { href: "/admin/acquisition/outreach", label: "Outreach & replies", icon: Mail },
+  { href: "/admin/acquisition/whatsapp", label: "WhatsApp CRM", icon: MessageCircle },
   { href: "/admin/acquisition/onboarding", label: "Seller onboarding", icon: UserRoundCheck },
 ];
 

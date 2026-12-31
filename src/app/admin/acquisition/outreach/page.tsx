@@ -39,7 +39,7 @@ export default async function OutreachInboxPage({searchParams}: {searchParams: P
     : [await db.outreachDraft.findMany({where,orderBy:{updatedAt:"desc"},skip:(page-1)*limit,take:limit,include:{lead:{select:{id:true,businessName:true,contactEmail:true,status:true}}}}),await db.outreachDraft.count({where}),[]] as const;
   const tabItems = [{id:"review",label:"Needs approval",count:queue.awaitingApproval},{id:"approved",label:"Approved",count:queue.approved},{id:"inbox",label:"Reply inbox",count:queue.inbox},{id:"issues",label:"Delivery issues",count:queue.deliveryIssues},{id:"all",label:"All messages",count:null}];
   return <div className="space-y-6">
-    <PageHeader title="Outreach workspace" description="Review each invitation, monitor actual delivery, and respond to vendors before moving them into onboarding." actions={<Link href="/admin/acquisition/pipeline" className="glass-button px-4 py-2 text-sm font-semibold">Open pipeline <ArrowRight size={15}/></Link>}/>
+    <PageHeader title="Outreach workspace" description="Review each invitation, monitor actual delivery, and respond to vendors before moving them into onboarding." actions={<><Link href="/admin/acquisition/whatsapp" className="glass-button px-4 py-2 text-sm font-semibold">WhatsApp CRM</Link><Link href="/admin/acquisition/pipeline" className="glass-button px-4 py-2 text-sm font-semibold">Open pipeline <ArrowRight size={15}/></Link></>}/>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {[{label:"Delivered · last 7 days",value:report.delivered,icon:CheckCircle2,tone:"text-emerald-700"},
         {label:"Replies to review",value:queue.inbox,icon:Inbox,tone:"text-[#27456b]"},
