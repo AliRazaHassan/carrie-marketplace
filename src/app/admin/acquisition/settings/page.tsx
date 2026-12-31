@@ -144,13 +144,13 @@ export default async function AcquisitionSettingsPage() {
           </li>
           <li className="rounded-xl border border-line px-3 py-2">
             <div className="flex justify-between">
-              <span className="font-medium">WhatsApp Business</span>
+              <a href="/admin/acquisition/whatsapp" className="font-medium underline">WhatsApp Business</a>
               <span className={process.env.WHATSAPP_ACCESS_TOKEN ? "text-ok-700" : "text-muted"}>
-                {"Not enabled — adapter pending"}
+                {"View WhatsApp CRM setup"}
               </span>
             </div>
             {!process.env.WHATSAPP_ACCESS_TOKEN && (
-              <p className="mt-1 text-xs text-muted">Env: WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID (opt-in templates only)</p>
+              <p className="mt-1 text-xs text-muted">Meta business account ID, phone-number ID, app secret, verify token, Graph API version and access token required.</p>
             )}
           </li>
         </ul>

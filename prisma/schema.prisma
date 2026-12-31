@@ -217,6 +217,7 @@ model VendorLead {
 
   drafts           OutreachDraft[]
   inboundMessages  InboundMessage[]
+  whatsappConversations WhatsAppConversation[]
   activities       OutreachActivity[]
   contacts         VendorLeadContact[]
   permissions      ContactPermission[]
@@ -615,4 +616,53 @@ model RateLimitBucket {
   key     String   @id
   count   Int
   resetAt DateTime
+}
+
+// WhatsApp records live in this standalone acquisition database only.
+model WhatsAppConversation {
+  id String @id @default(cuid())
+  phoneNumberId String
+  recipient String
+  leadId String?
+  lead VendorLead? @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  status String @default("OPEN")
+  lastInboundAt DateTime?
+  lastActivityAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  messages WhatsAppMessage[]
+  @@unique([phoneNumberId, recipient])
+  @@index([lastActivityAt])
+  @@index([leadId])
+}
+
+model WhatsAppMessage {
+  id String @id @default(cuid())
+  conversationId String
+  conversation WhatsAppConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  direction String
+  kind String @default("text")
+  body String
+  status String
+  providerId String? @unique
+  dedupeKey String? @unique
+  templateName String?
+  templateLanguage String?
+  templateId String?
+  approvedById String?
+  approvedAt DateTime?
+  attemptedAt DateTime?
+  createdAt DateTime @default(now())
+  eventAt DateTime?
+  @@index([conversationId, createdAt])
+  @@index([attemptedAt])
+}
+model WhatsAppStatusEvent {
+  id String @id
+  providerId String
+  phoneNumberId String
+  recipient String
+  status String
+  eventAt DateTime
+  createdAt DateTime @default(now())
+  @@index([providerId])
 }
