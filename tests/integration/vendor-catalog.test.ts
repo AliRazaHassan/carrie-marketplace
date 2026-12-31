@@ -1,3 +1,4 @@
+import { verifyVendorEmail } from "@/features/auth/email-verification";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { resolveSession } from "@/lib/auth/sessions";
@@ -86,6 +87,12 @@ describe("UC-02/03 vendor application and approval", () => {
 
     actor = (await resolveSession(session.token))!;
     expect(actor.vendorStatus).toBe("APPROVED");
+
+    await expect(createProduct(actor, productInput(cat.id))).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const verification = await db.notification.findFirstOrThrow({ where: { toEmail: user.email, template: "user.verify_email" } });
+    await verifyVendorEmail(new URL((verification.payload as { url: string }).url).hash.slice(1));
+    actor = (await resolveSession(session.token))!;
+    expect(actor.emailVerified).toBe(true);
 
     // UC-04/05 product creation and publication with moderation on
     await db.marketplaceSettings.update({ where: { id: 1 }, data: { requireProductModeration: true } });

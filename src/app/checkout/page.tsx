@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requirePageActor } from "@/lib/auth/server";
 import { getPageCart, getPageSettings } from "@/lib/page-data";
-import { configuredPaymentMode } from "@/lib/payments";
+import { configuredPaymentMode, configuredStripePublishableKey } from "@/lib/payments";
 import { Notice } from "@/components/ui";
 import { CheckoutForm } from "@/components/client/checkout-form";
 
@@ -27,19 +26,6 @@ export default async function CheckoutPage() {
       </div>
     );
   }
-  if (payment.live && actor.role === "CUSTOMER") {
-    const customer = await db.user.findUnique({ where: { id: actor.userId }, select: { emailVerifiedAt: true } });
-    if (!customer?.emailVerifiedAt) {
-      return (
-        <div className="container-page max-w-xl py-8">
-          <h1 className="mb-6 text-3xl font-semibold">Checkout</h1>
-          <Notice title="Verify your email before checking out">
-            <Link href="/account" className="font-medium underline">Go to your account</Link> to request a verification link.
-          </Notice>
-        </div>
-      );
-    }
-  }
   const provider = payment.mode;
   return (
     <div className="container-page py-8">
@@ -49,6 +35,7 @@ export default async function CheckoutPage() {
         addresses={addresses.map((a) => ({ id: a.id, label: `${a.fullName}, ${a.line1}${a.line2 ? `, ${a.line2}` : ""}, ${a.city}, ${a.region} ${a.postalCode}, ${a.country}`, isDefault: a.isDefault }))}
         defaultName={actor.name}
         providerLabel={provider === "sandbox" ? "Sandbox test payment (no real money)" : "Secure card payment via Stripe"}
+        stripePublishableKey={payment.mode === "stripe" ? await configuredStripePublishableKey() : undefined}
         returnPolicy={settings.returnPolicy}
       />
     </div>

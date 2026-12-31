@@ -7,6 +7,7 @@ import { AppError, notFound } from "@/lib/errors";
 import { audit } from "@/lib/audit";
 import { encryptSecret, decryptSecret } from "@/lib/secrets";
 import { appUrl } from "@/features/notifications/service";
+import { matchingPublishableKey } from "@/lib/payments";
 
 export const INTEGRATION_PROVIDERS = [
   {
@@ -468,11 +469,11 @@ async function probeStripe(
     });
     await stripe.balance.retrieve();
     const pub = String(publicConfig.publishableKey ?? "").trim();
-    if (pub && !pub.startsWith("pk_"))
-      return { ok: false, error: "Publishable key must start with pk_" };
+    if (pub && !matchingPublishableKey(pub, secretKey))
+      return { ok: false, error: "Use a publishable key (pk_live_ or pk_test_) matching the secret key mode." };
     return {
       ok: true,
-      detail: secretKey.startsWith("sk_test_")
+      detail: /^(sk|rk)_test_/.test(secretKey)
         ? "Stripe test mode balance reachable"
         : "Stripe live mode balance reachable",
     };

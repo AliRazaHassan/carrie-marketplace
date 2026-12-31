@@ -1,3 +1,4 @@
+import { PaymentConfirmationRefresh } from "@/components/client/payment-confirmation-refresh";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -34,7 +35,8 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     <div className="space-y-6">
       <PageHeader eyebrow={<Link href="/account/orders" className="hover:underline">← All orders</Link>} title={`Order ${order.number}`} description={`Placed ${dateFmt(order.createdAt, true)}`} actions={<StatusBadge status={order.status} label={ORDER_STATUS_LABEL[order.status]} />} />
 
-      {first(sp.paid) && order.paymentStatus === "PENDING" && <Notice tone="brand" title="Confirming your payment">We&apos;re waiting for the payment provider to confirm. This page will show “Paid” once confirmation arrives — refresh in a moment.</Notice>}
+      {first(sp.paid) && order.paymentStatus === "PENDING" && <PaymentConfirmationRefresh />}
+      {first(sp.paid) && order.paymentStatus === "PENDING" && <Notice tone="brand" title="Confirming your payment">We&apos;re waiting for the payment provider to confirm. This page will show “Paid” once confirmation arrives — we will update this page automatically.</Notice>}
       {first(sp.paid) && order.paymentStatus === "PAID" && <Notice tone="ok" title="Thank you — your order is confirmed">Payment was verified. Each shop will now prepare its part of your order.</Notice>}
       {first(sp.declined) && <Notice tone="danger" title="Payment was declined">No money was taken. You can try again below while your items are still reserved.</Notice>}
       {first(sp.cancelled) && pending && <Notice tone="warn">Payment was cancelled. Your items stay reserved until {dateFmt(order.reservationExpiresAt, true)}.</Notice>}

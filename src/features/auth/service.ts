@@ -7,7 +7,6 @@ import { AppError } from "@/lib/errors";
 import { audit } from "@/lib/audit";
 import { enqueue, appUrl } from "@/features/notifications/service";
 import { getSettings } from "@/features/settings/service";
-import { queueEmailVerification } from "./email-verification";
 
 const RESET_TTL_MINUTES = 30;
 
@@ -51,7 +50,6 @@ export async function registerCustomer(input: z.infer<typeof registerSchema>, me
         data: { name: u.name, marketplace: settings.marketplaceName, url: appUrl("/account") },
         dedupeKey: `user.registered:${u.id}`,
       });
-      await queueEmailVerification(tx, u, settings.marketplaceName);
       await audit(tx, { userId: u.id, role: u.role }, "user.register", "User", u.id, {}, meta.ip);
       return u;
     });

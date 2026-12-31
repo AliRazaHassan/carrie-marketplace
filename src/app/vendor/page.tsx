@@ -15,7 +15,7 @@ export default async function VendorHome({ searchParams }: { searchParams: Promi
   const actor = await requirePageActor("/vendor", "VENDOR");
   const sp = await searchParams;
   const vendor = await db.vendor.findUniqueOrThrow({ where: { id: actor.vendorId! }, include: { application: true } });
-  const operating = vendor.status === "APPROVED" || vendor.status === "ACTIVE";
+  const operating = actor.emailVerified !== false && (vendor.status === "APPROVED" || vendor.status === "ACTIVE");
 
   if (!operating) {
     const steps = ["APPLIED", "UNDER_REVIEW", "APPROVED"];

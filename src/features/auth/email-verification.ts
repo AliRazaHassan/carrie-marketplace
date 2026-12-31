@@ -24,7 +24,7 @@ export async function queueEmailVerification(tx: Tx, user: VerificationUser, mar
   });
 }
 
-export async function verifyCustomerEmail(token: string) {
+export async function verifyVendorEmail(token: string) {
   const { token: raw } = verificationSchema.parse({ token });
   const invalid = new AppError("VALIDATION_FAILED", "This link is invalid or has expired. Request a new link from your account.");
   await db.$transaction(async (tx) => {
@@ -33,17 +33,13 @@ export async function verifyCustomerEmail(token: string) {
     if (!row || row.expiresAt <= now) throw invalid;
 
     const verified = await tx.user.updateMany({
-      where: { id: row.userId, role: "CUSTOMER", status: "ACTIVE", emailVerifiedAt: null },
+      where: { id: row.userId, role: "VENDOR", status: "ACTIVE", emailVerifiedAt: null },
       data: { emailVerifiedAt: now },
     });
     if (verified.count !== 1) throw invalid;
 
     await tx.emailVerificationToken.deleteMany({ where: { userId: row.userId } });
-    await audit(tx, { userId: row.userId, role: "CUSTOMER" }, "user.email_verified", "User", row.userId);
+    await audit(tx, { userId: row.userId, role: "VENDOR" }, "vendor.email_verified", "User", row.userId);
   });
 }
 
-export async function requireVerifiedCustomerEmail(userId: string) {
-  const customer = await db.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true } });
-  if (!customer?.emailVerifiedAt) throw new AppError("FORBIDDEN", "Verify your email from your account before checking out.");
-}

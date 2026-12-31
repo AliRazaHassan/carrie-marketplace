@@ -11,7 +11,7 @@ export class StripePaymentProvider implements PaymentProvider {
   readonly live: boolean;
   private stripe: Stripe;
 
-  constructor(secretKey: string, private webhookSecret: string) {
+  constructor(secretKey: string, private webhookSecret: string, private publishableKey?: string) {
     this.stripe = new Stripe(secretKey, { maxNetworkRetries: 2, timeout: 20_000 });
     this.live = secretKey.startsWith("sk_live_") || secretKey.startsWith("rk_live_");
   }
@@ -29,17 +29,33 @@ export class StripePaymentProvider implements PaymentProvider {
           quantity: l.quantity,
           price_data: { currency: input.currency.toLowerCase(), unit_amount: l.unitAmountCents, product_data: { name: l.name.slice(0, 250) } },
         })),
-        success_url: input.successUrl,
-        cancel_url: input.cancelUrl,
+        ...(this.publishableKey ? {
+          ui_mode: "embedded" as const,
+          payment_method_types: ["card" as const],
+          redirect_on_completion: "never" as const,
+        } : { success_url: input.successUrl, cancel_url: input.cancelUrl }),
         expires_at: Math.max(minExpiry, Math.floor(input.expiresAt.getTime() / 1000)),
       },
       { idempotencyKey: input.idempotencyKey },
     );
-    if (!session.url) throw new AppError("PAYMENT_ERROR", "Stripe did not return a checkout URL");
-    if (session.amount_total !== null && session.amount_total !== input.amountCents) {
-      throw new AppError("PAYMENT_ERROR", "Stripe session total does not match the order total");
+    const failure = this.publishableKey && !session.client_secret ? "Stripe did not return a secure payment form"
+      : !this.publishableKey && !session.url ? "Stripe did not return a checkout URL"
+      : session.amount_total !== null && session.amount_total !== input.amountCents ? "Stripe session total does not match the order total" : null;
+    if (failure) {
+      await this.cancelCheckout(session.id);
+      throw new AppError("PAYMENT_ERROR", failure);
     }
-    return { providerRef: session.id, checkoutUrl: session.url };
+    return this.publishableKey
+      ? { providerRef: session.id, checkoutUrl: `/checkout/payment/${encodeURIComponent(input.orderNumber)}`, clientSecret: session.client_secret! }
+      : { providerRef: session.id, checkoutUrl: session.url! };
+  }
+
+  async embeddedSession(providerRef: string, orderId: string, amountCents: number, currency: string) {
+    const session = await this.stripe.checkout.sessions.retrieve(providerRef);
+    if (!this.publishableKey || session.ui_mode !== "embedded" || session.status !== "open" || !session.client_secret || session.client_reference_id !== orderId || session.amount_total !== amountCents || session.currency?.toUpperCase() !== currency.toUpperCase() || session.livemode !== this.live) {
+      throw new AppError("CONFLICT", "This payment session is no longer available. Open your order to retry payment.");
+    }
+    return session.client_secret;
   }
 
   async cancelCheckout(providerRef: string) {

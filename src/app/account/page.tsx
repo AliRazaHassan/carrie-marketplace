@@ -21,10 +21,10 @@ export default async function AccountPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={`Hi, ${user.name.split(" ")[0]}`} description={`${user.email} · member since ${dateFmt(user.createdAt)}`} />
-      {user.role === "CUSTOMER" && !user.emailVerifiedAt && (await getConfiguredEmailProvider()).configured && (
+      {user.role === "VENDOR" && !user.emailVerifiedAt && (await getConfiguredEmailProvider()).configured && (
         <Notice title="Verify your email">
           <div className="flex flex-wrap items-center gap-3">
-            <p>Confirm your email to receive order updates and complete checkout.</p>
+            <p>Confirm your vendor email before listing products and operating your store.</p>
             <ActionButton url="/api/auth/resend-verification" success="A new verification link has been queued.">Resend verification link</ActionButton>
           </div>
         </Notice>

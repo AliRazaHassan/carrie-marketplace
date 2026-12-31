@@ -9,6 +9,7 @@ export type Actor = {
   vendorId: string | null;
   vendorStatus: VendorStatus | null;
   sessionId?: string;
+  emailVerified?: boolean;
 };
 
 export function requireActor(actor: Actor | null): Actor {
@@ -30,6 +31,7 @@ export function requireAdmin(actor: Actor | null): Actor {
 export function requireOperatingVendor(actor: Actor | null): Actor & { vendorId: string } {
   const a = requireRole(actor, "VENDOR");
   if (!a.vendorId) throw forbidden("No vendor profile is linked to this account");
+  if (a.emailVerified === false) throw forbidden("Verify your vendor email from your account before operating your store.");
   if (a.vendorStatus === "SUSPENDED") throw new AppError("FORBIDDEN", "Your store is suspended. Contact marketplace support.");
   if (a.vendorStatus !== "APPROVED" && a.vendorStatus !== "ACTIVE") {
     throw new AppError("FORBIDDEN", "Your vendor application has not been approved yet");

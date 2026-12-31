@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { STATE, confirmAction, expectNoHorizontalOverflow, expectToast, snap, uid } from "./helpers";
+import { STATE, confirmAction, expectNoHorizontalOverflow, expectToast, snap, uid, vendorVerificationLink } from "./helpers";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
@@ -39,6 +39,12 @@ test.describe("UC-02 to UC-04 vendor application, approval, listing and moderati
     await expect(adminPage.getByTestId("vendor-actions")).toBeVisible();
     await confirmAction(adminPage, /^Approve$/, "Approve");
     await expectToast(adminPage, "Vendor approved");
+
+    await page.goto("/vendor/products/new");
+    await expect(page).toHaveURL(/\/account/);
+    await page.goto(await vendorVerificationLink(`vendor-${id}@example.com`));
+    await page.getByRole("button", { name: "Verify email", exact: true }).click();
+    await expect(page.getByText("Your email address is verified.", { exact: true })).toBeVisible();
 
     // UC-04: approved vendor creates a product with variants and an uploaded image
     await page.goto("/vendor/products/new");

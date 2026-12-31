@@ -1,16 +1,20 @@
 "use client";
 
+import Link from "next/link";
+import { EmbeddedCardPayment } from "./embedded-card-payment";
 import { useState } from "react";
 import { Lock } from "lucide-react";
 import type { CartView } from "@/features/cart/service";
 import { buttonClass, Notice } from "@/components/ui";
 import { AddressFields, cleanAddress, emptyAddress } from "./address-fields";
-import { fieldErrors, useApi } from "./use-api";
+import { apiCall, fieldErrors, useApi } from "./use-api";
+import { useStorefront } from "./storefront-provider";
 
-type Props = { cart: CartView; addresses: { id: string; label: string; isDefault: boolean }[]; defaultName: string; providerLabel: string; returnPolicy: string };
+type Props = { cart: CartView; addresses: { id: string; label: string; isDefault: boolean }[]; defaultName: string; providerLabel: string; returnPolicy: string; stripePublishableKey?: string };
 
-export function CheckoutForm({ cart, addresses, defaultName, providerLabel, returnPolicy }: Props) {
+export function CheckoutForm({ cart, addresses, defaultName, providerLabel, returnPolicy, stripePublishableKey }: Props) {
   const { call, pending } = useApi();
+  const { updateCart } = useStorefront();
   const [idempotencyKey] = useState(() => crypto.randomUUID() + "-" + Date.now().toString(36));
   const [addressId, setAddressId] = useState(addresses[0]?.id ?? "new");
   const [address, setAddress] = useState(emptyAddress(defaultName));
@@ -18,6 +22,7 @@ export function CheckoutForm({ cart, addresses, defaultName, providerLabel, retu
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [redirecting, setRedirecting] = useState(false);
+  const [payment, setPayment] = useState<{ orderNumber: string; clientSecret: string } | null>(null);
   const fmt = (c: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: cart.currency }).format(c / 100);
 
   async function submit(e: React.FormEvent) {
@@ -25,10 +30,16 @@ export function CheckoutForm({ cart, addresses, defaultName, providerLabel, retu
     setError(null);
     setErrors({});
     const body = addressId === "new" ? { idempotencyKey, address: cleanAddress(address), saveAddress } : { idempotencyKey, addressId };
-    const res = await call<{ orderNumber: string; checkoutUrl: string }>("POST", "/api/checkout/session", body);
+    const res = await call<{ orderNumber: string; checkoutUrl: string; clientSecret?: string }>("POST", "/api/checkout/session", body);
     if (!res.ok) {
       setErrors(Object.fromEntries(Object.entries(fieldErrors(res.error)).map(([k, v]) => [k.replace(/^address\./, ""), v])));
       setError(res.error.message);
+      return;
+    }
+    if (res.data.clientSecret && stripePublishableKey) {
+      setPayment({ orderNumber: res.data.orderNumber, clientSecret: res.data.clientSecret });
+      void apiCall<{ cart: CartView }>("GET", "/api/cart").then(result => { if (result.ok) updateCart(result.data.cart); });
+      window.history.replaceState(null, "", res.data.checkoutUrl);
       return;
     }
     setRedirecting(true);
@@ -39,6 +50,7 @@ export function CheckoutForm({ cart, addresses, defaultName, providerLabel, retu
     <form onSubmit={submit} className="mt-6 grid gap-8 lg:grid-cols-[1fr_24rem]" noValidate>
       <div className="space-y-6">
         <section className="card p-5 sm:p-6">
+          <fieldset disabled={!!payment}>
           <h2 className="mb-4 text-lg font-semibold">Shipping address</h2>
           {addresses.length > 0 && (
             <fieldset className="mb-4 space-y-2">
@@ -64,10 +76,12 @@ export function CheckoutForm({ cart, addresses, defaultName, providerLabel, retu
               </label>
             </>
           )}
+          </fieldset>
         </section>
         <section className="card p-5 sm:p-6">
           <h2 className="mb-2 text-lg font-semibold">Payment</h2>
-          <p className="flex items-center gap-2 text-sm text-muted"><Lock className="h-4 w-4" aria-hidden /> {providerLabel}. You will be taken to the payment page to complete your order. Your order is only confirmed once payment is verified.</p>
+          <p className="flex items-center gap-2 text-sm text-muted"><Lock className="h-4 w-4" aria-hidden /> {providerLabel}. {stripePublishableKey ? "Enter your card securely below after confirming your shipping address." : "Continue to the secure payment step."} Your order is only confirmed once payment is verified.</p>
+          {payment && stripePublishableKey && <EmbeddedCardPayment publishableKey={stripePublishableKey} clientSecret={payment.clientSecret} orderNumber={payment.orderNumber} />}
         </section>
       </div>
 
@@ -91,9 +105,10 @@ export function CheckoutForm({ cart, addresses, defaultName, providerLabel, retu
           <div className="flex justify-between pt-1 text-base font-semibold"><dt>Total</dt><dd className="tabular-nums" data-testid="checkout-total">{fmt(cart.totalCents)}</dd></div>
         </dl>
         {error && <Notice tone="danger">{error}</Notice>}
-        <button type="submit" className={buttonClass("primary", "lg", "w-full")} disabled={pending || redirecting || cart.hasIssues} data-testid="place-order">
-          {pending ? "Reserving your items…" : redirecting ? "Opening payment…" : `Continue to payment · ${fmt(cart.totalCents)}`}
+        <button type="submit" className={buttonClass("primary", "lg", "w-full")} disabled={pending || redirecting || cart.hasIssues || !!payment} data-testid="place-order">
+          {payment ? "Complete card payment above" : pending ? "Reserving your items…" : redirecting ? "Opening payment…" : `${stripePublishableKey ? "Continue to card payment" : "Continue to payment"} · ${fmt(cart.totalCents)}`}
         </button>
+        {payment && <Link className="block text-sm font-medium underline" href={`/account/orders/${payment.orderNumber}`}>View pending order</Link>}
         <p className="text-xs text-muted">Items are reserved for a limited time while you pay. {returnPolicy.slice(0, 140)}{returnPolicy.length > 140 ? "…" : ""}</p>
       </aside>
     </form>
